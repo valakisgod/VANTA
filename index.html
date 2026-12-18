@@ -4020,7 +4020,7 @@ async function fetchOperatorListings(){
       return {
         id: 'operator_' + d.name.split('/').pop(),
         zone: f.zone, block: f.block, area: f.area, rooms: f.rooms, floor: f.floor,
-        price: f.price, priceText: f.price != null ? String(f.price) : null,
+        price: f.price, priceText: f.priceText || (f.price != null ? String(f.price) : null),
         phone: f.phone, direction: f.direction, raw: null, archived: false,
         createdAt: f.createdAt ? new Date(Number(f.createdAt)).toISOString() : new Date().toISOString(),
         source: 'operator', fingerprint: f.fingerprint || null, tags: null,
