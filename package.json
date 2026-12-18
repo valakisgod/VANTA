@@ -14,7 +14,8 @@
     "test-poll": "node test-poll-once.js",
     "test": "node test-parser.js && node test-push.js && node test-poll-once.js && node test-web.js && node test-operator-receiver.js",
     "test-web": "node test-web.js",
-    "test-operator": "node test-operator-receiver.js"
+    "test-operator": "node test-operator-receiver.js",
+    "test-parser-parity": "node test-parser-parity.js"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0"
