@@ -19,4 +19,5 @@ jobs:
           node-version: '20'
       - run: npm install
       - run: npm run test-parser
+      - run: npm run test-parser-parity
       - run: npm run test-web
