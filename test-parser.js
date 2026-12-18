@@ -171,5 +171,56 @@ assert(extractTags('ط ۱ جنوبی\nوام ت').join() === 'loan', 'جنوبی
 assert(!extractTags('غربی وام ب روز').includes('no_loan') && extractTags('غربی وام ب روز').includes('loan_current'), 'غربی وام ب روز → وام به‌روز');
 assert(extractTags('بی وام').includes('no_loan') && extractTags('بدون وام').includes('no_loan') && extractTags('فاقد وام').includes('no_loan'), '«بی وام» مستقل هنوز بدونِ وام است');
 
+
+// ---- Regression: قالب‌های واقعی WhatsApp/Pardis ----
+
+// جداکنندهٔ هزارگان فارسی + تاریخ بالای پیام نباید قیمت را خراب کند.
+const persianThousands = extractAds(`۲۷ آذر ۱۴۰۵ | مبالغ به میلیون تومان
+۱) زون ۳، بلوک ۵۲، طبقه ۱۲، شمال شرقی | قیمت مالک: ۱۰٬۳۰۰
+۰۹۱۲۰۰۰۰۰۰۱`, { sharedPhone: true });
+assert(persianThousands.length === 1, 'هزارگان فارسی: باید یک فایل باشد');
+assert(persianThousands[0].price === 10300, '۱۰٬۳۰۰ باید 10300 شود، نه تاریخ 1405: ' + JSON.stringify(persianThousands[0]));
+assert(persianThousands[0].phone === '09120000001', 'شمارهٔ یکتای footer باید به فایل برسد');
+
+// اشارهٔ تراس زون ۵ وسط توضیحات نباید رکورد جعلی زون۵ بسازد.
+const terraceZone = extractAds(`زون ۳ ب۵۲ ط ۱۲ ج غ
+تراس زون ۵
+عرصه تسویه
+9,550ص`);
+assert(terraceZone.length === 1 && terraceZone[0].zone === 3 && terraceZone[0].block === 52,
+  'تراس زون ۵ نباید split شود: ' + JSON.stringify(terraceZone));
+
+// buyer footer بعد از آخرین فایل نباید خودِ فایل آخر را حذف کند.
+// دو شمارهٔ متفاوت هم نباید به فایل‌های بی‌شماره حدس زده شوند.
+const buyerFooter = extractAds(`زون ۲
+بلوک ۶۴
+ط ۸ ش ش
+فول لاکچری
+11/550ص
+خریدارهمیشگی فایل فاز11
+خانم نمونه
+09120000001
+09350000002`, { sharedPhone: true });
+assert(buyerFooter.length === 1 && buyerFooter[0].block === 64, 'buyer footer فایل آخر را حذف نکند');
+assert(buyerFooter[0].phone === null, 'با دو شمارهٔ متفاوت footer نباید شماره حدس زده شود');
+
+// قیمتِ مشترک صریح برای چند فایل.
+const sharedPriceCase = extractAds(`زون ۲ ب۱۳ ط ۷ ش غ
+کلید خام
+
+زون ۲ ب۱۳ ط ۸ ش غ
+کلید کارگاهی
+
+هر عدد 10,300`, { sharedPhone: true });
+assert(sharedPriceCase.length === 2, 'هر عدد باید دو فایل را نگه دارد');
+assert(sharedPriceCase.every(a => a.price === 10300), 'هر عدد 10,300 باید به هر دو فایل برسد: ' + JSON.stringify(sharedPriceCase));
+
+// شکلِ فشردهٔ 9,0ص که در پیام واقعی دیده شد.
+const shortZero = extractAds(`زون ۳ ب۷۱ همکف ش ش
+عرصه تسویه
+9,0ص`);
+assert(shortZero.length === 1 && shortZero[0].price === 9000 && shortZero[0].floor === 0,
+  '9,0ص = 9000 و همکف = 0: ' + JSON.stringify(shortZero));
+
 console.log(failures ? `\n${failures} خطا` : '\nهمه چی درسته ✅');
 process.exit(failures ? 1 : 0);
