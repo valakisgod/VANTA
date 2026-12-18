@@ -1,42 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ایمیلِ ادمین‌ها (باید با ADMIN_EMAILS توی index.html یکی باشه). ایمیل باید توی Firebase
-    // Authentication هم به‌عنوان کاربر (ایمیل/رمز) ساخته شده باشه.
     function isAdmin() {
       return request.auth != null
           && request.auth.token.email in ['valakisgod@gmail.com', 'khashayarkeshwary@gmail.com'];
     }
 
-    // ---- فقط ادمین می‌نویسد؛ همه می‌خوانند ----
-    match /listings/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /buyers/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /maps/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
+    match /listings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /buyers/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /maps/{id} { allow read: if true; allow write: if isAdmin(); }
 
-    // ---- هر کاربرِ واردشده (شاملِ ناشناس) می‌نویسد؛ همه می‌خوانند ----
-    // events/{main, alarms, notes, contacts, deals, notifications}
     match /events/{id} {
       allow read: if true;
       allow write: if request.auth != null;
     }
 
-    // ---- «ذخیره‌ها»ی هر کاربر: data/users/<uid>/saved ؛ فقط خودِ همان uid ----
     match /data/users/{uid}/saved {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
-    // ---- ورودی Operator: فقط دستگاه/حساب اختصاصی Operator می‌تواند رکورد جدید بسازد. ----
-    // update/delete از کلاینت ممنوع است؛ fingerprint باید همان document id باشد.
     match /operator_listings/{id} {
       allow read: if true;
       allow create: if request.auth != null
@@ -48,83 +30,27 @@ service cloud.firestore {
           && request.resource.data.schema == 'pardis.operator.lead.v1'
           && request.resource.data.source == 'whatsapp_accessibility'
           && request.resource.data.phase == 11
-          && request.resource.data.zone is int && request.resource.data.zone >= 1 && request.resource.data.zone <= 5
-          && request.resource.data.block is int && request.resource.data.block >= 1 && request.resource.data.block <= 999
-          && request.resource.data.area is int && request.resource.data.area >= 20 && request.resource.data.area <= 500
-          && request.resource.data.phone is string && request.resource.data.phone.matches('^09[0-9]{9}
-    match /bale_listings/{id} {
-      allow read: if true;
-      allow write: if false;
-    }
-
-    // ---- توکنِ اعلانِ گوشی: هر کاربرِ واردشده (شاملِ ناشناس) فقط می‌تونه توکنِ دستگاهِ خودش رو
-    //      بسازه/به‌روز/حذف کنه؛ خوندنِ لیستِ توکن‌ها برای هیچ کلاینتی ممکن نیست (فقط سرویسِ بک‌اند) ----
-    match /push_tokens/{token} {
-      allow read: if false;
-      allow create, update: if request.auth != null
-          && request.resource.data.keys().hasOnly(['ads', 'alarms', 'updatedAt'])
-          && request.resource.data.ads is bool
-          && request.resource.data.alarms is bool
-          && request.resource.data.updatedAt is string;
-      allow delete: if request.auth != null;
-    }
-
-    // ---- متادیتای داخلی: کاملاً بسته برای کلاینت (admin SDK قوانین را دور می‌زند) ----
-    match /_meta/{document=**} {
-      allow read, write: if false;
-    }
-
-    // هر چیزِ دیگر: بسته
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-)
+          && request.resource.data.zone is int
+          && request.resource.data.zone >= 1 && request.resource.data.zone <= 5
+          && request.resource.data.block is int
+          && request.resource.data.block >= 1 && request.resource.data.block <= 999
+          && request.resource.data.area is int
+          && request.resource.data.area >= 20 && request.resource.data.area <= 500
+          && request.resource.data.phone is string
+          && request.resource.data.phone.matches('09[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]')
           && request.resource.data.fingerprint is string
           && request.resource.data.fingerprint == id
-          && request.resource.data.fingerprint.matches('^[A-Fa-f0-9]{64}
-    match /bale_listings/{id} {
-      allow read: if true;
-      allow write: if false;
-    }
-
-    // ---- توکنِ اعلانِ گوشی: هر کاربرِ واردشده (شاملِ ناشناس) فقط می‌تونه توکنِ دستگاهِ خودش رو
-    //      بسازه/به‌روز/حذف کنه؛ خوندنِ لیستِ توکن‌ها برای هیچ کلاینتی ممکن نیست (فقط سرویسِ بک‌اند) ----
-    match /push_tokens/{token} {
-      allow read: if false;
-      allow create, update: if request.auth != null
-          && request.resource.data.keys().hasOnly(['ads', 'alarms', 'updatedAt'])
-          && request.resource.data.ads is bool
-          && request.resource.data.alarms is bool
-          && request.resource.data.updatedAt is string;
-      allow delete: if request.auth != null;
-    }
-
-    // ---- متادیتای داخلی: کاملاً بسته برای کلاینت (admin SDK قوانین را دور می‌زند) ----
-    match /_meta/{document=**} {
-      allow read, write: if false;
-    }
-
-    // هر چیزِ دیگر: بسته
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-)
-          && request.resource.data.capturedAt is int && request.resource.data.capturedAt > 0;
+          && request.resource.data.fingerprint.size() == 64
+          && request.resource.data.capturedAt is int
+          && request.resource.data.capturedAt > 0;
       allow update, delete: if false;
     }
 
-    // ---- آگهی‌های خودکارِ بله: خواندنِ عمومی، بدونِ نوشتن از کلاینت (سرویسِ بک‌اند با admin SDK می‌نویسد) ----
     match /bale_listings/{id} {
       allow read: if true;
       allow write: if false;
     }
 
-    // ---- توکنِ اعلانِ گوشی: هر کاربرِ واردشده (شاملِ ناشناس) فقط می‌تونه توکنِ دستگاهِ خودش رو
-    //      بسازه/به‌روز/حذف کنه؛ خوندنِ لیستِ توکن‌ها برای هیچ کلاینتی ممکن نیست (فقط سرویسِ بک‌اند) ----
     match /push_tokens/{token} {
       allow read: if false;
       allow create, update: if request.auth != null
@@ -135,14 +61,7 @@ service cloud.firestore {
       allow delete: if request.auth != null;
     }
 
-    // ---- متادیتای داخلی: کاملاً بسته برای کلاینت (admin SDK قوانین را دور می‌زند) ----
-    match /_meta/{document=**} {
-      allow read, write: if false;
-    }
-
-    // هر چیزِ دیگر: بسته
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    match /_meta/{document=**} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if false; }
   }
 }
