@@ -40,6 +40,12 @@ const buyerStartRe = /^[^\p{L}\p{N}]{0,16}(?:خریدار|خواهان|خرید\
 // «تراس زون ۵» یا «ویو کل فاز ۱۱» در وسط توضیحاتِ یک فایل را می‌گیرد.
 const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
 const recordPhaseStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|ف\s*[:\-]?\s*11(?!\d))/iu;
+
+function isRecordZoneStart(line) {
+  if (recordZoneStartRe.test(line)) return true;
+  const z = line.search(zoneRe), b = line.search(blockRe);
+  return z >= 0 && b > z && z < 40;
+}
 const dirMap = [
   [/جنوب\s*غرب|ج\s*غ/, 'جنوب‌غربی'], [/جنوب\s*شرق|ج\s*ش/, 'جنوب‌شرقی'],
   [/شمال\s*غرب|ش\s*غ/, 'شمال‌غربی'], [/شمال\s*شرق|ش\s*ش/, 'شمال‌شرقی'],
@@ -121,7 +127,7 @@ function splitIntoRecords(rawText) {
       const isBuyerStart = buyerStartRe.test(item.n);
       const phaseMatches = [...item.n.matchAll(new RegExp(phaseAnyRe.source, 'gi'))].map(m => m[1]);
       const isOtherPhaseBoundary = hasMarker && phaseMatches.some(p => p !== '11' && p !== 'یازده');
-      const isMarker = recordZoneStartRe.test(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
+      const isMarker = isRecordZoneStart(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
 
       // footer خریدار بعد از یک فایل، جزو همان فایل نیست.
       if (isBuyerStart && hasMarker) {
