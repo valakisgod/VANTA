@@ -2517,7 +2517,7 @@ function normalizeNumbers(text){
   return text.replace(/[۰-۹٠-٩]/g, ch => {
     let i = fa.indexOf(ch); if (i === -1) i = ar.indexOf(ch);
     return i === -1 ? ch : String(i);
-  });
+  }).replace(/٬/g, ',').replace(/٫/g, '.');
 }
 
 // پاک‌سازیِ کاراکترهای نامرئی/عربیِ رایج در متن‌های کپی‌شده که رجکس‌ها را می‌شکنند:
@@ -2547,6 +2547,7 @@ const floorRe = /(?:طبقه|ط)\s*[:\-]?\s*(\d{1,2})(?!\d)/i;
 // طبقه‌ی همکف عدد ندارد؛ چون همکف‌ها هم ساکن/فایل دارند، جدا تشخیص داده می‌شود و روی طبقه‌ی ۰ می‌شیند
 const groundFloorRe = /هم\s*کف/i;
 const priceSlashRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*(\d{3})(?!\d)/;
+const priceShortZeroRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*0\s*(?:ص|صافی)(?![آ-ی])/;
 const priceFlatRe = /(?<!\d)(\d{4,5})(?!\d)/;
 const phoneRe = /(0?9\d{9})/;
 const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
@@ -2555,6 +2556,15 @@ const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![�
 const phaseAnyRe = /(?:فاز|(?<![آ-ی])ف(?![آ-ی]))\s*[:\-]?\s*(\d{1,2}|یازده)(?!\d)/gi;
 // نشانه‌ی «این یک تقاضانامه/درخواست خریدار است، نه فایل فروش» — مستقل از زون/فاز بررسی می‌شود
 const buyerRe = /خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم/;
+const buyerStartRe = /^[^\p{L}\p{N}]{0,16}(?:خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم)/u;
+const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
+const recordPhaseStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|ف\s*[:\-]?\s*11(?!\d))/iu;
+
+function isRecordZoneStart(line){
+  if (recordZoneStartRe.test(line)) return true;
+  const z = line.search(zoneRe), b = line.search(blockRe);
+  return z >= 0 && b > z && z < 40;
+}
 const dirMap = [
   [/جنوب\s*غرب|ج\s*غ/, 'جنوب‌غربی'], [/جنوب\s*شرق|ج\s*ش/, 'جنوب‌شرقی'],
   [/شمال\s*غرب|ش\s*غ/, 'شمال‌غربی'], [/شمال\s*شرق|ش\s*ش/, 'شمال‌شرقی'],
@@ -2597,10 +2607,25 @@ function splitIntoRecords(rawText){
     blockIndex++;
     let current = []; let hasMarker = false;
     for (const item of b){
-      const isMarker = zoneRe.test(item.n) || phaseAnyRe.test(item.n);
-      phaseAnyRe.lastIndex = 0;   // regex سراسری (g) است؛ state بین فراخوانی‌ها ریست شود
-      if (isMarker && hasMarker){ push(current); current = []; hasMarker = false; }
-      current.push(item); if (isMarker) hasMarker = true;
+      const isBuyerStart = buyerStartRe.test(item.n);
+      const phaseMatches = [...item.n.matchAll(new RegExp(phaseAnyRe.source, 'gi'))].map(m => m[1]);
+      const isOtherPhaseBoundary = hasMarker && phaseMatches.some(p => p !== '11' && p !== 'یازده');
+      const isMarker = isRecordZoneStart(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
+
+      if (isBuyerStart && hasMarker){
+        push(current); current = []; hasMarker = false;
+      }
+      if (isOtherPhaseBoundary && current.length){
+        push(current); current = []; hasMarker = false;
+      }
+      if (isMarker && !hasMarker && current.length && current.some(x => buyerRe.test(x.n))){
+        push(current); current = [];
+      } else if (isMarker && hasMarker){
+        push(current); current = []; hasMarker = false;
+      }
+
+      current.push(item);
+      if (isMarker) hasMarker = true;
     }
     push(current);
   }
@@ -2659,9 +2684,22 @@ function trimSeparatorLines(lines){
 function parsePrice(text){
   const slash = text.match(priceSlashRe);
   if (slash) return { price: parseInt(slash[1])*1000 + parseInt(slash[2].padEnd(3,'0')), priceText: slash[0].replace(/\s+/g, '') };
-  const flat = text.match(priceFlatRe);
+
+  const shortZero = text.match(priceShortZeroRe);
+  if (shortZero) return { price: parseInt(shortZero[1])*1000, priceText: shortZero[0].replace(/\s+/g, '') };
+
+  let flat = null;
+  const re = new RegExp(priceFlatRe.source, 'g');
+  for (const m of text.matchAll(re)) flat = m;
   if (flat) return { price: parseInt(flat[1]), priceText: flat[1] };
   return { price: null, priceText: null };
+}
+
+function parseSharedMessagePrice(text){
+  const norm = normalizeNumbers(normalizeChars(text || ''));
+  const m = norm.match(/(?:هر\s*(?:عدد|کدام|کدوم)|هر\s*دو)\s*[:：]?\s*([^\n]{1,40})/i);
+  if (!m) return { price: null, priceText: null };
+  return parsePrice(m[1]);
 }
 
 // قیمتِ «تک‌عددی»: بعضی‌ها قیمت رو فقط به‌صورت یه عددِ تنها (۱ یا ۲ رقمی، به میلیارد) توی یه خط
@@ -2675,15 +2713,20 @@ function parseLonePrice(lines){
   return { price: null, priceText: null };
 }
 
-function extractAds(rawText){
+function extractAds(rawText, opts = {}){
   const records = splitIntoRecords(rawText);
   const ads = [];
   for (const rec of records){
     const joined = rec.lines.join(' ');
 
-    // پیام‌های تقاضای خریدار، آگهیِ فروش نیستند — اصلاً به‌عنوان فایل بررسی نمی‌شوند
-    // (برچسب‌زدن و نمایش‌شان جدا، توسط extractBuyerRequests انجام می‌شود).
-    if (buyerRe.test(joined)) continue;
+    // «خریدار…» فقط وقتی قبل از شروع مشخصات فایل آمده، درخواست خرید است.
+    // footer خریدار بعد از فایل نباید آخرین فایل را حذف کند.
+    const buyerPos = joined.search(buyerRe);
+    const zonePos = joined.search(zoneRe);
+    const blockPos = joined.search(blockRe);
+    const listingPositions = [zonePos, blockPos].filter(x => x >= 0);
+    const firstListingPos = listingPositions.length ? Math.min(...listingPositions) : -1;
+    if (buyerPos >= 0 && (firstListingPos < 0 || buyerPos < firstListingPos)) continue;
 
     // کوهسار و غدیر دو پروژه‌ی جدا، نه زونی از فاز ۱۱ — پس هیچ‌کدوم از قوانینِ «باید فاز۱۱
     // باشه» یا «باید عددِ زون داشته باشه» براشون صدق نمی‌کنه؛ خودِ کلمه‌ی مربوطه کافیه.
@@ -2718,23 +2761,49 @@ function extractAds(rawText){
     ads.push({ zone: zoneVal, block: bm?+bm[1]:null, floor, price, priceText, phone: phm?phm[1]:null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
   }
 
-  // بعضی وقتا توی یه پیام چند تا فایل پشتِ‌سرِهم (با مرزِ «زون»، نه خط خالی) نوشته می‌شن و فقط
-  // آخرِ همه‌شون، یه‌بار، شماره‌تلفن می‌آد که برای همه‌ی فایل‌های همون پیام صدق می‌کنه. اگه یه فایل
-  // خودش شماره نداشت ولی توی همون «بلوک» (پاراگرافِ بین دو خط خالی) دقیقاً یه شماره‌ی دیگه بود،
-  // همون رو بهش نسبت می‌دیم. اگه چند شماره‌ی متفاوت توی بلوک بود، برای جلوگیری از اشتباه دست‌نمی‌زنیم.
-  const byBlock = new Map();
-  for (const ad of ads){
-    if (!byBlock.has(ad._blockIndex)) byBlock.set(ad._blockIndex, []);
-    byBlock.get(ad._blockIndex).push(ad);
-  }
-  for (const group of byBlock.values()){
-    const distinctPhones = [...new Set(group.map(a => a.phone).filter(Boolean))];
+  // برای یک پیام واقعی (ربات/Operator) کل پیام یک فرستنده است؛ در پیست دستی ممکن است
+  // چند پیام مستقل کنار هم باشند، پس پیش‌فرض محافظه‌کارانه همان گروه‌بندیِ blockIndex است.
+  if (opts.sharedPhone){
+    const normAll = normalizeNumbers(normalizeChars(rawText || ''));
+    const allPhones = normAll.match(/0?9\d{9}/g) || [];
+    const distinctPhones = [...new Set(allPhones)];
     if (distinctPhones.length === 1){
-      for (const ad of group){ if (!ad.phone) ad.phone = distinctPhones[0]; }
+      for (const ad of ads){ if (!ad.phone) ad.phone = distinctPhones[0]; }
+    }
+  } else {
+    const byBlock = new Map();
+    for (const ad of ads){
+      if (!byBlock.has(ad._blockIndex)) byBlock.set(ad._blockIndex, []);
+      byBlock.get(ad._blockIndex).push(ad);
+    }
+    for (const group of byBlock.values()){
+      const distinctPhones = [...new Set(group.map(a => a.phone).filter(Boolean))];
+      if (distinctPhones.length === 1){
+        for (const ad of group){ if (!ad.phone) ad.phone = distinctPhones[0]; }
+      }
     }
   }
-  for (const ad of ads) delete ad._blockIndex;
 
+  // قیمتِ مشترک را فقط وقتی caller صریحاً می‌گوید rawText یک پیام واحد است، سراسری پخش می‌کنیم.
+  // در پیست دستی، برای جلوگیری از نشت قیمت بین چند پیام، فقط همان blockIndex اعمال می‌شود.
+  if (opts.sharedPrice || opts.sharedPhone){
+    const shared = parseSharedMessagePrice(rawText);
+    if (shared.price != null){
+      for (const ad of ads) if (ad.price == null){ ad.price = shared.price; ad.priceText = shared.priceText; }
+    }
+  } else {
+    const priceByBlock = new Map();
+    for (const rec of records){
+      const p = parseSharedMessagePrice(rec.lines.join('\n'));
+      if (p.price != null) priceByBlock.set(rec.blockIndex, p);
+    }
+    for (const ad of ads){
+      const p = priceByBlock.get(ad._blockIndex);
+      if (ad.price == null && p){ ad.price = p.price; ad.priceText = p.priceText; }
+    }
+  }
+
+  for (const ad of ads) delete ad._blockIndex;
   return ads;
 }
 
