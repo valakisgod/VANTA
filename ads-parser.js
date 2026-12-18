@@ -119,10 +119,17 @@ function splitIntoRecords(rawText) {
     let current = []; let hasMarker = false;
     for (const item of b) {
       const isBuyerStart = buyerStartRe.test(item.n);
-      const isMarker = recordZoneStartRe.test(item.n) || recordPhaseStartRe.test(item.n);
+      const phaseMatches = [...item.n.matchAll(new RegExp(phaseAnyRe.source, 'gi'))].map(m => m[1]);
+      const isOtherPhaseBoundary = hasMarker && phaseMatches.some(p => p !== '11' && p !== 'یازده');
+      const isMarker = recordZoneStartRe.test(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
 
       // footer خریدار بعد از یک فایل، جزو همان فایل نیست.
       if (isBuyerStart && hasMarker) {
+        push(current); current = []; hasMarker = false;
+      }
+
+      // فازِ غیر ۱۱ بعد از یک فایل، شروعِ بخشِ دیگری است و نباید فایل قبلی را آلوده کند.
+      if (isOtherPhaseBoundary && current.length) {
         push(current); current = []; hasMarker = false;
       }
 
