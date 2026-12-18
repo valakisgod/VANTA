@@ -7,10 +7,12 @@
 
 const admin = require('firebase-admin');
 const { extractAds, dedupKey } = require('./ads-parser');
+const { validateOperatorLead, saveOperatorLead } = require('./operator-receiver');
 
 // ---------- تنظیمات از متغیرهای محیطی ----------
 const BOT_TOKEN = process.env.BALE_BOT_TOKEN;
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS || 15000);
+const OPERATOR_BRIDGE_KEY = process.env.OPERATOR_BRIDGE_KEY || '';
 const API_BASE = `https://tapi.bale.ai/bot${BOT_TOKEN}`;
 
 if (!BOT_TOKEN) {
@@ -114,7 +116,35 @@ async function pollLoop() {
 // و بشه با یه پینگِ دوره‌ای (مثلِ UptimeRobot) از خواب رفتنش جلوگیری کرد.
 const http = require('http');
 const PORT = process.env.PORT || 3000;
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
+  if (req.method === 'POST' && req.url === '/api/operator/v1/leads') {
+    if (!OPERATOR_BRIDGE_KEY || req.headers['x-operator-key'] !== OPERATOR_BRIDGE_KEY) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok:false, error:'unauthorized' }));
+    }
+    let raw='';
+    req.on('data', chunk => {
+      raw += chunk;
+      if (raw.length > 16384) req.destroy();
+    });
+    req.on('end', async () => {
+      try {
+        const parsed=JSON.parse(raw);
+        const checked=validateOperatorLead(parsed);
+        if (!checked.ok) {
+          res.writeHead(400, { 'Content-Type':'application/json' });
+          return res.end(JSON.stringify({ ok:false, error:checked.error }));
+        }
+        const saved=await saveOperatorLead(db, admin, checked.value);
+        res.writeHead(saved.created ? 201 : 200, { 'Content-Type':'application/json' });
+        res.end(JSON.stringify({ ok:true, created:saved.created, id:saved.id }));
+      } catch (e) {
+        res.writeHead(400, { 'Content-Type':'application/json' });
+        res.end(JSON.stringify({ ok:false, error:'invalid_request' }));
+      }
+    });
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('سرویسِ ربات پردیس در حالِ اجراست.');
 }).listen(PORT, () => console.log(`سرورِ سلامت روی پورتِ ${PORT} بالا اومد.`));
