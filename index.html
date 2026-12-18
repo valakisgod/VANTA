@@ -2920,7 +2920,7 @@ async function quickAdd(){
 
 async function archiveListing(id){
   if (!db) return;
-  if (String(id).startsWith('bale_')){
+  if (isExternalListingId(id)){
     alert('این فایل را سرویسِ خودکارِ بله ثبت کرده و از این صفحه قابلِ آرشیوکردن نیست.');
     return;
   }
@@ -2937,7 +2937,7 @@ async function archiveListing(id){
 
 async function updateListingStatus(id, status){
   if (!db) return;
-  if (String(id).startsWith('bale_')) return; // آگهی‌های خودکارِ بله از این صفحه وضعیتشون تغییر نمی‌کنه
+  if (isExternalListingId(id)) return; // آگهی‌های خودکارِ بله از این صفحه وضعیتشون تغییر نمی‌کنه
   try {
     await db.doc('listings/'+id).update({ status: status || null });
   } catch (e) {
@@ -3115,7 +3115,11 @@ function dedupKey(l){
 // آگهی‌هایی که سرویسِ خودکارِ بله نوشته، توی دیتابیسِ خودِ این صفحه (db) وجود ندارن — پس هیچ
 // دکمه‌ی ویرایش/حذف/تغییرِ وضعیتی نباید روشون کار کنه، فقط نمایشِ (read-only) دارن.
 function isBaleListing(l){
-  return !!(l && l.source === 'bale');
+  return !!(l && (l.source === 'bale' || l.source === 'operator'));
+}
+function isExternalListingId(id){
+  const s = String(id || '');
+  return s.startsWith('bale_') || s.startsWith('operator_');
 }
 
 // شمارشِ هر کلیدِ تکراری در یک لیست (برای هشدار موقع پیست و برای جدول مدیریت)
@@ -3157,7 +3161,7 @@ function listingCardHtml(l){
   const dupBadge = n > 1 ? `<span class="dup-badge">🔁 ${n} بار آپلود شده</span>` : '';
   const mediaBadge = (l.photoUrl || l.videoUrl)
     ? `<span class="media-badge">${l.photoUrl ? '📷' : ''}${l.videoUrl ? '🎥' : ''}</span>` : '';
-  const baleBadge = l.source === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : '';
+  const baleBadge = l.source === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : (l.source === 'operator' ? `<span class="bale-badge">📱 واتساپ</span>` : '');
   const dropBadge = l.priceDrop ? `<span class="drop-badge">📉 کاهش قیمت</span>` : '';
   const price = priceShown(l);
   const saved = savedListingIds.has(l.id);
@@ -3165,7 +3169,7 @@ function listingCardHtml(l){
       <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')">🔖</button>
       <div class="u-card-body">
       <h3>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'} ${dupBadge}${mediaBadge}${baleBadge}${dropBadge}${staleBadgeHtml(l)}${statusBadgeHtml(l)}</h3>
-      <div class="meta">${floorLabel(l.floor)?('طبقه '+floorLabel(l.floor)+' · '):''}${esc(l.direction||'')}</div>
+      <div class="meta">${floorLabel(l.floor)?('طبقه '+floorLabel(l.floor)+' · '):''}${l.area?('متراژ '+esc(l.area)+' · '):''}${l.rooms?('اتاق '+esc(l.rooms)+' · '):''}${esc(l.direction||'')}</div>
       ${price ? `<div class="price">💰 ${esc(price)}</div>` : ''}
       ${cmpBadgeHtml(l)}
       ${tagsHtml(l)}
@@ -3187,6 +3191,8 @@ function showDetail(id){
     <div class="detail-info">
       <div><b>${zoneLabel(g.zone)} · بلوک ${g.block ?? 'نامشخص'}</b> ${statusBadgeHtml(g)}</div>
       ${floorLabel(g.floor) ? `<div>طبقه: ${floorLabel(g.floor)}</div>` : ''}
+      ${g.area ? `<div>متراژ: ${esc(g.area)}</div>` : ''}
+      ${g.rooms ? `<div>اتاق: ${esc(g.rooms)}</div>` : ''}
       ${g.direction ? `<div>جهت: ${esc(g.direction)}</div>` : ''}
       ${price ? `<div class="price">💰 ${esc(price)}</div>` : ''}
       ${doc.priceDrop ? `<div class="price" style="color:#2f8f5b;">📉 کاهش قیمت: از ${esc(doc.priceDrop.fromText)} به ${esc(doc.priceDrop.toText)}</div>` : ''}
@@ -3304,14 +3310,14 @@ function toggleDupSelectMode(){
 
 function toggleDupItem(id){
   if (savedListingIds.has(id)) return; // ذخیره‌شده‌ها قابل انتخاب برای آرشیو نیستن
-  if (String(id).startsWith('bale_')) return; // آگهی‌های خودکارِ بله از این صفحه آرشیو نمی‌شن
+  if (isExternalListingId(id)) return; // آگهی‌های خودکارِ بله از این صفحه آرشیو نمی‌شن
   if (dupSelected.has(id)) dupSelected.delete(id); else dupSelected.add(id);
   render();
 }
 
 function toggleDupSelectAll(){
   // ذخیره‌شده‌ها و آگهی‌های خودکارِ بله از «انتخاب همه» کنار گذاشته می‌شن
-  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !String(id).startsWith('bale_'));
+  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
   if (selectable.length > 0 && selectable.every(id => dupSelected.has(id)) && dupSelected.size === selectable.length){
     dupSelected.clear();
   } else {
@@ -3324,7 +3330,7 @@ async function archiveDupSelected(){
   if (!db || dupSelected.size === 0) return;
   const allIds = [...dupSelected];
   // قانون جدید: فایل‌های ذخیره‌شده و آگهی‌های خودکارِ بله از انتخابِ گروهی هم مستثنا هستند — آرشیو نمی‌شن.
-  const ids = allIds.filter(id => !savedListingIds.has(id) && !String(id).startsWith('bale_'));
+  const ids = allIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
   const skipped = allIds.length - ids.length;
   if (!ids.length){
     alert('همه‌ی موارد انتخاب‌شده ذخیره شده‌اند — اول از «ذخیره‌ها» درشون بیار.');
@@ -3399,7 +3405,7 @@ function renderDuplicates(){
   archiveBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
   archiveBtn.disabled = dupSelected.size === 0;
   selectAllBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
-  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !String(id).startsWith('bale_'));
+  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
   selectAllBtn.textContent = (selectable.length > 0 && selectable.every(id => dupSelected.has(id)) && dupSelected.size === selectable.length) ? 'لغو انتخاب همه' : 'انتخاب همه';
   document.getElementById('dupSelCount').textContent = dupSelected.size;
 }
