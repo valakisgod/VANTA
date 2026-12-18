@@ -12,8 +12,9 @@
     "test-parser": "node test-parser.js",
     "test-push": "node test-push.js",
     "test-poll": "node test-poll-once.js",
-    "test": "node test-parser.js && node test-push.js && node test-poll-once.js && node test-web.js",
-    "test-web": "node test-web.js"
+    "test": "node test-parser.js && node test-push.js && node test-poll-once.js && node test-web.js && node test-operator-receiver.js",
+    "test-web": "node test-web.js",
+    "test-operator": "node test-operator-receiver.js"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0"
