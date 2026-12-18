@@ -22,7 +22,7 @@ service cloud.firestore {
     match /operator_listings/{id} {
       allow read: if true;
       allow create: if request.auth != null
-          && request.auth.uid == 'Fqf3JMwyx5WDdEf4fhx30B9Nibj1'
+          && request.auth.uid == 'P4ayIz2ONBTKGsSaySLGfZmjnIC2'
           && request.resource.data.keys().hasOnly([
             'schema','source','phase','zone','block','area','rooms','floor',
             'direction','price','phone','fingerprint','capturedAt','createdAt'
