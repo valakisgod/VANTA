@@ -70,7 +70,7 @@ service cloud.firestore {
     }
 
     match /operator_listings/{id} {
-      allow read: if true;
+      allow read: if request.auth != null;
       allow create: if request.auth != null
           && request.auth.uid == 'P4ayIz2ONBTKGsSaySLGfZmjnIC2'
           && (validOperatorV1(request.resource.data, id)
