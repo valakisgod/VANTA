@@ -9,7 +9,7 @@ function normalizeNumbers(text) {
   return text.replace(/[۰-۹٠-٩]/g, ch => {
     let i = fa.indexOf(ch); if (i === -1) i = ar.indexOf(ch);
     return i === -1 ? ch : String(i);
-  });
+  }).replace(/٬/g, ',').replace(/٫/g, '.');
 }
 
 function normalizeChars(text) {
@@ -26,12 +26,20 @@ const blockRe = /(?:بلوک|بلاک|ب)\s*[:\-]?\s*(\d{1,3})(?!\d)/i;
 const floorRe = /(?:طبقه|ط)\s*[:\-]?\s*(\d{1,2})(?!\d)/i;
 const groundFloorRe = /هم\s*کف/i;
 const priceSlashRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*(\d{3})(?!\d)/;
+// شکلِ خیلی فشرده‌ای که در فایل‌های واقعی دیده می‌شود: «9,0ص» یعنی 9/000.
+// عمداً فقط صفرِ تک‌رقمی + «ص/صافی» را می‌پذیریم تا هر اعشار مبهمی را قیمت فرض نکنیم.
+const priceShortZeroRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*0\s*(?:ص|صافی)(?![آ-ی])/;
 const priceFlatRe = /(?<!\d)(\d{4,5})(?!\d)/;
 const phoneRe = /(0?9\d{9})/;
 const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
 const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![آ-ی])\s*[:\-]?\s*11(?!\d)/i;
 const phaseAnyRe = /(?:فاز|(?<![آ-ی])ف(?![آ-ی]))\s*[:\-]?\s*(\d{1,2}|یازده)(?!\d)/gi;
 const buyerRe = /خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم/;
+const buyerStartRe = /^[^\p{L}\p{N}]{0,16}(?:خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم)/u;
+// «شروع رکورد» باید واقعاً ابتدای خط باشد. این جلوی شکستنِ اشتباهِ عباراتی مثل
+// «تراس زون ۵» یا «ویو کل فاز ۱۱» در وسط توضیحاتِ یک فایل را می‌گیرد.
+const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
+const recordPhaseStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|ف\s*[:\-]?\s*11(?!\d))/iu;
 const dirMap = [
   [/جنوب\s*غرب|ج\s*غ/, 'جنوب‌غربی'], [/جنوب\s*شرق|ج\s*ش/, 'جنوب‌شرقی'],
   [/شمال\s*غرب|ش\s*غ/, 'شمال‌غربی'], [/شمال\s*شرق|ش\s*ش/, 'شمال‌شرقی'],
@@ -110,10 +118,23 @@ function splitIntoRecords(rawText) {
     blockIndex++;
     let current = []; let hasMarker = false;
     for (const item of b) {
-      const isMarker = zoneRe.test(item.n) || phaseAnyRe.test(item.n);
-      phaseAnyRe.lastIndex = 0;
-      if (isMarker && hasMarker) { push(current); current = []; hasMarker = false; }
-      current.push(item); if (isMarker) hasMarker = true;
+      const isBuyerStart = buyerStartRe.test(item.n);
+      const isMarker = recordZoneStartRe.test(item.n) || recordPhaseStartRe.test(item.n);
+
+      // footer خریدار بعد از یک فایل، جزو همان فایل نیست.
+      if (isBuyerStart && hasMarker) {
+        push(current); current = []; hasMarker = false;
+      }
+
+      // اگر قبل از اولین فایل یک درخواستِ خریدار/متنِ مستقل آمده، با شروع فایل آن را جدا کن.
+      if (isMarker && !hasMarker && current.length && current.some(x => buyerRe.test(x.n))) {
+        push(current); current = [];
+      } else if (isMarker && hasMarker) {
+        push(current); current = []; hasMarker = false;
+      }
+
+      current.push(item);
+      if (isMarker) hasMarker = true;
     }
     push(current);
   }
@@ -123,9 +144,24 @@ function splitIntoRecords(rawText) {
 function parsePrice(text) {
   const slash = text.match(priceSlashRe);
   if (slash) return { price: parseInt(slash[1]) * 1000 + parseInt(slash[2].padEnd(3, '0')), priceText: slash[0].replace(/\s+/g, '') };
-  const flat = text.match(priceFlatRe);
+
+  const shortZero = text.match(priceShortZeroRe);
+  if (shortZero) return { price: parseInt(shortZero[1]) * 1000, priceText: shortZero[0].replace(/\s+/g, '') };
+
+  // برای عددهای ۴-۵ رقمی، آخرین کاندید را می‌گیریم؛ در پیام واقعی ممکن است بالای رکورد
+  // تاریخ ۱۴۰۵ باشد و قیمت واقعی پایین‌تر بیاید.
+  let flat = null;
+  const re = new RegExp(priceFlatRe.source, 'g');
+  for (const m of text.matchAll(re)) flat = m;
   if (flat) return { price: parseInt(flat[1]), priceText: flat[1] };
   return { price: null, priceText: null };
+}
+
+function parseSharedMessagePrice(rawText) {
+  const norm = normalizeNumbers(normalizeChars(rawText || ''));
+  const m = norm.match(/(?:هر\s*(?:عدد|کدام|کدوم)|هر\s*دو)\s*[:：]?\s*([^\n]{1,40})/i);
+  if (!m) return { price: null, priceText: null };
+  return parsePrice(m[1]);
 }
 
 // قیمتِ «تک‌عددی»: بعضی‌ها قیمت رو فقط به‌صورت یه عددِ تنها (۱ یا ۲ رقمی، به میلیارد) توی یه خط
@@ -144,7 +180,15 @@ function extractAds(rawText, opts = {}) {
   const ads = [];
   for (const rec of records) {
     const joined = rec.lines.join(' ');
-    if (buyerRe.test(joined)) continue;
+
+    // فقط وقتی «خریدار/خواهان…» قبل از شروع مشخصات فایل آمده، رکورد درخواست خرید است.
+    // اگر این عبارت در footer بعد از یک فایل باشد، نباید فایل آخر را حذف کند.
+    const buyerPos = joined.search(buyerRe);
+    const zonePos = joined.search(zoneRe);
+    const blockPos = joined.search(blockRe);
+    const listingPositions = [zonePos, blockPos].filter(x => x >= 0);
+    const firstListingPos = listingPositions.length ? Math.min(...listingPositions) : -1;
+    if (buyerPos >= 0 && (firstListingPos < 0 || buyerPos < firstListingPos)) continue;
 
     const isKuhsar = kuhsarRe.test(joined);
     const isGhadirOnly = !isKuhsar && ghadirOnlyRe.test(joined);
@@ -171,20 +215,37 @@ function extractAds(rawText, opts = {}) {
     ads.push({ zone: zoneVal, block: bm ? +bm[1] : null, floor, price, priceText, phone: phm ? phm[1] : null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
   }
 
-  // چند فایل پشتِ‌سرِهم توی یه پیام، و فقط آخرِ همه‌شون یه‌بار شماره‌تلفن (برای همه‌ی فایل‌ها).
-  // فایلی که شماره نداره، اگه توی همون گروه دقیقاً یه شماره‌ی منحصربه‌فرد باشه همون رو می‌گیره؛
-  // اگه چند شماره‌ی متفاوت بود دست نمی‌زنیم. گروه = «بلوک» (پاراگرافِ بین دو خط خالی)، مگر این‌که
-  // opts.sharedPhone باشه (ربات: یه پیام = یه نفر، پس کلِ پیام یه گروهه).
-  const groups = new Map();
-  for (const ad of ads) {
-    const k = opts.sharedPhone ? 0 : ad._blockIndex;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(ad);
+  // چند فایل پشتِ‌سرِهم توی یه پیام، و فقط آخرِ همه‌شون یه‌بار شماره‌تلفن.
+  // در حالت sharedPhone تمام شماره‌های خودِ پیام را می‌شماریم، نه فقط اولین شماره‌ای که
+  // داخل یک رکورد افتاده؛ اگر دقیقاً یک شمارهٔ یکتا بود به فایل‌های بی‌شماره می‌رسد.
+  // با دو شمارهٔ متفاوت هیچ حدسی نمی‌زنیم.
+  if (opts.sharedPhone) {
+    const normAll = normalizeNumbers(normalizeChars(rawText || ''));
+    const allPhones = normAll.match(/0?9\d{9}/g) || [];
+    const distinct = [...new Set(allPhones)];
+    if (distinct.length === 1) for (const ad of ads) if (!ad.phone) ad.phone = distinct[0];
+  } else {
+    const groups = new Map();
+    for (const ad of ads) {
+      const k = ad._blockIndex;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(ad);
+    }
+    for (const group of groups.values()) {
+      const distinct = [...new Set(group.map(a => a.phone).filter(Boolean))];
+      if (distinct.length === 1) for (const ad of group) if (!ad.phone) ad.phone = distinct[0];
+    }
   }
-  for (const group of groups.values()) {
-    const distinct = [...new Set(group.map(a => a.phone).filter(Boolean))];
-    if (distinct.length === 1) for (const ad of group) if (!ad.phone) ad.phone = distinct[0];
+
+  // قیمتِ مشترکِ صریح مثل «هر عدد 10,300» فقط به فایل‌هایی می‌رسد که خودشان قیمت ندارند.
+  const sharedPrice = parseSharedMessagePrice(rawText);
+  if (sharedPrice.price != null) {
+    for (const ad of ads) if (ad.price == null) {
+      ad.price = sharedPrice.price;
+      ad.priceText = sharedPrice.priceText;
+    }
   }
+
   for (const ad of ads) delete ad._blockIndex;
   return ads;
 }
