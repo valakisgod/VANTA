@@ -77,7 +77,25 @@ service cloud.firestore {
           && request.auth.token.email == 'worksonlinenet@gmail.com'
           && (validOperatorV1(request.resource.data, id)
               || validOperatorV2(request.resource.data, id));
-      allow update, delete: if false;
+      // Operator may only acknowledge another observation of an existing immutable lead.
+      // Property fields/fingerprint/raw text cannot be changed by this path.
+      allow update: if request.auth != null
+          && request.auth.token.email == 'worksonlinenet@gmail.com'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['uploadCount','lastSeen','sources'])
+          && request.resource.data.uploadCount is int
+          && request.resource.data.uploadCount >= 2
+          && (
+               (!resource.data.keys().hasAny(['uploadCount']) && request.resource.data.uploadCount == 2)
+               || (resource.data.uploadCount is int
+                   && request.resource.data.uploadCount == resource.data.uploadCount + 1)
+             )
+          && request.resource.data.lastSeen is int
+          && request.resource.data.lastSeen >= resource.data.createdAt
+          && request.resource.data.sources is list
+          && request.resource.data.sources.hasAll(['whatsapp'])
+          && request.resource.data.sources.size() <= 2;
+      allow delete: if false;
     }
 
     match /bale_listings/{id} {
