@@ -3183,7 +3183,8 @@ function zoneLabel(zone){
 
 // کلید تشخیص «فایل تکراری»: اگر زون/بلوک/طبقه/قیمت/تلفن با هم یکی باشند، همان فایل دوباره وارد شده.
 function dedupKey(l){
-  return [l.zone, l.block, l.floor ?? 'x', l.price ?? 'x', l.phone ?? 'x'].join('|');
+  const tags = [...new Set(l.tags || [])].sort().join(',');
+  return [l.zone ?? 'x', l.block ?? 'x', l.floor ?? 'x', l.direction ?? 'x', l.price ?? 'x', l.phone ?? 'x', tags || 'x'].join('|');
 }
 
 // آگهی‌هایی که سرویسِ خودکارِ بله نوشته، توی دیتابیسِ خودِ این صفحه (db) وجود ندارن — پس هیچ
@@ -3235,7 +3236,8 @@ function listingCardHtml(l){
   const dupBadge = n > 1 ? `<span class="dup-badge">🔁 ${n} بار آپلود شده</span>` : '';
   const mediaBadge = (l.photoUrl || l.videoUrl)
     ? `<span class="media-badge">${l.photoUrl ? '📷' : ''}${l.videoUrl ? '🎥' : ''}</span>` : '';
-  const baleBadge = l.source === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : (l.source === 'operator' ? `<span class="bale-badge">📱 واتساپ</span>` : '');
+  const srcs = new Set([...(Array.isArray(l.sources)?l.sources:[]), l.source === 'operator' ? 'whatsapp' : l.source].filter(Boolean));
+  const baleBadge = [...srcs].map(s => s === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : (s === 'whatsapp' ? `<span class="bale-badge">📱 واتساپ</span>` : '')).join('');
   const dropBadge = l.priceDrop ? `<span class="drop-badge">📉 کاهش قیمت</span>` : '';
   const price = priceShown(l);
   const saved = savedListingIds.has(l.id);
@@ -3990,7 +3992,8 @@ function mapBaleDoc(d){
     zone: f.zone, block: f.block, floor: f.floor, price: f.price, priceText: f.priceText,
     phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
     createdAt: f.createdAt || new Date().toISOString(),
-    source: 'bale', sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
+    source: 'bale', sources: Array.isArray(f.sources) ? f.sources : ['bale'], sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
+    uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen || f.createdAt || null,
     tags: Array.isArray(f.tags) ? f.tags : null,
   };
 }
@@ -4095,7 +4098,7 @@ async function fetchOperatorListings(){
         price: f.price, priceText: f.priceText || (f.price != null ? String(f.price) : null),
         phone: f.phone, direction: f.direction, raw: f.rawText || null, archived: false,
         createdAt: f.createdAt ? new Date(Number(f.createdAt)).toISOString() : new Date().toISOString(),
-        source: 'operator', fingerprint: f.fingerprint || null, tags: Array.isArray(f.tags) ? f.tags : null,
+        source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen ? new Date(Number(f.lastSeen)).toISOString() : null, tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
     mergeListingSources();
