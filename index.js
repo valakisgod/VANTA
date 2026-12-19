@@ -68,7 +68,11 @@ async function processMessage(msg) {
   let count = 0;
   for (let i = 0; i < ads.length; i++) {
     const ad = ads[i];
-    const docId = `${chat.id}_${msg.message_id}_${i}`;
+    // Source-independent semantic id: the same listing from another Bale group
+    // maps to the same document. Cross-source merge with Operator is handled in the unified layer.
+    const semanticKey = dedupKey(ad);
+    const crypto = require('crypto');
+    const docId = crypto.createHash('sha256').update(semanticKey).digest('hex');
     const ref = listingsCol.doc(docId);
     batch.set(ref, {
       zone: ad.zone,
@@ -79,7 +83,10 @@ async function processMessage(msg) {
       phone: ad.phone,
       direction: ad.direction,
       raw: ad.raw,
-      dedupKey: dedupKey(ad),
+      dedupKey: semanticKey,
+      sources: admin.firestore.FieldValue.arrayUnion('bale'),
+      uploadCount: admin.firestore.FieldValue.increment(1),
+      lastSeen: admin.firestore.FieldValue.serverTimestamp(),
       sourceChatId: String(chat.id),
       sourceChatTitle: chat.title || null,
       sourceMessageId: msg.message_id,
