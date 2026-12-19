@@ -3183,8 +3183,7 @@ function zoneLabel(zone){
 
 // کلید تشخیص «فایل تکراری»: اگر زون/بلوک/طبقه/قیمت/تلفن با هم یکی باشند، همان فایل دوباره وارد شده.
 function dedupKey(l){
-  const tags = [...new Set(l.tags || [])].sort().join(',');
-  return [l.zone ?? 'x', l.block ?? 'x', l.floor ?? 'x', l.direction ?? 'x', l.price ?? 'x', l.phone ?? 'x', tags || 'x'].join('|');
+  return [l.zone ?? 'x', l.block ?? 'x', l.floor ?? 'x', l.direction ?? 'x', l.price ?? 'x', l.phone ?? 'x'].join('|');
 }
 
 // آگهی‌هایی که سرویسِ خودکارِ بله نوشته، توی دیتابیسِ خودِ این صفحه (db) وجود ندارن — پس هیچ
