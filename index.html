@@ -3215,10 +3215,14 @@ function buildGroup(docs){
   const withVideo = sorted.find(d => d.videoUrl);
   const withStatus = [...sorted].reverse().find(d => d.status);
   const last = sorted[sorted.length - 1];
-  return { ...first, lastSeen: last.createdAt || first.createdAt, raw: withRaw ? withRaw.raw : '', priceText: withPriceText ? withPriceText.priceText : null,
+  const sources = [...new Set(sorted.flatMap(d => Array.isArray(d.sources) ? d.sources : [d.source === 'operator' ? 'whatsapp' : d.source]).filter(Boolean))];
+  const uploadCount = sorted.reduce((n,d) => n + Math.max(1, Number(d.uploadCount || 1)), 0);
+  const seenTimes = sorted.flatMap(d => Array.isArray(d.uploads) && d.uploads.length ? d.uploads : [d.createdAt]).filter(Boolean);
+  const lastSeen = sorted.map(d => d.lastSeen || d.createdAt).filter(Boolean).sort().pop() || last.createdAt || first.createdAt;
+  return { ...first, lastSeen, raw: withRaw ? withRaw.raw : '', priceText: withPriceText ? withPriceText.priceText : null,
            photoUrl: withPhoto ? withPhoto.photoUrl : null, videoUrl: withVideo ? withVideo.videoUrl : null,
-           status: withStatus ? withStatus.status : null,
-           uploadCount: sorted.length, uploads: sorted.map(d => d.createdAt) };
+           status: withStatus ? withStatus.status : null, sources,
+           uploadCount, uploads: seenTimes };
 }
 function groupListings(list){
   const map = new Map();
