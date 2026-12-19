@@ -19,7 +19,7 @@ function normalizeChars(text) {
     .replace(/ي/g, 'ی').replace(/ك/g, 'ک');
 }
 
-const zoneRe = /(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*([1-5])(?!\d)/i;
+const zoneRe = /(?:زون|zone|ز|ض|ظ|ذ|z)\s*[:\-]?\s*([1-5])(?!\d)/i;
 const kuhsarRe = /کوهسار/;
 const ghadirOnlyRe = /غدیر/;
 const blockRe = /(?:بلوک|بلاک|ب)\s*[:\-]?\s*(\d{1,3})(?!\d)/i;
@@ -38,8 +38,10 @@ const buyerRe = /خریدار|خواهان|خرید\s*داریم|خریداری�
 const buyerStartRe = /^[^\p{L}\p{N}]{0,16}(?:خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم)/u;
 // «شروع رکورد» باید واقعاً ابتدای خط باشد. این جلوی شکستنِ اشتباهِ عباراتی مثل
 // «تراس زون ۵» یا «ویو کل فاز ۱۱» در وسط توضیحاتِ یک فایل را می‌گیرد.
-const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
+const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|zone|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
 const recordPhaseStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|ف\s*[:\-]?\s*11(?!\d))/iu;
+const recordNamedStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:طراوت|کوهسار|غدیر)(?=$|[\s،,:;\-\d])/iu;
+const recordNeighborhoodStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}محله(?=$|[\s،,:;\-])/iu;
 
 function isRecordZoneStart(line) {
   if (recordZoneStartRe.test(line)) return true;
@@ -127,7 +129,9 @@ function splitIntoRecords(rawText) {
       const isBuyerStart = buyerStartRe.test(item.n);
       const phaseMatches = [...item.n.matchAll(new RegExp(phaseAnyRe.source, 'gi'))].map(m => m[1]);
       const isOtherPhaseBoundary = hasMarker && phaseMatches.some(p => p !== '11' && p !== 'یازده');
-      const isMarker = isRecordZoneStart(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
+      const isMarker = isRecordZoneStart(item.n) || recordPhaseStartRe.test(item.n)
+        || recordNamedStartRe.test(item.n) || recordNeighborhoodStartRe.test(item.n)
+        || isOtherPhaseBoundary;
 
       // footer خریدار بعد از یک فایل، جزو همان فایل نیست.
       if (isBuyerStart && hasMarker) {
