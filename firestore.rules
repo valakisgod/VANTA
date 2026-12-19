@@ -75,7 +75,6 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create: if request.auth != null
           && request.auth.token.email == 'worksonlinenet@gmail.com'
-          && request.auth.token.email_verified == true
           && (validOperatorV1(request.resource.data, id)
               || validOperatorV2(request.resource.data, id));
       allow update, delete: if false;
