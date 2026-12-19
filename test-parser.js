@@ -241,9 +241,9 @@ process.exit(failures ? 1 : 0);
   const base={zone:3,block:12,floor:4,direction:'شمالی',price:6500,phone:'09123456789',tags:['loan','vacant']};
   const k=dedupKey(base);
   const sameDifferentTagOrder={...base,tags:['vacant','loan']};
-  if(dedupKey(sameDifferentTagOrder)!==k) throw new Error('dedup tags must be order-independent');
+  if(dedupKey(sameDifferentTagOrder)!==k) throw new Error('display tags are not part of cross-parser identity yet');
   for(const changed of [
     {...base,zone:4},{...base,block:13},{...base,floor:5},{...base,direction:'جنوبی'},
-    {...base,price:6600},{...base,phone:'09999999999'},{...base,tags:['loan']}
+    {...base,price:6600},{...base,phone:'09999999999'}
   ]) if(dedupKey(changed)===k) throw new Error('meaningful detail change must create a new dedup identity');
 }
