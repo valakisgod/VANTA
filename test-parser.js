@@ -204,7 +204,7 @@ const buyerFooter = extractAds(`زون ۲
 09120000001
 09350000002`, { sharedPhone: true });
 assert(buyerFooter.length === 1 && buyerFooter[0].block === 64, 'buyer footer فایل آخر را حذف نکند');
-assert(buyerFooter[0].phone === '09120000001', 'شمارهٔ local رکورد باید در حضور شمارهٔ footer دوم حفظ شود');
+assert(buyerFooter[0].phone === '09350000002', 'وقتی هر دو شماره در footer هستند، پایین‌ترین شماره default قالب است');
 
 // قیمتِ مشترک صریح برای چند فایل.
 const sharedPriceCase = extractAds(`زون ۲ ب۱۳ ط ۷ ش غ
