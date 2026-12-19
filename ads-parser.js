@@ -233,15 +233,18 @@ function extractAds(rawText, opts = {}) {
     ads.push({ zone: zoneVal, block: bm ? +bm[1] : null, floor, price, priceText, phone: phm ? normalizePhone(phm[1]) : null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
   }
 
-  // چند فایل پشتِ‌سرِهم توی یه پیام، و فقط آخرِ همه‌شون یه‌بار شماره‌تلفن.
-  // در حالت sharedPhone تمام شماره‌های خودِ پیام را می‌شماریم، نه فقط اولین شماره‌ای که
-  // داخل یک رکورد افتاده؛ اگر دقیقاً یک شمارهٔ یکتا بود به فایل‌های بی‌شماره می‌رسد.
-  // با دو شمارهٔ متفاوت هیچ حدسی نمی‌زنیم.
+  // Phone scope inside ONE original message/template:
+  // - a phone already parsed inside a record is local and always wins for that record;
+  // - with one phone in the whole template, it is the shared/default phone;
+  // - with multiple phones, the bottom-most phone is the template default and fills
+  //   only records that do not already have a local phone.
+  // Context never crosses the rawText/message boundary.
   if (opts.sharedPhone) {
     const normAll = normalizeNumbers(normalizeChars(rawText || ''));
     const allPhones = normAll.match(/0?9\d{9}/g) || [];
-    const distinct = [...new Set(allPhones.map(normalizePhone))];
-    if (distinct.length === 1) for (const ad of ads) if (!ad.phone) ad.phone = distinct[0];
+    const normalizedPhones = allPhones.map(normalizePhone);
+    const templatePhone = normalizedPhones.length ? normalizedPhones[normalizedPhones.length - 1] : null;
+    if (templatePhone) for (const ad of ads) if (!ad.phone) ad.phone = templatePhone;
   } else {
     const groups = new Map();
     for (const ad of ads) {
