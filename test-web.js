@@ -101,6 +101,14 @@ ctx.setFresh(false);
 // خطِ زمانِ کارت
 const once = ctx.timeLineHtml({ createdAt: new Date().toISOString(), uploadCount: 1 });
 assert(once.includes('class="time"') && !once.includes('آخرین تأیید'), 'یک‌بار آپلود: زمانِ ساده');
+// cross-source observations collapse into one semantic group and preserve counts/sources
+const cross = ctx.buildGroup([
+  L({ id:'wa1', source:'operator', sources:['whatsapp'], uploadCount:2, createdAt:ago(4), lastSeen:ago(2) }),
+  L({ id:'ba1', source:'bale', sources:['bale'], uploadCount:3, createdAt:ago(3), lastSeen:ago(1) })
+]);
+assert(cross.uploadCount === 5 && cross.sources.includes('whatsapp') && cross.sources.includes('bale') && cross.lastSeen === ago(1),
+  'ادغام سراسری واتساپ/بله + شمارش مشاهده‌ها: ' + JSON.stringify(cross));
+
 const rep2 = ctx.timeLineHtml({ createdAt: ago(10), lastSeen: ago(1), uploadCount: 3 });
 assert(rep2.includes('اولین بار') && rep2.includes('آخرین تأیید'), 'چندبار آپلود: اولین بار / آخرین تأیید');
 // ساعتِ یادآوریِ پیگیری: ۱۰ صبحِ تهران (= ۰۶:۳۰ UTC)، N روز بعد، و همیشه آینده
