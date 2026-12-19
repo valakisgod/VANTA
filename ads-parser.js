@@ -278,7 +278,6 @@ function extractAds(rawText, opts = {}) {
 function dedupKey(l) {
   // Global semantic identity: source is deliberately excluded.
   // Any meaningful parsed detail change creates a new listing.
-  const tags = [...new Set(l.tags || [])].sort().join(',');
   return [
     l.zone ?? 'x',
     l.block ?? 'x',
@@ -286,7 +285,6 @@ function dedupKey(l) {
     l.direction ?? 'x',
     l.price ?? 'x',
     l.phone ?? 'x',
-    tags || 'x',
   ].join('|');
 }
 
