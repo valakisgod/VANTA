@@ -234,3 +234,16 @@ assert(noZeroPhone.length === 1 && noZeroPhone[0].phone === '09120000001',
 
 console.log(failures ? `\n${failures} خطا` : '\nهمه چی درسته ✅');
 process.exit(failures ? 1 : 0);
+
+
+// Global semantic dedup regression: source is external to identity; every meaningful parsed change is new.
+{
+  const base={zone:3,block:12,floor:4,direction:'شمالی',price:6500,phone:'09123456789',tags:['loan','vacant']};
+  const k=dedupKey(base);
+  const sameDifferentTagOrder={...base,tags:['vacant','loan']};
+  if(dedupKey(sameDifferentTagOrder)!==k) throw new Error('dedup tags must be order-independent');
+  for(const changed of [
+    {...base,zone:4},{...base,block:13},{...base,floor:5},{...base,direction:'جنوبی'},
+    {...base,price:6600},{...base,phone:'09999999999'},{...base,tags:['loan']}
+  ]) if(dedupKey(changed)===k) throw new Error('meaningful detail change must create a new dedup identity');
+}
