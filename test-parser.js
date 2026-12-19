@@ -90,10 +90,12 @@ assert(m[1].block === 44 && m[1].price === 7000 && m[1].priceText === '7', 'قی
 assert(m[2].price === 5400 && m[3].price === 6250, 'قیمت‌های x/xxx دست‌نخورده بمونن');
 assert(new Set(m.map(a => a.raw)).size === 4, 'متنِ اصلیِ هر آگهی جدا و قاطی‌نشده باشه');
 
-// دو شمارهٔ متفاوت توی یه پیام → هیچ‌کدوم به آگهی‌های بی‌تلفن داده نشه
+// دو شماره در یک قالب: شمارهٔ داخل فایل local است؛ پایین‌ترین شماره default کل قالب.
 const twoPhones = `زون 3\nبلوک 10\n09121111111\n\n\nزون 2\nبلوک 20\n\n\nزون 1\nبلوک 30\n09122222222`;
 const tp = extractAds(twoPhones, { sharedPhone: true });
-assert(tp.find(a => a.block === 20).phone === null, 'با دو شمارهٔ متفاوت، تلفن نباید حدس زده بشه');
+assert(tp.find(a => a.block === 10).phone === '09121111111', 'شمارهٔ local فایل اول باید حفظ شود');
+assert(tp.find(a => a.block === 20).phone === '09122222222', 'شمارهٔ footer باید به فایل بی‌شماره برسد');
+assert(tp.find(a => a.block === 30).phone === '09122222222', 'فایل footer شمارهٔ خودش را نگه دارد');
 
 // عددِ تنهایی که قیمتِ دیگه‌ای کنارش هست، جای قیمتِ واقعی رو نگیره
 const both = extractAds(`زون 3\nبلوک 12\n9\n7/350`);
@@ -191,7 +193,7 @@ assert(terraceZone.length === 1 && terraceZone[0].zone === 3 && terraceZone[0].b
   'تراس زون ۵ نباید split شود: ' + JSON.stringify(terraceZone));
 
 // buyer footer بعد از آخرین فایل نباید خودِ فایل آخر را حذف کند.
-// دو شمارهٔ متفاوت هم نباید به فایل‌های بی‌شماره حدس زده شوند.
+// شماره‌ای که داخل خود رکورد افتاده local است و با default قالب overwrite نمی‌شود.
 const buyerFooter = extractAds(`زون ۲
 بلوک ۶۴
 ط ۸ ش ش
@@ -202,7 +204,7 @@ const buyerFooter = extractAds(`زون ۲
 09120000001
 09350000002`, { sharedPhone: true });
 assert(buyerFooter.length === 1 && buyerFooter[0].block === 64, 'buyer footer فایل آخر را حذف نکند');
-assert(buyerFooter[0].phone === null, 'با دو شمارهٔ متفاوت footer نباید شماره حدس زده شود');
+assert(buyerFooter[0].phone === '09120000001', 'شمارهٔ local رکورد باید در حضور شمارهٔ footer دوم حفظ شود');
 
 // قیمتِ مشترک صریح برای چند فایل.
 const sharedPriceCase = extractAds(`زون ۲ ب۱۳ ط ۷ ش غ
