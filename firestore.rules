@@ -24,8 +24,6 @@ service cloud.firestore {
           && d.phase == 11
           && d.zone is int
           && d.zone >= 1 && d.zone <= 5
-          && d.block is int
-          && d.block >= 1 && d.block <= 999
           && d.fingerprint is string
           && d.fingerprint == id
           && d.fingerprint.matches('[a-f0-9]{64}')
@@ -42,6 +40,8 @@ service cloud.firestore {
           ])
           && d.schema == 'pardis.operator.lead.v1'
           && operatorCommon(d, id)
+          && d.block is int
+          && d.block >= 1 && d.block <= 999
           && d.area is int
           && d.area >= 20 && d.area <= 500
           && d.phone is string
@@ -51,14 +51,15 @@ service cloud.firestore {
     function validOperatorV2(d, id) {
       return d.keys().hasOnly([
             'schema','source','phase','zone','block','floor','price','priceText',
-            'phone','direction','fingerprint','capturedAt','createdAt'
+            'phone','direction','rawText','fingerprint','capturedAt','createdAt'
           ])
           && d.keys().hasAll([
             'schema','source','phase','zone','block','floor','price','priceText',
-            'phone','direction','fingerprint','capturedAt','createdAt'
+            'phone','direction','rawText','fingerprint','capturedAt','createdAt'
           ])
           && d.schema == 'pardis.operator.lead.v2'
           && operatorCommon(d, id)
+          && (d.block == null || (d.block is int && d.block >= 1 && d.block <= 999))
           && (d.floor == null || (d.floor is int && d.floor >= 0 && d.floor <= 100))
           && (d.price == null || (d.price is int && d.price >= 1 && d.price <= 1000000))
           && (d.priceText == null || d.priceText is string)
@@ -66,7 +67,8 @@ service cloud.firestore {
           && (d.direction == null || d.direction in [
               'شمالی','جنوبی','شرقی','غربی',
               'شمال‌شرقی','شمال‌غربی','جنوب‌شرقی','جنوب‌غربی'
-          ]);
+          ])
+          && (d.rawText == null || (d.rawText is string && d.rawText.size() <= 131072));
     }
 
     match /operator_listings/{id} {
