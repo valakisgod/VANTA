@@ -51,11 +51,13 @@ service cloud.firestore {
     function validOperatorV2(d, id) {
       return d.keys().hasOnly([
             'schema','source','phase','zone','block','floor','price','priceText',
-            'phone','direction','rawText','fingerprint','capturedAt','createdAt'
+            'phone','direction','rawText','fingerprint','capturedAt','createdAt',
+            'uploadCount','lastSeen','sources'
           ])
           && d.keys().hasAll([
             'schema','source','phase','zone','block','floor','price','priceText',
-            'phone','direction','rawText','fingerprint','capturedAt','createdAt'
+            'phone','direction','rawText','fingerprint','capturedAt','createdAt',
+            'uploadCount','lastSeen','sources'
           ])
           && d.schema == 'pardis.operator.lead.v2'
           && operatorCommon(d, id)
@@ -68,7 +70,12 @@ service cloud.firestore {
               'شمالی','جنوبی','شرقی','غربی',
               'شمال‌شرقی','شمال‌غربی','جنوب‌شرقی','جنوب‌غربی'
           ])
-          && (d.rawText == null || (d.rawText is string && d.rawText.size() <= 131072));
+          && (d.rawText == null || (d.rawText is string && d.rawText.size() <= 131072))
+          && d.uploadCount == 1
+          && d.lastSeen == d.createdAt
+          && d.sources is list
+          && d.sources.size() == 1
+          && d.sources[0] == 'whatsapp';
     }
 
     match /operator_listings/{id} {
