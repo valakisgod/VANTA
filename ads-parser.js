@@ -180,6 +180,11 @@ function parseSharedMessagePrice(rawText) {
 // قیمتِ «تک‌عددی»: بعضی‌ها قیمت رو فقط به‌صورت یه عددِ تنها (۱ یا ۲ رقمی، به میلیارد) توی یه خط
 // می‌نویسن (مثل «8» یا «7») — یعنی ۸ یا ۷ میلیارد = ۸۰۰۰ یا ۷۰۰۰ میلیون. فقط وقتی استفاده می‌شه که
 // هیچ قیمتِ دیگه‌ای (x/xxx یا ۴-۵ رقمی) توی آگهی پیدا نشده باشه، و آخرین خطِ تک‌عددی انتخاب می‌شه.
+function normalizePhone(phone) {
+  if (!phone) return null;
+  return /^9\d{9}$/.test(phone) ? '0' + phone : phone;
+}
+
 function parseLonePrice(lines) {
   for (let i = lines.length - 1; i >= 0; i--) {
     const m = lines[i].trim().match(/^(\d{1,2})\s*(?:تومان|ت|میلیارد)?$/);
@@ -225,7 +230,7 @@ function extractAds(rawText, opts = {}) {
     let direction = null;
     for (const [re, label] of dirMap) { if (re.test(joined)) { direction = label; break; } }
     const zoneVal = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : +zm[1]);
-    ads.push({ zone: zoneVal, block: bm ? +bm[1] : null, floor, price, priceText, phone: phm ? phm[1] : null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
+    ads.push({ zone: zoneVal, block: bm ? +bm[1] : null, floor, price, priceText, phone: phm ? normalizePhone(phm[1]) : null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
   }
 
   // چند فایل پشتِ‌سرِهم توی یه پیام، و فقط آخرِ همه‌شون یه‌بار شماره‌تلفن.
@@ -235,7 +240,7 @@ function extractAds(rawText, opts = {}) {
   if (opts.sharedPhone) {
     const normAll = normalizeNumbers(normalizeChars(rawText || ''));
     const allPhones = normAll.match(/0?9\d{9}/g) || [];
-    const distinct = [...new Set(allPhones)];
+    const distinct = [...new Set(allPhones.map(normalizePhone))];
     if (distinct.length === 1) for (const ad of ads) if (!ad.phone) ad.phone = distinct[0];
   } else {
     const groups = new Map();
