@@ -276,7 +276,18 @@ function extractAds(rawText, opts = {}) {
 }
 
 function dedupKey(l) {
-  return [l.zone, l.block, l.floor ?? 'x', l.price ?? 'x', l.phone ?? 'x'].join('|');
+  // Global semantic identity: source is deliberately excluded.
+  // Any meaningful parsed detail change creates a new listing.
+  const tags = [...new Set(l.tags || [])].sort().join(',');
+  return [
+    l.zone ?? 'x',
+    l.block ?? 'x',
+    l.floor ?? 'x',
+    l.direction ?? 'x',
+    l.price ?? 'x',
+    l.phone ?? 'x',
+    tags || 'x',
+  ].join('|');
 }
 
 // ----------------------------------------------------------------------
