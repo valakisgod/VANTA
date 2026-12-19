@@ -222,5 +222,13 @@ const shortZero = extractAds(`زون ۳ ب۷۱ همکف ش ش
 assert(shortZero.length === 1 && shortZero[0].price === 9000 && shortZero[0].floor === 0,
   '9,0ص = 9000 و همکف = 0: ' + JSON.stringify(shortZero));
 
+
+const noZeroPhone = extractAds(`زون 2
+بلوک 56
+طبقه 2 ش غ
+9120000001`, { sharedPhone: true });
+assert(noZeroPhone.length === 1 && noZeroPhone[0].phone === '09120000001',
+  'شماره بدون صفر باید به 09 نرمال شود: ' + JSON.stringify(noZeroPhone));
+
 console.log(failures ? `\n${failures} خطا` : '\nهمه چی درسته ✅');
 process.exit(failures ? 1 : 0);
