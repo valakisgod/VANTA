@@ -71,7 +71,8 @@ service cloud.firestore {
               'شمال‌شرقی','شمال‌غربی','جنوب‌شرقی','جنوب‌غربی'
           ])
           && (d.rawText == null || (d.rawText is string && d.rawText.size() <= 131072))
-          && d.uploadCount == 1
+          && d.uploadCount is int
+          && d.uploadCount >= 1
           && d.lastSeen == d.createdAt
           && d.sources is list
           && d.sources.size() == 1
@@ -93,9 +94,9 @@ service cloud.firestore {
           && request.resource.data.uploadCount is int
           && request.resource.data.uploadCount >= 2
           && (
-               (!resource.data.keys().hasAny(['uploadCount']) && request.resource.data.uploadCount == 2)
+               (!resource.data.keys().hasAny(['uploadCount']) && request.resource.data.uploadCount >= 2)
                || (resource.data.uploadCount is int
-                   && request.resource.data.uploadCount == resource.data.uploadCount + 1)
+                   && request.resource.data.uploadCount > resource.data.uploadCount)
              )
           && request.resource.data.lastSeen is int
           && request.resource.data.lastSeen >= resource.data.createdAt
