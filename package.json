@@ -12,7 +12,7 @@
     "test-parser": "node test-parser.js",
     "test-push": "node test-push.js",
     "test-poll": "node test-poll-once.js",
-    "test": "node test-parser.js && node test-push.js && node test-poll-once.js && node test-web.js && node test-operator-receiver.js",
+    "test": "node test-parser.js && node test-push.js && node test-poll-once.js && node test-web.js && node test-operator-receiver.js && node test-publication-history.js",
     "test-web": "node test-web.js",
     "test-operator": "node test-operator-receiver.js",
     "test-parser-parity": "node test-parser-parity.js"

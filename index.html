@@ -1065,28 +1065,62 @@ let autoCleanupRunning = false;
 // قانون جدید: فایلی که کاربر در «ذخیره‌ها» نگه داشته، نباید پاک یا آرشیو بشه — نه با پاک‌سازیِ
 // خودکار، نه با حذف/آرشیوِ دستی — مگر اینکه خودش از ذخیره‌ها درش بیاره؛ اون موقع دوباره طبق
 // قاعده‌ی عادی (اگه تاریخش گذشته) فوراً پاک می‌شه (نگاه کن به toggleSaveListing).
+// Preserve each original publication in a separate Firestore document before
+// removing its live listing. The original ID makes retries idempotent.
+// If archiving fails, keep the live listing rather than losing its history.
+async function archiveBeforeDelete(l){
+  if (!l || isExternalListingId(l.id)) return false;
+  try {
+    await db.doc('listing_publications/' + l.id).set({
+      originalId: String(l.id),
+      identityKey: dedupKey(l),
+      createdAt: l.createdAt || null,
+      lastSeen: l.lastSeen || l.createdAt || null,
+      uploadCount: Math.max(1, Number(l.uploadCount || 1)),
+      uploads: Array.isArray(l.uploads) ? l.uploads : [],
+      source: l.source || 'manual',
+      sources: Array.isArray(l.sources) ? l.sources : [],
+      zone: l.zone ?? null, block: l.block ?? null,
+      floor: l.floor ?? null, direction: l.direction ?? null,
+      price: l.price ?? null, phone: l.phone ?? null,
+    });
+    return true;
+  } catch (e) {
+    console.error('Publication history archive failed; listing retained:', e);
+    return false;
+  }
+}
+async function archiveAndDeleteListing(l){
+  if (!db || !canEdit || !l || savedListingIds.has(l.id) || isExternalListingId(l.id)) return;
+  if (!(await archiveBeforeDelete(l))) return;
+  // Recheck saves after asynchronous archive write.
+  if (savedListingIds.has(l.id)) return;
+  await db.doc('listings/' + l.id).delete();
+}
 async function runAutoCleanup(){
-  if (!db || !canEdit || autoCleanupRunning) return;
+  if (!db || !canEdit || autoCleanupRunning || !savedIdsLoaded) return;
   const cutoff = tehranMidnightTimestamp(AUTO_DELETE_DAYS);
-  const stale = allListings.filter(l => l.createdAt && new Date(l.createdAt).getTime() < cutoff && !savedListingIds.has(l.id));
+  const stale = ownListings.filter(l => l.createdAt && new Date(l.createdAt).getTime() < cutoff && !savedListingIds.has(l.id));
   if (!stale.length) return;
   autoCleanupRunning = true;
   try {
-    await Promise.all(stale.map(l => db.doc('listings/' + l.id).delete().catch(() => {})));
+    for (const l of stale){
+      try { await archiveAndDeleteListing(l); }
+      catch (e) { console.error('Auto cleanup retained listing after error:', e); }
+    }
   } finally {
     autoCleanupRunning = false;
   }
 }
-
-// اگه فایل گذشته از حدِ ۹ روز باشه و ذخیره نباشه، فوراً حذفش می‌کنه — برای صدا زدن بلافاصله بعد
-// از این‌که کاربر یه فایل رو از ذخیره‌ها درآورد (دیگه لازم نیست منتظر تیکِ بعدیِ runAutoCleanup بمونه).
+// Saved listings remain protected; when unsaved, archive before removal.
 async function deleteIfPastCutoffNow(id){
-  if (!db || !canEdit) return;
-  const l = allListings.find(x => x.id === id);
+  if (!db || !canEdit || !savedIdsLoaded) return;
+  const l = ownListings.find(x => x.id === id);
   if (!l || !l.createdAt || savedListingIds.has(id)) return;
   const cutoff = tehranMidnightTimestamp(AUTO_DELETE_DAYS);
   if (new Date(l.createdAt).getTime() < cutoff){
-    db.doc('listings/' + id).delete().catch(() => {});
+    try { await archiveAndDeleteListing(l); }
+    catch (e) { console.error('Expired listing retained after archive/delete error:', e); }
   }
 }
 
@@ -2593,6 +2627,23 @@ function countDupKeys(listings){
 // چند رکوردِ یکسان (تکراری) را به یک «گروه» تبدیل می‌کند: نماینده‌ی گروه قدیمی‌ترین آپلود است
 // (متن اصلی و زمان ثبتش)، و تعداد دفعات آپلود و زمان هر آپلود کنارش نگه داشته می‌شود.
 // هیچ چیزی از دیتابیس حذف نمی‌شود؛ فقط برای نمایش یکی شمرده می‌شوند.
+// Archived publication records are metadata only; they never become live cards.
+// Exclude any archived ID still present in live listings to avoid double counting.
+let publicationHistory = [];
+function archivedPublicationsFor(docs){
+  const key = dedupKey(docs[0]);
+  const liveIds = new Set(allListings.map(l => String(l.id)));
+  return publicationHistory.filter(h => h.identityKey === key && !liveIds.has(String(h.originalId)));
+}
+function withPublicationHistory(group, docs){
+  const history = archivedPublicationsFor(docs);
+  if (!history.length) return group;
+  const count = history.reduce((n,h) => n + Math.max(1, Number(h.uploadCount || 1)), group.uploadCount);
+  const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
+  const firstSeen = [group.createdAt, ...history.map(h => h.createdAt)].filter(Boolean).sort()[0] || group.createdAt;
+  const lastSeen = [group.lastSeen, ...history.map(h => h.lastSeen || h.createdAt)].filter(Boolean).sort().pop() || group.lastSeen;
+  return { ...group, createdAt: firstSeen, lastSeen, uploadCount: count, uploads: times };
+}
 function buildGroup(docs){
   const sorted = [...docs].sort((a,b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   const first = sorted[0];
@@ -2618,7 +2669,7 @@ function groupListings(list){
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(l);
   }
-  return [...map.values()].map(buildGroup);
+  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs));
 }
 
 function listingCardHtml(l){
@@ -2647,7 +2698,7 @@ function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
   const same = allListings.filter(d => dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
-  const g = buildGroup(same);
+  const g = withPublicationHistory(buildGroup(same), same);
   const price = priceShown(g);
   const uploadsHtml = g.uploadCount > 1
     ? `<div class="dup-note">🔁 این فایل ${g.uploadCount} بار آپلود شده:<ul>${g.uploads.slice(0,12).map(t => `<li>${relTime(t)}</li>`).join('')}</ul></div>` : '';
@@ -3428,6 +3479,19 @@ async function init(){
   // واقعاً ذخیره‌شده (اما قدیمی) به‌اشتباه پاک می‌شه. برای جلوگیری، تا وقتی لیستِ ذخیره‌ها
   // (برای کاربرهای لاگین‌کرده) حداقل یک بار از دیتابیس نرسیده، پاک‌سازیِ خودکار اجرا نمی‌شه.
   // (savedIdsLoaded حالا متغیرِ سراسری است و attachSavedListener مدیریتش می‌کنه.)
+
+  // Read only: a missing collection or restrictive rules must never break listings.
+  // Subscribe only for editors; no archive documents are ever shown as active listings.
+  if (canEdit){
+    db.collection('listing_publications').onSnapshot(
+      snap => {
+        publicationHistory = snap.docs.map(d => ({ originalId:d.id, ...d.data() }));
+        listingViewCache = null;
+        scheduleListingRender();
+      },
+      err => console.warn('Publication history unavailable:', err)
+    );
+  }
 
   let listingsSnapshotLoaded = false;
   db.collection('listings').orderBy('createdAt','desc').onSnapshot(
