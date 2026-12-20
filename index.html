@@ -2627,6 +2627,23 @@ function countDupKeys(listings){
 // چند رکوردِ یکسان (تکراری) را به یک «گروه» تبدیل می‌کند: نماینده‌ی گروه قدیمی‌ترین آپلود است
 // (متن اصلی و زمان ثبتش)، و تعداد دفعات آپلود و زمان هر آپلود کنارش نگه داشته می‌شود.
 // هیچ چیزی از دیتابیس حذف نمی‌شود؛ فقط برای نمایش یکی شمرده می‌شوند.
+// Archived publication records are metadata only; they never become live cards.
+// Exclude any archived ID still present in live listings to avoid double counting.
+let publicationHistory = [];
+function archivedPublicationsFor(docs){
+  const key = dedupKey(docs[0]);
+  const liveIds = new Set(allListings.map(l => String(l.id)));
+  return publicationHistory.filter(h => h.identityKey === key && !liveIds.has(String(h.originalId)));
+}
+function withPublicationHistory(group, docs){
+  const history = archivedPublicationsFor(docs);
+  if (!history.length) return group;
+  const count = history.reduce((n,h) => n + Math.max(1, Number(h.uploadCount || 1)), group.uploadCount);
+  const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
+  const firstSeen = [group.createdAt, ...history.map(h => h.createdAt)].filter(Boolean).sort()[0] || group.createdAt;
+  const lastSeen = [group.lastSeen, ...history.map(h => h.lastSeen || h.createdAt)].filter(Boolean).sort().pop() || group.lastSeen;
+  return { ...group, createdAt: firstSeen, lastSeen, uploadCount: count, uploads: times };
+}
 function buildGroup(docs){
   const sorted = [...docs].sort((a,b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   const first = sorted[0];
@@ -2652,7 +2669,7 @@ function groupListings(list){
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(l);
   }
-  return [...map.values()].map(buildGroup);
+  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs));
 }
 
 function listingCardHtml(l){
@@ -2681,7 +2698,7 @@ function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
   const same = allListings.filter(d => dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
-  const g = buildGroup(same);
+  const g = withPublicationHistory(buildGroup(same), same);
   const price = priceShown(g);
   const uploadsHtml = g.uploadCount > 1
     ? `<div class="dup-note">🔁 این فایل ${g.uploadCount} بار آپلود شده:<ul>${g.uploads.slice(0,12).map(t => `<li>${relTime(t)}</li>`).join('')}</ul></div>` : '';
@@ -3462,6 +3479,19 @@ async function init(){
   // واقعاً ذخیره‌شده (اما قدیمی) به‌اشتباه پاک می‌شه. برای جلوگیری، تا وقتی لیستِ ذخیره‌ها
   // (برای کاربرهای لاگین‌کرده) حداقل یک بار از دیتابیس نرسیده، پاک‌سازیِ خودکار اجرا نمی‌شه.
   // (savedIdsLoaded حالا متغیرِ سراسری است و attachSavedListener مدیریتش می‌کنه.)
+
+  // Read only: a missing collection or restrictive rules must never break listings.
+  // Subscribe only for editors; no archive documents are ever shown as active listings.
+  if (canEdit){
+    db.collection('listing_publications').onSnapshot(
+      snap => {
+        publicationHistory = snap.docs.map(d => ({ originalId:d.id, ...d.data() }));
+        listingViewCache = null;
+        scheduleListingRender();
+      },
+      err => console.warn('Publication history unavailable:', err)
+    );
+  }
 
   let listingsSnapshotLoaded = false;
   db.collection('listings').orderBy('createdAt','desc').onSnapshot(
