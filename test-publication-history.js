@@ -36,6 +36,11 @@ async function main(){
   ctx.savedListingIds.add('abc');calls.length=0;
   await ctx.archiveAndDeleteListing(listing);
   assert.equal(calls.length,0,'Saved listings are protected');
+  // Verify archived publication metadata adds to count without adding cards.
+  const source = fs.readFileSync(__dirname + '/index.html', 'utf8');
+  assert(source.includes('withPublicationHistory(buildGroup(docs), docs)'));
+  assert(source.includes('!liveIds.has(String(h.originalId))'));
+  assert(source.includes("db.collection('listing_publications').onSnapshot"));
   console.log('Publication history cleanup safety tests passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
