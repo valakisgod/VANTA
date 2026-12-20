@@ -1327,12 +1327,7 @@ function setUserTab(tab){
 }
 
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
-let evSubTab = 'contacts';
-function selectEvSubTab(tab){
-  evSubTab = tab;
-  document.querySelectorAll('.ev-tab').forEach(b => b.classList.toggle('on', b.dataset.ev === tab));
-  document.querySelectorAll('.ev-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'evPane-' + tab));
-}
+
 
 function toggleSaveListing(id){
   const wasSaved = savedListingIds.has(id);
@@ -1365,12 +1360,7 @@ function renderSaved(){
   list.innerHTML = html || '<div class="empty">چیزی ذخیره نکردی.</div>';
 }
 
-function saveEvents(){
-  if (!db) return;
-  const text = document.getElementById('eventsText').value;
-  db.doc('events/main').set({ text, updatedAt: new Date().toISOString() })
-    .catch(() => alert('ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.'));
-}
+
 
 // ---------------------------------------------------------------------
 // یادآوری (آلارم): زمانش کاملاً دستی و توسط خود کاربر انتخاب می‌شود.
@@ -1465,42 +1455,7 @@ function confirmJalaliPicker(){
   closeJalaliPicker();
 }
 
-function addAlarm(){
-  unlockAlarmAudio();
-  const labelInput = document.getElementById('alarmLabelInput');
-  if (!alarmPickerISO){ alert('اول یه زمان برای یادآوری انتخاب کن.'); return; }
-  const time = new Date(alarmPickerISO);
-  if (isNaN(time.getTime())){ alert('زمان انتخاب‌شده معتبر نیست.'); return; }
-  if (window.Notification && Notification.permission === 'default'){
-    try { Notification.requestPermission(); } catch (e) {}
-  }
-  // باگ قبلی: `alarms` مستقیماً همون آرایه‌ای بود که از doc.data().items می‌اومد — طبق قرارداد
-  // دیتابیسِ آرتیفکت، بدنه‌ی هر اسنپ‌شات «فریز» (غیرقابل‌تغییر) است؛ push روی یه آرایه‌ی فریزشده
-  // خطا می‌ده (TypeError، چه در حالت strict چه غیرِ آن) و کل تابع همون‌جا متوقف می‌شه — یعنی
-  // دکمه‌ی «تنظیم آلارم» از دومین بار به بعد (بعد از اولین دریافتِ داده از سرور) اصلاً کار نمی‌کرد.
-  // راه‌حل: به‌جای تغییر در جا، یک آرایه‌ی تازه (کپی) ساخته و جایگزین می‌شود.
-  const contactSel = document.getElementById('alarmContactSelect');
-  const dealSel = document.getElementById('alarmDealSelect');
-  const contactId = (contactSel && contactSel.value) || alarmContactId || null;
-  const dealId = (dealSel && dealSel.value) || null;
-  alarms = [...alarms, {
-    id: 'al' + Date.now() + Math.random().toString(36).slice(2, 6),
-    time: time.toISOString(),
-    label: labelInput.value.trim(),
-    firedAt: null,
-    contactId, dealId,
-  }];
-  addNotificationEntry('alarm', '⏰ یادآوری برای ' + formatAlarmTime(time.toISOString()) + (labelInput.value.trim() ? ' · ' + labelInput.value.trim() : '') + ' تنظیم شد.');
-  alarmContactId = null;
-  alarmPickerISO = null;
-  document.getElementById('alarmDateTrigger').textContent = '📅 انتخاب تاریخ و ساعت';
-  labelInput.value = '';
-  if (contactSel) contactSel.value = '';
-  if (dealSel) dealSel.value = '';
-  persistAlarms();
-  renderAlarms();
-  renderContacts();
-}
+
 
 function removeAlarm(id){
   alarms = alarms.filter(a => a.id !== id);
@@ -1704,28 +1659,7 @@ function renderNotifications(){
 // رویدادها: برخلاف «یادداشت آزاد» بالا (یک متنِ تکی که هر بار جایگزین می‌شود)،
 // این‌ها آیتم‌های جدا هستند — هرکدوم را جدا می‌شود ویرایش یا حذف کرد.
 // ---------------------------------------------------------------------
-function addEventNote(){
-  if (!db) return;
-  const input = document.getElementById('eventNoteInput');
-  const text = input.value.trim();
-  if (!text){ alert('متن رویداد خالیه.'); return; }
-  const contactSel = document.getElementById('logContactSelect');
-  const dealSel = document.getElementById('logDealSelect');
-  // باگ مشترک با آلارم‌ها: eventNotes هم مستقیماً از doc.data().items می‌آید (فریزشده)، پس
-  // به‌جای push، یک آرایه‌ی تازه جایگزین می‌شود.
-  eventNotes = [...eventNotes, {
-    id: 'ev' + Date.now() + Math.random().toString(36).slice(2, 6),
-    text, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-    contactId: (contactSel && contactSel.value) || null,
-    dealId: (dealSel && dealSel.value) || null,
-  }];
-  addNotificationEntry('log', '🗒️ رویداد تازه ثبت شد: ' + text.slice(0, 60) + (text.length > 60 ? '…' : ''));
-  input.value = '';
-  if (contactSel) contactSel.value = '';
-  if (dealSel) dealSel.value = '';
-  persistEventNotes();
-  renderEventNotes();
-}
+
 function startEditEventNote(id){ editingEventNoteId = id; renderEventNotes(); }
 function cancelEditEventNote(){ editingEventNoteId = null; renderEventNotes(); }
 function saveEditEventNote(id){
@@ -1782,28 +1716,7 @@ function renderEventNotes(){
 // مخاطبین: نام، شماره تماس، آیدی و یادداشت؛ هرکدوم قابل ویرایش/حذف،
 // و دکمه‌ی «یادآوری» که فرم آلارم را با نام همان مخاطب پر می‌کند.
 // ---------------------------------------------------------------------
-function addContact(){
-  if (!db) return;
-  const nameInput = document.getElementById('contactNameInput');
-  const phoneInput = document.getElementById('contactPhoneInput');
-  const socialInput = document.getElementById('contactSocialInput');
-  const notesInput = document.getElementById('contactNotesInput');
-  const name = nameInput.value.trim();
-  const phone = phoneInput.value.trim();
-  const socialId = socialInput.value.trim();
-  const notes = notesInput.value.trim();
-  if (!name && !phone){ alert('حداقل نام یا شماره تماس رو وارد کن.'); return; }
-  // همون باگِ فریزشدگی: به‌جای push، آرایه‌ی تازه.
-  contacts = [...contacts, {
-    id: 'ct' + Date.now() + Math.random().toString(36).slice(2, 6),
-    name, phone, socialId, notes,
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  }];
-  addNotificationEntry('contact', '👤 مخاطب تازه ذخیره شد: ' + (name || phone));
-  nameInput.value = ''; phoneInput.value = ''; socialInput.value = ''; notesInput.value = '';
-  persistContacts();
-  renderContacts();
-}
+
 function startEditContact(id){ editingContactId = id; renderContacts(); }
 function cancelEditContact(){ editingContactId = null; renderContacts(); }
 function saveEditContact(id){
@@ -1949,28 +1862,7 @@ function resetDealForm(){
   renderDealFormVisibility();
 }
 
-function addDeal(){
-  if (!db) return;
-  const data = collectDealFormData();
-  if (editingDealId){
-    const id = editingDealId;
-    deals = deals.map(d => d.id === id ? {...d, ...data, updatedAt: new Date().toISOString()} : d);
-    addNotificationEntry('deal', '🤝 معامله ویرایش شد: ' + dealSummaryText(data));
-    editingDealId = null;
-    document.getElementById('dealSubmitBtn').textContent = 'افزودن معامله';
-    document.getElementById('dealCancelBtn').classList.add('hidden');
-  } else {
-    data.id = 'dl' + Date.now() + Math.random().toString(36).slice(2, 6);
-    data.createdAt = new Date().toISOString();
-    data.updatedAt = data.createdAt;
-    // همون باگِ فریزشدگی: به‌جای push، آرایه‌ی تازه.
-    deals = [...deals, data];
-    addNotificationEntry('deal', '🤝 معامله‌ی تازه ثبت شد: ' + dealSummaryText(data));
-  }
-  resetDealForm();
-  persistDeals();
-  renderDeals();
-}
+
 
 function startEditDeal(id){
   const d = deals.find(x => x.id === id);
@@ -2079,105 +1971,7 @@ function dealChip(id){
 // و با همون contactId به‌هم وصل می‌مونن؛ دقیقاً مثلِ وقتی که از تب‌های جدا همین کار رو بکنی،
 // فقط یه کلیک به‌جای چندتا.
 // ---------------------------------------------------------------------
-function addComboEntry(){
-  if (!db) return;
-  const existingSel = document.getElementById('comboContactSelect');
-  const newNameInput = document.getElementById('comboNewContactName');
-  const newPhoneInput = document.getElementById('comboNewContactPhone');
-  const noteInput = document.getElementById('comboNoteInput');
-  const dealSaleEl = document.getElementById('comboDealTypeSale');
-  const dealRentEl = document.getElementById('comboDealTypeRent');
-  const dealPriceInput = document.getElementById('comboDealPriceInput');
-  const alarmLabelInput = document.getElementById('comboAlarmLabelInput');
 
-  let contactId = existingSel.value || null;
-  const newName = newNameInput.value.trim();
-  const newPhone = newPhoneInput.value.trim();
-  const noteText = noteInput.value.trim();
-  const dealType = dealSaleEl.checked ? 'sale' : (dealRentEl.checked ? 'rent' : null);
-  const dealPrice = parsePriceInput(dealPriceInput.value);
-  const hasAlarm = !!comboPickerISO;
-
-  if (!contactId && !newName && !newPhone && !noteText && !dealType && !hasAlarm){
-    alert('حداقل یکی از بخش‌ها (مخاطب، رویداد، معامله یا یادآوری) رو پر کن.');
-    return;
-  }
-
-  const nowIso = new Date().toISOString();
-  let contactsChanged = false, dealsChanged = false, notesChanged = false, alarmsChanged = false;
-  let createdContact = null, createdDeal = null;
-
-  // اگه مخاطبِ موجود انتخاب نشده ولی نام یا تلفنِ تازه‌ای وارد شده، یه مخاطبِ جدید می‌سازیم
-  // و بقیه‌ی بخش‌ها (رویداد/معامله/یادآوری) خودکار به همین مخاطبِ تازه وصل می‌شن.
-  if (!contactId && (newName || newPhone)){
-    createdContact = {
-      id: 'ct' + Date.now() + Math.random().toString(36).slice(2, 6),
-      name: newName, phone: newPhone, socialId: '', notes: '',
-      createdAt: nowIso, updatedAt: nowIso,
-    };
-    contacts = [...contacts, createdContact];
-    contactId = createdContact.id;
-    contactsChanged = true;
-  }
-
-  if (dealType){
-    createdDeal = {
-      id: 'dl' + Date.now() + Math.random().toString(36).slice(2, 6),
-      dealType, role: null, othersCount: null,
-      salePrice: dealType === 'sale' ? dealPrice : null,
-      mortgageType: dealType === 'rent' ? 'full' : null,
-      mortgageAmount: dealType === 'rent' ? dealPrice : null,
-      rentAmount: null, hasStatement: null, statementPrice: null,
-      contactId: contactId || null,
-      createdAt: nowIso, updatedAt: nowIso,
-    };
-    deals = [...deals, createdDeal];
-    dealsChanged = true;
-  }
-
-  if (noteText){
-    eventNotes = [...eventNotes, {
-      id: 'ev' + Date.now() + Math.random().toString(36).slice(2, 6),
-      text: noteText, createdAt: nowIso, updatedAt: nowIso,
-      contactId: contactId || null,
-      dealId: createdDeal ? createdDeal.id : null,
-    }];
-    notesChanged = true;
-  }
-
-  if (hasAlarm){
-    alarms = [...alarms, {
-      id: 'al' + Date.now() + Math.random().toString(36).slice(2, 6),
-      time: comboPickerISO,
-      label: alarmLabelInput.value.trim(),
-      firedAt: null,
-      contactId: contactId || null,
-      dealId: createdDeal ? createdDeal.id : null,
-    }];
-    alarmsChanged = true;
-  }
-
-  const madeParts = [];
-  if (createdContact) madeParts.push('مخاطب');
-  if (dealsChanged) madeParts.push('معامله');
-  if (notesChanged) madeParts.push('رویداد');
-  if (alarmsChanged) madeParts.push('یادآوری');
-  const linkedName = !createdContact && contactId ? (contacts.find(c => c.id === contactId) || {}).name : null;
-  addNotificationEntry('combo', '🧩 ثبتِ ترکیبی: ' + madeParts.join(' + ') + (linkedName ? ' — مرتبط با ' + linkedName : ''));
-
-  // پاک کردنِ فرم
-  existingSel.value = ''; newNameInput.value = ''; newPhoneInput.value = '';
-  noteInput.value = ''; dealSaleEl.checked = false; dealRentEl.checked = false; dealPriceInput.value = '';
-  alarmLabelInput.value = ''; comboPickerISO = null;
-  const trigger = document.getElementById('comboDateTrigger');
-  if (trigger) trigger.textContent = '📅 انتخاب تاریخ و ساعت (اختیاری)';
-
-  if (contactsChanged) persistContacts();
-  if (dealsChanged) persistDeals();
-  if (notesChanged) persistEventNotes();
-  if (alarmsChanged) persistAlarms();
-  renderContacts(); renderDeals(); renderEventNotes(); renderAlarms();
-}
 
 function renderDeals(){
   const list = document.getElementById('dealList');
