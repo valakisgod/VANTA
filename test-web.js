@@ -275,5 +275,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(calls.join(',') === 'saved,saved', 'پس از اجرای رندر، نوبت جدید مجاز باشد');
 }
 
+// Argus ingestion: invalid timestamps must not crash a whole fetch,
+// and missing values must remain stable between polling cycles.
+{
+  const timeCtx = load(['operatorTimestamp'], { Date, Number });
+  assert(timeCtx.operatorTimestamp(1700000000000) === '2023-11-14T22:13:20.000Z', 'زمان معتبر آرگوس تبدیل شود');
+  assert(timeCtx.operatorTimestamp('bad', 'fallback') === 'fallback', 'زمان خراب باعث خطا نشود');
+  assert(timeCtx.operatorTimestamp(undefined, 'fallback') === 'fallback', 'زمان غایب ثابت بماند');
+  assert(timeCtx.operatorTimestamp(999999999999999999, null) === null, 'زمان خارج از بازه امن باشد');
+}
+
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);

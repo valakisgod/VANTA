@@ -3348,6 +3348,18 @@ function sameOperatorListings(previous, incoming){
   }
   return true;
 }
+// Keep malformed/missing operator timestamps from aborting the entire batch.
+// A stable fallback also prevents unchanged legacy documents from repainting
+// the UI on every poll.
+function operatorTimestamp(value, fallback = null){
+  if (value !== null && value !== undefined && value !== ''){
+    const numeric = Number(value);
+    const ms = Number.isFinite(numeric) ? numeric : NaN;
+    const date = new Date(ms);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
+  }
+  return fallback;
+}
 async function fetchOperatorListings(){
   if (!db || operatorFetchInFlight) return;
   operatorFetchInFlight = true;
@@ -3360,8 +3372,8 @@ async function fetchOperatorListings(){
         zone: f.zone, block: f.block, area: f.area, rooms: f.rooms, floor: f.floor,
         price: f.price, priceText: f.priceText || (f.price != null ? String(f.price) : null),
         phone: f.phone, direction: f.direction, raw: f.rawText || null, archived: false,
-        createdAt: f.createdAt ? new Date(Number(f.createdAt)).toISOString() : new Date().toISOString(),
-        source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen ? new Date(Number(f.lastSeen)).toISOString() : null, tags: Array.isArray(f.tags) ? f.tags : null,
+        createdAt: operatorTimestamp(f.createdAt, operatorTimestamp(f.lastSeen, '1970-01-01T00:00:00.000Z')),
+        source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: operatorTimestamp(f.lastSeen), tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
     if (!sameOperatorListings(operatorListings, incomingOperatorListings)){
