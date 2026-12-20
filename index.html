@@ -2846,9 +2846,16 @@ function matchesGhadirSearch(l){
   return haystack.includes(ghadirSearchQuery);
 }
 
+const GHADIR_PAGE_SIZE = 30;
+let ghadirVisibleCount = GHADIR_PAGE_SIZE;
+function showMoreGhadir(){
+  ghadirVisibleCount += GHADIR_PAGE_SIZE;
+  renderGhadir();
+}
 let ghadirSearchTimer = null;
 function onGhadirSearchInput(value){
   ghadirSearchQuery = normalizeNumbers(value || '').trim();
+  ghadirVisibleCount = GHADIR_PAGE_SIZE;
   clearTimeout(ghadirSearchTimer);
   ghadirSearchTimer = setTimeout(renderGhadir, 180);
 }
@@ -2868,7 +2875,11 @@ function renderGhadir(){
   } else {
     sorted = [...visible].sort((a,b) => (a.block ?? Infinity) - (b.block ?? Infinity));
   }
-  listEl.innerHTML = sorted.length ? sorted.map(listingCardHtml).join('')
+  const pageItems = sorted.slice(0, ghadirVisibleCount);
+  listEl.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
+    + (sorted.length > ghadirVisibleCount
+      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreGhadir()">نمایش بیشتر (${Math.min(GHADIR_PAGE_SIZE, sorted.length - ghadirVisibleCount)} فایل دیگر)</button></div>`
+      : '')
     : `<div class="empty">فایلی در ${zoneLabel(ghadirAreaFilter)} ثبت نشده.</div>`;
 }
 
@@ -3071,13 +3082,13 @@ document.getElementById('sortFilters').addEventListener('click', (e) => {
 document.getElementById('ghadirAreaFilters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
   document.querySelectorAll('#ghadirAreaFilters .chip').forEach(c=>c.classList.remove('on'));
-  chip.classList.add('on'); ghadirAreaFilter = chip.dataset.area; renderGhadir();
+  chip.classList.add('on'); ghadirAreaFilter = chip.dataset.area; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
 });
 
 document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
   document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>c.classList.remove('on'));
-  chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; renderGhadir();
+  chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
 });
 
 // علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
