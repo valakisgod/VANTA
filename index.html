@@ -1316,13 +1316,26 @@ function persistSaved(){
     buyerIds: [...savedBuyerIds]
   }).catch(() => {});
 }
+const SAVED_PAGE_SIZE = 30;
+let savedVisibleCount = SAVED_PAGE_SIZE;
+function showMoreSaved(){
+  savedVisibleCount += SAVED_PAGE_SIZE;
+  renderSaved();
+}
 function renderSaved(){
   const list = document.getElementById('savedList');
   if (!list) return;
   const savedListings = allListings.filter(l => savedListingIds.has(l.id) && !l.archived);
   const savedBuyers = allBuyers.filter(b => savedBuyerIds.has(b.id));
-  const html = savedListings.map(listingCardHtml).join('') + savedBuyers.map(buyerCardHtml).join('');
-  list.innerHTML = html || '<div class="empty">چیزی ذخیره نکردی.</div>';
+  const total = savedListings.length + savedBuyers.length;
+  const listingPage = savedListings.slice(0, savedVisibleCount);
+  const buyerPage = savedBuyers.slice(0, Math.max(0, savedVisibleCount - listingPage.length));
+  const html = listingPage.map(listingCardHtml).join('') + buyerPage.map(buyerCardHtml).join('');
+  list.innerHTML = total ? html
+    + (total > savedVisibleCount
+      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreSaved()">نمایش بیشتر (${Math.min(SAVED_PAGE_SIZE, total - savedVisibleCount)} مورد دیگر)</button></div>`
+      : '')
+    : '<div class="empty">چیزی ذخیره نکردی.</div>';
 }
 
 
@@ -2720,11 +2733,20 @@ function buyerCardHtml(b){
       <div class="time">${relTime(b.createdAt)}</div></div></div>`;
 }
 
+const BUYERS_PAGE_SIZE = 30;
+let buyersVisibleCount = BUYERS_PAGE_SIZE;
+function showMoreBuyers(){
+  buyersVisibleCount += BUYERS_PAGE_SIZE;
+  renderBuyers();
+}
 function renderBuyers(){
   const list = document.getElementById('buyersList');
   if (!list) return;
   const sorted = [...allBuyers].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
-  list.innerHTML = sorted.length ? sorted.map(buyerCardHtml).join('')
+  list.innerHTML = sorted.length ? sorted.slice(0, buyersVisibleCount).map(buyerCardHtml).join('')
+    + (sorted.length > buyersVisibleCount
+      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreBuyers()">نمایش بیشتر (${Math.min(BUYERS_PAGE_SIZE, sorted.length - buyersVisibleCount)} خواهان دیگر)</button></div>`
+      : '')
     : '<div class="empty">هنوز درخواستی ثبت نشده.</div>';
 }
 
