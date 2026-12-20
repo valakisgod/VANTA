@@ -4082,7 +4082,11 @@ async function fetchBaleListingsLegacy(){
   }
 }
 
+let baleFetchInFlight = false;
 async function fetchBaleListings(){
+  if (baleFetchInFlight) return;
+  baleFetchInFlight = true;
+  try {
   if (baleQueryBroken){
     if (Date.now() - baleLegacyAt < 5 * 60 * 1000) return;
     baleLegacyAt = Date.now();
@@ -4093,21 +4097,33 @@ async function fetchBaleListings(){
     const floorIso = new Date(nowMs - BALE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
     let since = (baleLastCreated && baleLastCreated > floorIso) ? baleLastCreated : floorIso;
     const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents:runQuery`;
+    let changed = false;
     for (let i = 0; i < 20; i++){
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(baleQueryBody(since, BALE_QUERY_LIMIT)) });
       if (!res.ok){ baleQueryBroken = true; throw new Error('runQuery HTTP ' + res.status); }
       const docs = parseRunQuery(await res.json()).map(mapBaleDoc);
+      const beforeSize = baleDocs.size;
+      for (const doc of docs){
+        const previous = baleDocs.get(doc.id);
+        if (!previous || JSON.stringify(previous) !== JSON.stringify(doc)) changed = true;
+      }
       baleLastCreated = mergeBale(baleDocs, docs, Date.now()) || baleLastCreated;
+      if (baleDocs.size !== beforeSize) changed = true;
       if (docs.length < BALE_QUERY_LIMIT) break;
       const next = docs[docs.length - 1].createdAt;
       if (!next || next <= since) break;     // همه‌ی صفحه هم‌زمان‌اند؛ بیشتر پیش نمی‌ریم
       since = next;
     }
-    baleListings = [...baleDocs.values()];
-    saveBaleCache();
-    mergeListingSources();
+    if (changed){
+      baleListings = [...baleDocs.values()];
+      saveBaleCache();
+      mergeListingSources();
+    }
   } catch (e) {
     console.error('خطا در خواندنِ آگهی‌های خودکارِ بله:', e);
+  }
+  } finally {
+    baleFetchInFlight = false;
   }
 }
 
