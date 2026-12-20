@@ -29,11 +29,30 @@ function validateOperatorLead(body) {
 }
 
 async function saveOperatorLead(db, admin, lead) {
-  const ref=db.collection('operator_listings').doc(lead.fingerprint);
-  const snap=await ref.get();
-  if (snap.exists) return { created:false, id:ref.id };
-  await ref.create({...lead, createdAt:admin.firestore.FieldValue.serverTimestamp()});
-  return { created:true, id:ref.id };
+  const ref = db.collection('operator_listings').doc(lead.fingerprint);
+  const eventRef = db.collection('listing_publications').doc('operator_' + lead.fingerprint);
+  // One fingerprint is one observation in the v1 bridge contract.
+  // Both documents are committed atomically, and retries cannot add events.
+  return db.runTransaction(async tx => {
+    const [existing, event] = await Promise.all([tx.get(ref), tx.get(eventRef)]);
+    if (!existing.exists) {
+      tx.create(ref, { ...lead, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    if (!event.exists) {
+      tx.create(eventRef, {
+        originalId: 'operator_' + lead.fingerprint,
+        identityKey: lead.fingerprint,
+        source: 'whatsapp',
+        fingerprint: lead.fingerprint,
+        createdAt: new Date(lead.capturedAt).toISOString(),
+        uploadCount: 1,
+        zone: lead.zone, block: lead.block, floor: lead.floor,
+        area: lead.area, rooms: lead.rooms, direction: lead.direction,
+        price: lead.price, phone: lead.phone,
+      });
+    }
+    return { created: !existing.exists, id: ref.id };
+  });
 }
 
 module.exports={SCHEMA,validateOperatorLead,saveOperatorLead};
