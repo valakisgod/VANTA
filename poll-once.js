@@ -160,6 +160,19 @@ async function processMessage(msg, newAds) {
       if (drop) ad.priceDrop = drop;
       newAds.push(ad);
     }
+    // Deterministic occurrence ID: retries of the same Bale message/index
+    // overwrite the same event rather than creating another publication.
+    // Keep this separate from deletable live listing documents.
+    batch.set(db.collection('listing_publications').doc('bale_' + docId), {
+      originalId: 'bale_' + docId,
+      identityKey: key,
+      source: 'bale',
+      sourceChatId: String(chat.id),
+      sourceMessageId: msg.message_id,
+      sourceIndex: i,
+      createdAt: Number.isFinite(msg.date) ? new Date(msg.date * 1000).toISOString() : null,
+      uploadCount: 1,
+    }, { merge: true });
     batch.set(listingsCol.doc(docId), {
       zone: ad.zone, block: ad.block, floor: ad.floor, price: ad.price, priceText: ad.priceText,
       phone: ad.phone, direction: ad.direction, raw: ad.raw, tags: ad.tags || [], dedupKey: key,
