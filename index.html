@@ -2779,102 +2779,7 @@ function matchedBuyersSummaryHtml(ads){
   return `<p class="hint" style="margin-top:12px; color:var(--brass-400);">🙋 ${matchedByBuyerId.size} خواهان شاید به این فایل(ها) علاقه داشته باشن:</p>${rows}`;
 }
 
-function processPaste(){
-  const rawText = document.getElementById('pasteBox').value;
-  const ads = extractAds(rawText);
-  const buyers = extractBuyerRequests(rawText);
-  const box = document.getElementById('pasteResults');
 
-  if (!ads.length && !buyers.length){
-    box.innerHTML = '<p class="hint" style="margin-top:12px;">آگهی یا درخواستی پیدا نشد.</p>';
-    return;
-  }
-
-  // تشخیص تکراری: هم در برابر فایل‌های موجود، هم در خودِ همین دسته‌ی تازه پیست‌شده
-  const existingCounts = countDupKeys(allListings.filter(l => !l.archived));
-  const batchCounts = countDupKeys(ads);
-  const dupNote = ad => {
-    const k = dedupKey(ad);
-    const already = existingCounts[k] || 0;
-    const inBatch = batchCounts[k] || 0;
-    if (already > 0) return ' <span class="dup-badge">🔁 قبلاً ثبت شده</span>';
-    if (inBatch > 1) return ' <span class="dup-badge">🔁 در همین پیست تکراری</span>';
-    return '';
-  };
-
-  const dupTotal = ads.filter(ad => (existingCounts[dedupKey(ad)] || 0) > 0 || (batchCounts[dedupKey(ad)] || 0) > 1).length;
-  // «غیر تکراری»: نه قبلاً ثبت شده، نه خودش هم داخل همین پیست بیش از یک‌بار تکرار شده
-  const nonDupAds = ads.filter(ad => (existingCounts[dedupKey(ad)] || 0) === 0 && (batchCounts[dedupKey(ad)] || 0) === 1);
-  const adRows = ads.map(ad => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:.8rem;margin-top:8px;">
-      <span>${zoneLabel(ad.zone)} · بلوک ${ad.block ?? 'نامشخص'}${floorLabel(ad.floor)?' · طبقه '+floorLabel(ad.floor):''}${ad.direction?' · '+ad.direction:''}${ad.phone?' · '+ad.phone:''}${dupNote(ad)}</span>
-      <span dir="ltr" style="color:var(--brass-400);font-weight:700;">${esc(ad.priceText) || '—'}</span></div>`).join('');
-
-  const buyerRows = buyers.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid #b0503f;border-radius:8px;padding:9px 12px;font-size:.8rem;margin-top:8px;">
-      <span><span style="background:#b0503f;color:#fff;border-radius:6px;padding:1px 8px;font-size:.7rem;margin-left:8px;">خریدار</span>${esc(b.phone)||'بدون شماره'}</span></div>`).join('');
-
-  const adsPart = ads.length
-    ? `<p class="hint" style="margin-top:12px;">${ads.length} آگهی فروش پیدا شد${dupTotal ? ' (' + dupTotal + ' مورد تکراری)' : ''}:</p>${adRows}
-       <div style="display:flex; gap:8px; margin-top:10px;">
-         <button style="flex:1; width:auto;" id="confirmSaveBtn">افزودن کامل (${ads.length} مورد)</button>
-         <button style="flex:1; width:auto; background:var(--oak-500);" id="confirmNonDupBtn" ${nonDupAds.length === 0 ? 'disabled' : ''}>افزودن غیر تکراری‌ها (${nonDupAds.length} مورد)</button>
-       </div>`
-    : '<p class="hint" style="margin-top:12px;">هیچ آگهیِ فروشی پیدا نشد.</p>';
-
-  const buyersPart = buyers.length
-    ? `<p class="hint" style="margin-top:14px;">${buyers.length} پیام «خواهان/خریدار» هم پیدا شد:</p>${buyerRows}
-       <button style="margin-top:10px;" id="confirmBuyersBtn">ذخیره در بخش «خواهان» (${buyers.length} مورد)</button>`
-    : '';
-
-  box.innerHTML = `<div id="adsResultBox">${adsPart}</div><div id="buyersResultBox">${buyersPart}</div>`;
-
-  if (ads.length){
-    document.getElementById('confirmSaveBtn').onclick = async () => {
-      if (!db) return;
-      const photoFile = document.getElementById('pastePhotoFile').files[0] || null;
-      const videoFile = document.getElementById('pasteVideoFile').files[0] || null;
-      try {
-        const extra = await uploadListingMedia(photoFile, videoFile);
-        const col = db.collection('listings');
-        await Promise.all(ads.map(ad => col.add({...ad, ...extra, status:null, archived:false, createdAt:new Date().toISOString()})));
-        document.getElementById('pasteBox').value = '';
-        document.getElementById('pastePhotoFile').value = ''; document.getElementById('pasteVideoFile').value = '';
-        document.getElementById('adsResultBox').innerHTML = '<p class="hint" style="margin-top:12px;">ذخیره شد (همه، از جمله تکراری‌ها).</p>' + matchedBuyersSummaryHtml(ads);
-      } catch (e) {
-        alert(e && e.message === 'no-assets' ? 'امکانِ آپلودِ عکس/ویدیو الان در دسترس نیست.' : 'ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-      }
-    };
-    if (nonDupAds.length){
-      document.getElementById('confirmNonDupBtn').onclick = async () => {
-        if (!db) return;
-        const photoFile = document.getElementById('pastePhotoFile').files[0] || null;
-        const videoFile = document.getElementById('pasteVideoFile').files[0] || null;
-        try {
-          const extra = await uploadListingMedia(photoFile, videoFile);
-          const col = db.collection('listings');
-          await Promise.all(nonDupAds.map(ad => col.add({...ad, ...extra, status:null, archived:false, createdAt:new Date().toISOString()})));
-          document.getElementById('pasteBox').value = '';
-          document.getElementById('pastePhotoFile').value = ''; document.getElementById('pasteVideoFile').value = '';
-          document.getElementById('adsResultBox').innerHTML = `<p class="hint" style="margin-top:12px;">${nonDupAds.length} مورد غیرتکراری ذخیره شد؛ ${ads.length - nonDupAds.length} مورد تکراری نادیده گرفته شد.</p>` + matchedBuyersSummaryHtml(nonDupAds);
-        } catch (e) {
-          alert(e && e.message === 'no-assets' ? 'امکانِ آپلودِ عکس/ویدیو الان در دسترس نیست.' : 'ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-        }
-      };
-    }
-  }
-
-  if (buyers.length){
-    document.getElementById('confirmBuyersBtn').onclick = async () => {
-      if (!db) return;
-      try {
-        const col = db.collection('buyers');
-        await Promise.all(buyers.map(b => col.add({ text: b.text, phone: b.phone, createdAt: new Date().toISOString() })));
-        document.getElementById('buyersResultBox').innerHTML = '<p class="hint" style="margin-top:12px;">در بخش «خواهان» ذخیره شد.</p>';
-      } catch (e) {
-        alert('ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-      }
-    };
-  }
-}
 
 async function quickAdd(){
   if (!db) return;
@@ -2901,32 +2806,9 @@ async function quickAdd(){
   }
 }
 
-async function archiveListing(id){
-  if (!db) return;
-  if (isExternalListingId(id)){
-    alert('این فایل را سرویسِ خودکارِ بله ثبت کرده و از این صفحه قابلِ آرشیوکردن نیست.');
-    return;
-  }
-  if (savedListingIds.has(id)){
-    alert('این فایل ذخیره شده و قابل آرشیو نیست — اول از «ذخیره‌ها» درش بیار.');
-    return;
-  }
-  try {
-    await db.doc('listings/'+id).update({ archived:true });
-  } catch (e) {
-    alert('آرشیو نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-async function updateListingStatus(id, status){
-  if (!db) return;
-  if (isExternalListingId(id)) return; // آگهی‌های خودکارِ بله از این صفحه وضعیتشون تغییر نمی‌کنه
-  try {
-    await db.doc('listings/'+id).update({ status: status || null });
-  } catch (e) {
-    alert('تغییرِ وضعیت ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
+
+
 
 // نشانِ رنگیِ وضعیتِ فایل روی کارت/جزئیات؛ وقتی وضعیتی ثبت نشده (روالِ سابق) هیچ‌چی نشون داده نمی‌شه.
 function statusBadgeHtml(l){
@@ -3280,7 +3162,7 @@ function showBuyerDetail(id){
 const TABLE_PAGE_SIZE = 50;
 let adminPage = 1;
 
-function goToAdminPage(p){ adminPage = p; render(); }
+
 
 // ---------------------------------------------------------------------
 // بخش «تکراری‌ها»: پرونده‌های فعالی که بیش از یک‌بار آپلود شده‌اند را گروه‌بندی
@@ -3314,89 +3196,9 @@ function toggleDupSelectAll(){
   render();
 }
 
-async function archiveDupSelected(){
-  if (!db || dupSelected.size === 0) return;
-  const allIds = [...dupSelected];
-  // قانون جدید: فایل‌های ذخیره‌شده و آگهی‌های خودکارِ بله از انتخابِ گروهی هم مستثنا هستند — آرشیو نمی‌شن.
-  const ids = allIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
-  const skipped = allIds.length - ids.length;
-  if (!ids.length){
-    alert('همه‌ی موارد انتخاب‌شده ذخیره شده‌اند — اول از «ذخیره‌ها» درشون بیار.');
-    return;
-  }
-  try {
-    await Promise.all(ids.map(id => db.doc('listings/'+id).update({ archived: true })));
-    dupSelected.clear();
-    dupSelectMode = false;
-    if (skipped) alert(`${skipped} مورد چون ذخیره شده بود، آرشیو نشد.`);
-  } catch (e) {
-    alert('انتقال به آرشیو ناموفق بود — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-function renderDuplicates(){
-  const listEl = document.getElementById('dupList');
-  const selectBtn = document.getElementById('dupSelectBtn');
-  const selectAllBtn = document.getElementById('dupSelectAllBtn');
-  const archiveBtn = document.getElementById('dupArchiveBtn');
-  if (!listEl) return;
 
-  selectBtn.textContent = dupSelectMode ? 'لغو انتخاب' : 'انتخاب';
 
-  const active = allListings.filter(l => !l.archived);
-  const counts = countDupKeys(active);
-
-  // پاک‌سازی انتخاب‌های قدیمی که دیگه در گروه تکراری نیستن (مثلاً بعد از آرشیو شدن) یا تازه ذخیره شدن
-  for (const id of [...dupSelected]){
-    const still = active.find(l => l.id === id);
-    if (!still || counts[dedupKey(still)] <= 1 || savedListingIds.has(id)) dupSelected.delete(id);
-  }
-
-  const groups = new Map();
-  for (const l of active){
-    const k = dedupKey(l);
-    if (counts[k] > 1){
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(l);
-    }
-  }
-
-  if (groups.size === 0){
-    listEl.innerHTML = '<div class="empty">فایل تکراری‌ای پیدا نشد.</div>';
-    archiveBtn.style.display = 'none';
-    selectAllBtn.style.display = 'none';
-    currentDupIds = [];
-    document.getElementById('dupSelCount').textContent = '0';
-    return;
-  }
-
-  let html = '';
-  for (const docs of groups.values()){
-    const sorted = [...docs].sort((a,b) => (a.createdAt||'').localeCompare(b.createdAt||''));
-    const rep = sorted[0];
-    html += `<div class="manage-group-label">${zoneLabel(rep.zone)} · بلوک ${rep.block ?? 'نامشخص'}${floorLabel(rep.floor)?' · طبقه '+floorLabel(rep.floor):''} — ${sorted.length} نسخه</div>`;
-    html += sorted.map(l => {
-      const isSaved = savedListingIds.has(l.id);
-      const bale = isBaleListing(l);
-      return `
-      <label class="manage-row">
-        ${dupSelectMode ? `<input type="checkbox" ${dupSelected.has(l.id)?'checked':''} ${(isSaved||bale)?'disabled':''} onchange="toggleDupItem('${esc(l.id)}')">` : ''}
-        <div class="manage-info">
-          <div>${esc(priceShown(l)) || '—'}${l.phone ? ' · ' + esc(l.phone) : ''}${isSaved ? ' · 🔖 ذخیره‌شده' : ''}${bale ? ' · 🤖 بله' : ''}</div>
-          <div class="manage-time">${relTime(l.createdAt)}</div>
-        </div>
-      </label>`;
-    }).join('');
-  }
-  listEl.innerHTML = html;
-  currentDupIds = [...groups.values()].flat().map(l => l.id);
-  archiveBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
-  archiveBtn.disabled = dupSelected.size === 0;
-  selectAllBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
-  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
-  selectAllBtn.textContent = (selectable.length > 0 && selectable.every(id => dupSelected.has(id)) && dupSelected.size === selectable.length) ? 'لغو انتخاب همه' : 'انتخاب همه';
-  document.getElementById('dupSelCount').textContent = dupSelected.size;
-}
 
 // ---------------------------------------------------------------------
 // بخش «آرشیو»: پرونده‌های آرشیوشده را نشون می‌ده تا با انتخاب دستی، برای همیشه
@@ -3404,79 +3206,13 @@ function renderDuplicates(){
 // ---------------------------------------------------------------------
 let archiveSelected = new Set();
 
-function toggleArchiveSelectAll(){
-  // ذخیره‌شده‌ها از «انتخاب همه» کنار گذاشته می‌شن (ممکنه فایلی قبل از ذخیره شدن آرشیو شده باشه)
-  const archived = allListings.filter(l => l.archived && !savedListingIds.has(l.id));
-  if (archived.length > 0 && archiveSelected.size === archived.length){
-    archiveSelected.clear();
-  } else {
-    archiveSelected = new Set(archived.map(l => l.id));
-  }
-  render();
-}
 
-function toggleArchiveItem(id){
-  if (savedListingIds.has(id)) return; // ذخیره‌شده‌ها قابل انتخاب برای حذف نیستن
-  if (archiveSelected.has(id)) archiveSelected.delete(id); else archiveSelected.add(id);
-  render();
-}
 
-async function deleteArchiveSelected(){
-  if (!db || archiveSelected.size === 0) return;
-  const allIds = [...archiveSelected];
-  // قانون جدید: فایل‌های ذخیره‌شده از حذفِ گروهیِ آرشیو هم مستثنا هستند.
-  const ids = allIds.filter(id => !savedListingIds.has(id));
-  const skipped = allIds.length - ids.length;
-  if (!ids.length){
-    alert('همه‌ی موارد انتخاب‌شده ذخیره شده‌اند — اول از «ذخیره‌ها» درشون بیار.');
-    return;
-  }
-  if (!confirm('حذف همیشگی قابل بازگشت نیست. مطمئنی؟')) return;
-  try {
-    await Promise.all(ids.map(id => db.doc('listings/'+id).delete()));
-    archiveSelected.clear();
-    if (skipped) alert(`${skipped} مورد چون ذخیره شده بود، حذف نشد.`);
-  } catch (e) {
-    alert('حذف ناموفق بود — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-function renderArchive(){
-  const listEl = document.getElementById('archiveList');
-  const selectAllBtn = document.getElementById('archiveSelectAllBtn');
-  const deleteBtn = document.getElementById('archiveDeleteBtn');
-  if (!listEl) return;
 
-  const archived = [...allListings].filter(l => l.archived).sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
 
-  // پاک‌سازی انتخاب‌های قدیمی که دیگه آرشیو نیستن (مثلاً حذف یا برگردونده‌شدن) یا تازه ذخیره شدن
-  for (const id of [...archiveSelected]){ if (!archived.some(l => l.id === id) || savedListingIds.has(id)) archiveSelected.delete(id); }
 
-  if (archived.length === 0){
-    listEl.innerHTML = '<div class="empty">فایل آرشیوشده‌ای وجود ندارد.</div>';
-    deleteBtn.style.display = 'none';
-    document.getElementById('archiveSelCount').textContent = '0';
-    selectAllBtn.textContent = 'انتخاب همه';
-    return;
-  }
 
-  listEl.innerHTML = archived.map(l => {
-    const isSaved = savedListingIds.has(l.id);
-    return `
-    <label class="manage-row">
-      <input type="checkbox" ${archiveSelected.has(l.id)?'checked':''} ${isSaved?'disabled':''} onchange="toggleArchiveItem('${esc(l.id)}')">
-      <div class="manage-info">
-        <div>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'}${floorLabel(l.floor)?' · طبقه '+floorLabel(l.floor):''} — ${esc(priceShown(l)) || '—'}${l.phone ? ' · ' + esc(l.phone) : ''}${isSaved ? ' · 🔖 ذخیره‌شده' : ''}</div>
-        <div class="manage-time">${relTime(l.createdAt)}</div>
-      </div>
-    </label>`;
-  }).join('');
-  deleteBtn.style.display = 'inline-block';
-  deleteBtn.disabled = archiveSelected.size === 0;
-  document.getElementById('archiveSelCount').textContent = archiveSelected.size;
-  const selectableCount = archived.filter(l => !savedListingIds.has(l.id)).length;
-  selectAllBtn.textContent = (selectableCount > 0 && archiveSelected.size === selectableCount) ? 'لغو انتخاب همه' : 'انتخاب همه';
-}
 
 const EXPLORE_PAGE_SIZE = 30;
 let exploreVisibleCount = EXPLORE_PAGE_SIZE;
@@ -3706,35 +3442,9 @@ function mapToggleFullscreen(){
 // =======================================================================
 // «نقشه»: مدیریت (پنلِ ادمین) — آپلود و حذفِ مدل‌های نقشه
 // =======================================================================
-function renderMapAdminList(){
-  const el = document.getElementById('mapAdminList');
-  if (!el) return;
-  el.innerHTML = maps.length ? maps.map(m => `
-    <div class="manage-row">
-      <div class="manage-info"><b>${esc(m.name)}</b><div class="manage-time">${relTime(m.createdAt)}</div></div>
-      <button class="mini" onclick="deleteMapEntry('${esc(m.id)}')">حذف</button>
-    </div>`).join('') : '<p class="hint">هنوز نقشه‌ای آپلود نشده.</p>';
-}
 
-async function uploadMapImage(){
-  const fileInput = document.getElementById('mapUploadFile');
-  const nameInput = document.getElementById('mapUploadName');
-  const statusEl = document.getElementById('mapUploadStatus');
-  const file = fileInput.files && fileInput.files[0];
-  const name = (nameInput.value || '').trim();
-  if (!file){ alert('اول یه تصویرِ نقشه انتخاب کن.'); return; }
-  if (!name){ alert('یه اسم برای این نقشه بذار (مثلاً «نقشه‌ی کلیِ فاز ۱۱» یا «نقشه‌ی کوهسار»).'); return; }
-  if (!assetsApi){ alert('امکانِ آپلود الان در دسترس نیست.'); return; }
-  statusEl.textContent = 'در حالِ آپلود…';
-  try {
-    const result = await assetsApi.upload(file);
-    await db.collection('maps').add({ name, assetId: result.id, url: result.url, createdAt: new Date().toISOString() });
-    fileInput.value = ''; nameInput.value = '';
-    statusEl.textContent = 'نقشه ذخیره شد.';
-  } catch (e) {
-    statusEl.textContent = 'آپلود ناموفق بود — دوباره امتحان کن.';
-  }
-}
+
+
 
 async function deleteMapEntry(id){
   const m = maps.find(x => x.id === id);
@@ -4121,7 +3831,7 @@ async function init(){
     snap => {
       maps = snap.docs.map(d => ({ id:d.id, ...d.data() }));
       if (userTab === 'map') renderMapPanel();
-      renderMapAdminList();
+
     },
     err => {}
   );
