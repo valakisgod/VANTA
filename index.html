@@ -422,6 +422,81 @@
   .manage-group-label{font-size:.72rem; color:var(--sub); margin:12px 0 4px;}
   .manage-group-label:first-child{margin-top:0;}
   @media(max-width:900px){ .a-panels{grid-template-columns:1fr;} .a-stats{grid-template-columns:repeat(2,1fr);} .a-shell{grid-template-columns:1fr;} .a-side{display:none;} }
+
+  /* PARDIS VIOLET: lightweight visual-only theme; preserve all existing controls and handlers. */
+  :root[data-theme="dark"]{
+    --ink:#F4EFFF; --walnut-900:#100C20; --walnut-800:#1A1530; --walnut-700:#292044;
+    --oak-500:#9A55ED; --oak-400:#B77CFF; --brass-400:#843BE2; --brass-300:#B27BFF; --brass-600:#6224B2;
+    --panel-tint:#261E3D; --bg:#110E1E; --surface:#211A34; --text:#F4EFFF;
+    --sub:#B6A8CD; --line:rgba(185,142,255,.19); --shadow:rgba(0,0,0,.42);
+  }
+  @media(prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ink:#F4EFFF; --walnut-900:#100C20; --walnut-800:#1A1530; --walnut-700:#292044;
+      --oak-500:#9A55ED; --oak-400:#B77CFF; --brass-400:#843BE2; --brass-300:#B27BFF; --brass-600:#6224B2;
+      --panel-tint:#261E3D; --bg:#110E1E; --surface:#211A34; --text:#F4EFFF;
+      --sub:#B6A8CD; --line:rgba(185,142,255,.19); --shadow:rgba(0,0,0,.42);
+    }
+  }
+  body.show-user #userView{border-color:var(--walnut-900);box-shadow:0 12px 30px -14px var(--shadow);}
+  body.show-user .u-top{background:linear-gradient(125deg,var(--walnut-900),var(--walnut-800));}
+  body.show-user .nav-burger{border-radius:11px;width:40px;height:40px;}
+  body.show-user .nav-menu{border-radius:16px;}
+  body.show-user .nav-menu button{min-height:44px;}
+  body.show-user .bottom-nav{border-radius:23px;box-shadow:0 6px 20px rgba(0,0,0,.22);}
+  body.show-user .chip{border-radius:999px;min-height:36px;}
+  body.show-user input[type="search"],body.show-user input[type="number"]{font-family:inherit;}
+  body.show-user button{touch-action:manipulation;}
+  @media(max-width:480px){
+    body.show-user #userView{width:100%;max-width:none;margin:0 auto;border:0;border-radius:0;box-shadow:none;}
+    body.show-user .u-top{padding:14px 16px;}
+    body.show-user .bottom-nav{bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 20px);}
+  }
+  @media(prefers-reduced-motion:reduce){
+    body.show-user *,body.show-user *::before,body.show-user *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;}
+  }
+
+  /* Violet phase 2: reflow existing controls only; no new filters or event handlers. */
+  body.show-user #explorePanel .u-search{padding:14px 14px 4px;}
+  body.show-user #explorePanel .u-search input{min-height:46px;border-radius:16px;padding:12px 15px;border-color:var(--line);outline-offset:2px;}
+  body.show-user #explorePanel .u-search input:focus{border-color:var(--brass-300);outline:1px solid var(--brass-300);}
+  body.show-user #explorePanel #filters{padding:9px 14px 7px;gap:7px;scrollbar-width:none;}
+  body.show-user #explorePanel #filters::-webkit-scrollbar{display:none;}
+  body.show-user #explorePanel .u-pricerange{padding:8px 14px 10px;gap:7px;}
+  body.show-user #explorePanel .u-pricerange input{min-height:40px;border-radius:12px;}
+  body.show-user #explorePanel #tagFilters{padding:6px 14px 10px;gap:7px;scrollbar-width:none;}
+  body.show-user #explorePanel #tagFilters::-webkit-scrollbar{display:none;}
+  body.show-user #explorePanel #sortFilters{padding:10px 14px 12px;gap:7px;border-top:1px solid var(--line);}
+  body.show-user #explorePanel #sortFilters .chip{flex:1;text-align:center;white-space:nowrap;padding-inline:8px;}
+  body.show-user #explorePanel #uList{gap:10px;padding:6px 12px 22px;}
+  body.show-user #explorePanel #uList .u-card{border-radius:17px;padding:13px 12px;gap:8px;border-color:var(--line);box-shadow:0 3px 12px rgba(0,0,0,.12);}
+  body.show-user #explorePanel #uList .u-card h3{font-size:.96rem;line-height:1.75;}
+  body.show-user #explorePanel #uList .u-card .meta{font-size:.78rem;line-height:1.65;}
+  body.show-user #explorePanel #uList .u-card .price{color:var(--brass-300);font-size:1rem;margin-top:8px;}
+  body.show-user #explorePanel #uList .u-card .phone{color:var(--brass-300);}
+  body.show-user #explorePanel #uList .u-card .time{margin-top:7px;}
+  body.show-user #explorePanel #uList .u-card .save-btn{flex-shrink:0;}
+  @media(max-width:370px){
+    body.show-user #explorePanel #sortFilters .chip{font-size:.68rem;padding-inline:5px;}
+    body.show-user #explorePanel #uList .u-card{padding:10px 9px;}
+  }
+
+  /* Violet phase 3: navigation/card polish; existing four tabs and every action remain intact. */
+  body.show-user .bottom-nav{padding:7px 5px;gap:3px;min-height:64px;}
+  body.show-user .bottom-nav .bn-item{min-width:0;min-height:48px;border-radius:16px;justify-content:center;gap:4px;padding:5px 2px;color:#D1C2E8;}
+  body.show-user .bottom-nav .bn-item.on{background:rgba(132,59,226,.20);color:#D9B6FF;}
+  body.show-user .bottom-nav .bn-item .bn-ic{font-size:1.15rem;transform:none;}
+  body.show-user .bottom-nav .bn-item .bn-label{font-size:.64rem;letter-spacing:0;}
+  body.show-user #explorePanel .u-card .save-btn{left:8px;top:8px;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:11px;background:var(--walnut-800);opacity:.85;}
+  body.show-user #explorePanel .u-card .save-btn.saved{opacity:1;border-color:var(--brass-300);color:var(--brass-300);}
+  body.show-user #explorePanel .u-card h3{padding-left:32px;}
+  body.show-user #explorePanel .u-card:focus-within{border-color:var(--brass-300);}
+  body.show-user .switcher{gap:7px;padding:9px 10px;}
+  body.show-user .switcher button{min-height:35px;}
+  @media(max-width:370px){
+    body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
+    body.show-user .bottom-nav{width:calc(100% - 12px);}
+  }
 </style>
 </head>
 <body class="show-user">
