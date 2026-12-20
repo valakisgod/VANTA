@@ -260,8 +260,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     renderGhadir: () => calls.push('ghadir'),
   };
   vmRender.createContext(renderCtx);
-  vmRender.runInContext('let listingRenderPending = false;\\n' +
-    grab('scheduleListingRender') + '\\n' + grab('mergeListingSources'), renderCtx);
+  vmRender.runInContext('let listingRenderPending = false;\n' +
+    grab('scheduleListingRender') + '\n' + grab('mergeListingSources'), renderCtx);
   renderCtx.mergeListingSources();
   renderCtx.baleListings = [{ id: 'bale' }];
   renderCtx.mergeListingSources();
