@@ -422,6 +422,39 @@
   .manage-group-label{font-size:.72rem; color:var(--sub); margin:12px 0 4px;}
   .manage-group-label:first-child{margin-top:0;}
   @media(max-width:900px){ .a-panels{grid-template-columns:1fr;} .a-stats{grid-template-columns:repeat(2,1fr);} .a-shell{grid-template-columns:1fr;} .a-side{display:none;} }
+
+  /* PARDIS VIOLET: lightweight visual-only theme; preserve all existing controls and handlers. */
+  :root[data-theme="dark"]{
+    --ink:#F4EFFF; --walnut-900:#100C20; --walnut-800:#1A1530; --walnut-700:#292044;
+    --oak-500:#9A55ED; --oak-400:#B77CFF; --brass-400:#843BE2; --brass-300:#B27BFF; --brass-600:#6224B2;
+    --panel-tint:#261E3D; --bg:#110E1E; --surface:#211A34; --text:#F4EFFF;
+    --sub:#B6A8CD; --line:rgba(185,142,255,.19); --shadow:rgba(0,0,0,.42);
+  }
+  @media(prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --ink:#F4EFFF; --walnut-900:#100C20; --walnut-800:#1A1530; --walnut-700:#292044;
+      --oak-500:#9A55ED; --oak-400:#B77CFF; --brass-400:#843BE2; --brass-300:#B27BFF; --brass-600:#6224B2;
+      --panel-tint:#261E3D; --bg:#110E1E; --surface:#211A34; --text:#F4EFFF;
+      --sub:#B6A8CD; --line:rgba(185,142,255,.19); --shadow:rgba(0,0,0,.42);
+    }
+  }
+  body.show-user #userView{border-color:var(--walnut-900);box-shadow:0 12px 30px -14px var(--shadow);}
+  body.show-user .u-top{background:linear-gradient(125deg,var(--walnut-900),var(--walnut-800));}
+  body.show-user .nav-burger{border-radius:11px;width:40px;height:40px;}
+  body.show-user .nav-menu{border-radius:16px;}
+  body.show-user .nav-menu button{min-height:44px;}
+  body.show-user .bottom-nav{border-radius:23px;box-shadow:0 6px 20px rgba(0,0,0,.22);}
+  body.show-user .chip{border-radius:999px;min-height:36px;}
+  body.show-user input[type="search"],body.show-user input[type="number"]{font-family:inherit;}
+  body.show-user button{touch-action:manipulation;}
+  @media(max-width:480px){
+    body.show-user #userView{width:100%;max-width:none;margin:0 auto;border:0;border-radius:0;box-shadow:none;}
+    body.show-user .u-top{padding:14px 16px;}
+    body.show-user .bottom-nav{bottom:max(8px,env(safe-area-inset-bottom));width:calc(100% - 20px);}
+  }
+  @media(prefers-reduced-motion:reduce){
+    body.show-user *,body.show-user *::before,body.show-user *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;}
+  }
 </style>
 </head>
 <body class="show-user">
