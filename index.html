@@ -3405,8 +3405,19 @@ async function init(){
   // (برای کاربرهای لاگین‌کرده) حداقل یک بار از دیتابیس نرسیده، پاک‌سازیِ خودکار اجرا نمی‌شه.
   // (savedIdsLoaded حالا متغیرِ سراسری است و attachSavedListener مدیریتش می‌کنه.)
 
+  let listingsSnapshotLoaded = false;
   db.collection('listings').orderBy('createdAt','desc').onSnapshot(
-    snap => { ownListings = snap.docs.map(d => ({ id:d.id, ...d.data() })); mergeListingSources(); if (savedIdsLoaded) runAutoCleanup(); },
+    snap => {
+      // Ignore metadata-only snapshots after the first load, when supported.
+      // Custom backend shims without docChanges keep their existing behavior.
+      const unchanged = listingsSnapshotLoaded && typeof snap.docChanges === 'function'
+        && snap.docChanges().length === 0;
+      listingsSnapshotLoaded = true;
+      if (unchanged) return;
+      ownListings = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      mergeListingSources();
+      if (savedIdsLoaded) runAutoCleanup();
+    },
     err => { document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
   );
 
