@@ -621,7 +621,6 @@
       <div class="nav-menu hidden" id="navMenu">
         <button id="navToday" onclick="selectNavTab('today')">☀️ امروز</button>
         <button id="navSaved" onclick="selectNavTab('saved')">ذخیره‌ها</button>
-        <button id="navEvents" onclick="selectNavTab('events')">رویدادها</button>
         <button id="navMap" onclick="selectNavTab('map')">نقشه</button>
         <button id="navPush" onclick="openPushSettings()">🔔 اعلان‌ها</button>
       </div>
@@ -692,175 +691,6 @@
 
   <div id="savedPanel" class="hidden">
     <div class="u-list" id="savedList"><div class="empty">چیزی ذخیره نکردی.</div></div>
-  </div>
-
-  <div id="eventsPanel" class="hidden">
-    <div class="ev-tabs" id="evTabs">
-      <button class="ev-tab on" data-ev="contacts" onclick="selectEvSubTab('contacts')"><span class="ev-tab-ic">👤</span>مخاطبین<span class="ev-tab-badge hidden" id="evBadgeContacts">0</span></button>
-      <button class="ev-tab" data-ev="deals" onclick="selectEvSubTab('deals')"><span class="ev-tab-ic">🤝</span>معاملات<span class="ev-tab-badge hidden" id="evBadgeDeals">0</span></button>
-      <button class="ev-tab" data-ev="log" onclick="selectEvSubTab('log')"><span class="ev-tab-ic">🗒️</span>رویدادها<span class="ev-tab-badge hidden" id="evBadgeLog">0</span></button>
-      <button class="ev-tab" data-ev="alarms" onclick="selectEvSubTab('alarms')"><span class="ev-tab-ic">⏰</span>یادآوری<span class="ev-tab-badge hidden" id="evBadgeAlarms">0</span></button>
-      <button class="ev-tab" data-ev="combo" onclick="selectEvSubTab('combo')"><span class="ev-tab-ic">🧩</span>ثبت ترکیبی</button>
-      <button class="ev-tab" data-ev="notifs" onclick="selectEvSubTab('notifs')"><span class="ev-tab-ic">🔔</span>اعلانات فعال<span class="ev-tab-badge hidden" id="evBadgeNotifs">0</span></button>
-      <button class="ev-tab" data-ev="notebook" onclick="selectEvSubTab('notebook')"><span class="ev-tab-ic">📓</span>یادداشت</button>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-notebook">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">📓</span><div><h3>یادداشت آزاد</h3><p class="hint">یه متنِ کلی که هر وقت خواستی بازنویسی‌ش می‌کنی.</p></div></div>
-        <textarea id="eventsText" placeholder="یادداشت یا رویدادهات رو اینجا بنویس…"></textarea>
-        <button class="btn-brass" onclick="saveEvents()">ذخیره</button>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-log">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🗒️</span><div><h3>رویدادها</h3><p class="hint">هر رویداد رو جدا ثبت کن؛ هر وقت خواستی می‌تونی ویرایش یا حذفش کنی.</p></div></div>
-        <div class="rel-row">
-          <select id="logContactSelect"></select>
-          <select id="logDealSelect"></select>
-        </div>
-        <div class="inline-form">
-          <textarea id="eventNoteInput" placeholder="متن رویداد…"></textarea>
-          <button class="btn-brass" onclick="addEventNote()">افزودن رویداد</button>
-        </div>
-        <div id="eventNoteList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-deals">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🤝</span><div><h3>ثبت معامله</h3><p class="hint">همه‌ی موارد دلبخواهیه — هر کدوم رو که نخواستی همینطور خالی بگذار.</p></div></div>
-        <div class="deal-form" id="dealForm">
-          <div class="deal-field">
-            <label>مرتبط با مخاطب (اختیاری)</label>
-            <div class="rel-row"><select id="dealContactSelect"></select></div>
-          </div>
-          <div class="deal-field">
-            <label><span class="deal-step">۱</span>نوع معامله</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealType" id="dealTypeRent" value="rent" onchange="renderDealFormVisibility()"> رهن و اجاره</label>
-              <label><input type="radio" name="dealType" id="dealTypeSale" value="sale" onchange="renderDealFormVisibility()"> خرید و فروش</label>
-            </div>
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۲</span>مالک یا همکار</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealRole" id="dealRoleOwner" value="owner"> مالک</label>
-              <label><input type="radio" name="dealRole" id="dealRoleColleague" value="colleague"> همکار</label>
-            </div>
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۳</span>به غیر از خودت، چند نفر دیگه تو این معامله دست دارن؟</label>
-            <input type="number" id="dealOthersCountInput" min="0" placeholder="عدد">
-          </div>
-
-          <div class="deal-field hidden" id="dealSaleWrap">
-            <label><span class="deal-step">۴</span>قیمت خرید و فروش (تومان)</label>
-            <input type="text" inputmode="numeric" id="dealSalePriceInput" placeholder="مثلاً 25,000,000" oninput="formatPriceInput(this)">
-          </div>
-
-          <div class="deal-field hidden" id="dealRentWrap">
-            <label><span class="deal-step">۵</span>رهن کامل یا رهن و اجاره؟</label>
-            <div class="radio-row">
-              <label><input type="radio" name="mortgageType" id="dealMortgageFull" value="full" onchange="renderDealFormVisibility()"> رهن کامل</label>
-              <label><input type="radio" name="mortgageType" id="dealMortgageRent" value="rent" onchange="renderDealFormVisibility()"> رهن و اجاره</label>
-            </div>
-            <input type="text" inputmode="numeric" id="dealMortgageAmountInput" placeholder="مبلغ رهن (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-            <input type="text" inputmode="numeric" id="dealRentAmountInput" class="hidden" placeholder="مبلغ اجاره (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۶</span>بیانیه دارد؟</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealStatement" id="dealStatementYes" value="yes" onchange="renderDealFormVisibility()"> بله</label>
-              <label><input type="radio" name="dealStatement" id="dealStatementNo" value="no" onchange="renderDealFormVisibility()"> خیر</label>
-            </div>
-            <input type="text" inputmode="numeric" id="dealStatementPriceInput" class="hidden" placeholder="مبلغ بیانیه (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-          </div>
-
-          <div style="display:flex; gap:8px;">
-            <button id="dealSubmitBtn" class="btn-brass" onclick="addDeal()">افزودن معامله</button>
-            <button id="dealCancelBtn" class="mini hidden" onclick="cancelEditDeal()">انصراف از ویرایش</button>
-          </div>
-        </div>
-        <div id="dealList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-contacts">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">👤</span><div><h3>مخاطبین</h3><p class="hint">مشخصات مخاطب رو ثبت کن؛ می‌تونی براش یادآوری هم بذاری.</p></div></div>
-        <div class="inline-form">
-          <input type="text" id="contactNameInput" placeholder="نام و نام خانوادگی">
-          <input type="text" id="contactPhoneInput" placeholder="شماره تماس">
-          <input type="text" id="contactSocialInput" placeholder="آیدی">
-          <textarea id="contactNotesInput" placeholder="مشخصات و یادداشت…"></textarea>
-          <button class="btn-brass" onclick="addContact()">افزودن مخاطب</button>
-        </div>
-        <div id="contactList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-alarms">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">⏰</span><div><h3>یادآوری (آلارم)</h3><p class="hint">زمانشو خودت دستی انتخاب کن. تا وقتی این صفحه روی گوشی یا کامپیوترت باز باشه (حتی توی یه تب دیگه)، سر همون ساعت با صدا و نوتیف یادت می‌ندازه.</p></div></div>
-        <div class="rel-row">
-          <select id="alarmContactSelect"></select>
-          <select id="alarmDealSelect"></select>
-        </div>
-        <div class="alarm-form">
-          <button type="button" class="btn-brass btn-ghost jalali-trigger" id="alarmDateTrigger" onclick="openJalaliPicker('alarm')">📅 انتخاب تاریخ و ساعت</button>
-          <input type="text" id="alarmLabelInput" placeholder="یادداشت (اختیاری)">
-          <button class="btn-brass" onclick="addAlarm()">تنظیم آلارم</button>
-        </div>
-        <div id="alarmList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-combo">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🧩</span><div><h3>ثبت ترکیبی</h3><p class="hint">همه‌چیز رو با هم، تو یه فرم: مخاطب، رویداد، معامله و یادآوری — هرکدوم رو پر کنی ذخیره می‌شه و خودکار به هم وصل می‌مونن؛ هرکدوم رو خالی بذاری همون نادیده گرفته می‌شه.</p></div></div>
-
-        <div class="combo-sep"><span>👤</span> مخاطب</div>
-        <div class="rel-row"><select id="comboContactSelect"></select></div>
-        <div class="inline-form">
-          <input type="text" id="comboNewContactName" placeholder="یا یه مخاطبِ تازه: نام">
-          <input type="text" id="comboNewContactPhone" placeholder="شماره تماس">
-        </div>
-
-        <div class="combo-sep"><span>🗒️</span> رویداد</div>
-        <div class="inline-form">
-          <textarea id="comboNoteInput" placeholder="متن رویداد (اختیاری)…"></textarea>
-        </div>
-
-        <div class="combo-sep"><span>🤝</span> معامله</div>
-        <div class="radio-row" style="margin-bottom:8px;">
-          <label><input type="radio" name="comboDealType" id="comboDealTypeSale"> خرید و فروش</label>
-          <label><input type="radio" name="comboDealType" id="comboDealTypeRent"> رهن و اجاره</label>
-        </div>
-        <div class="inline-form">
-          <input type="text" inputmode="numeric" id="comboDealPriceInput" placeholder="مبلغ (تومان) — اختیاری" oninput="formatPriceInput(this)">
-        </div>
-
-        <div class="combo-sep"><span>⏰</span> یادآوری</div>
-        <div class="alarm-form">
-          <button type="button" class="btn-brass btn-ghost jalali-trigger" id="comboDateTrigger" onclick="openJalaliPicker('combo')">📅 انتخاب تاریخ و ساعت (اختیاری)</button>
-          <input type="text" id="comboAlarmLabelInput" placeholder="یادداشتِ یادآوری (اختیاری)">
-        </div>
-
-        <button class="btn-brass" style="margin-top:16px;" onclick="addComboEntry()">ذخیره‌ی ترکیبی</button>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-notifs">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🔔</span><div><h3>اعلانات فعال</h3><p class="hint">هر وقت مخاطب، معامله، رویداد یا یادآوری‌ای ذخیره بشه، یه خلاصه‌اش این‌جا هم میاد.</p></div></div>
-        <div id="notifList"></div>
-      </div>
-    </div>
   </div>
 
   <!-- ============ نقشه: مدیر می‌تونه چند مدل نقشه آپلود کنه (از پنلِ مدیریت)، کاربر بینِ
@@ -1470,6 +1300,7 @@ function selectNavTab(tab){
 }
 
 function setUserTab(tab){
+  if (tab === 'events') tab = 'explore';
   userTab = tab;
   // دکمه‌های نوارِ پایین (اکسپلور/انتخاب دستی/کوهسار و غدیر/خواهان)
   document.getElementById('bnExplore').classList.toggle('on', tab==='explore');
@@ -1479,7 +1310,6 @@ function setUserTab(tab){
   // دکمه‌های منوی همبرگریِ بالا (ذخیره‌ها، رویدادها، نقشه)
   document.getElementById('navToday').classList.toggle('on', tab==='today');
   document.getElementById('navSaved').classList.toggle('on', tab==='saved');
-  document.getElementById('navEvents').classList.toggle('on', tab==='events');
   document.getElementById('navMap').classList.toggle('on', tab==='map');
   document.getElementById('todayPanel').classList.toggle('hidden', tab!=='today');
   document.getElementById('explorePanel').classList.toggle('hidden', tab!=='explore');
@@ -1487,7 +1317,6 @@ function setUserTab(tab){
   document.getElementById('buyersPanel').classList.toggle('hidden', tab!=='buyers');
   document.getElementById('ghadirPanel').classList.toggle('hidden', tab!=='ghadir');
   document.getElementById('savedPanel').classList.toggle('hidden', tab!=='saved');
-  document.getElementById('eventsPanel').classList.toggle('hidden', tab!=='events');
   document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
   if (tab === 'today'){ renderToday(); }
   if (tab === 'manual'){ manualZone = null; manualBlock = null; renderManual(); }
@@ -1495,11 +1324,7 @@ function setUserTab(tab){
   if (tab === 'ghadir'){ renderGhadir(); }
   if (tab === 'saved'){ renderSaved(); }
   if (tab === 'map'){ renderMapPanel(); }
-  if (tab === 'events'){
-    document.getElementById('eventsText').value = eventsText;
-    selectEvSubTab(evSubTab);
-    renderAlarms(); renderEventNotes(); renderContacts(); renderDeals(); renderNotifications();
-  }
+
 }
 
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
