@@ -497,6 +497,22 @@
     body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
     body.show-user .bottom-nav{width:calc(100% - 12px);}
   }
+
+  /* Unified controls: native collapsible secondary filters; no new JS or data requests. */
+  body.show-user #explorePanel .u-sort,body.show-user #ghadirPanel .u-sort{display:flex;gap:7px;padding:8px 14px 12px;}
+  body.show-user #explorePanel .u-sort .chip,body.show-user #ghadirPanel .u-sort .chip{flex:1;min-width:0;text-align:center;padding:9px 5px;white-space:nowrap;font-size:.73rem;}
+  body.show-user .advanced-filters{margin:0 12px 12px;border:1px solid var(--line);border-radius:15px;background:var(--surface);overflow:hidden;}
+  body.show-user .advanced-filters summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;min-height:44px;cursor:pointer;color:var(--text);font-size:.84rem;font-weight:650;}
+  body.show-user .advanced-filters summary::-webkit-details-marker{display:none;}
+  body.show-user .advanced-filters summary::after{content:"⌄";color:var(--brass-300);font-size:1.15rem;}
+  body.show-user .advanced-filters[open] summary::after{content:"⌃";}
+  body.show-user .advanced-filters[open] summary{border-bottom:1px solid var(--line);color:var(--brass-300);}
+  body.show-user .advanced-filters .advanced-body{padding-top:12px;}
+  body.show-user .advanced-filters .u-pricerange{padding:0 12px 12px;}
+  body.show-user .advanced-filters .tag-filters{padding:0 12px 12px;}
+  body.show-user .advanced-active-indicator{display:none;width:7px;height:7px;border-radius:50%;background:#e5b7ff;margin-right:auto;}
+  body.show-user .advanced-filters:has(.chip.on) .advanced-active-indicator,body.show-user .advanced-filters:has(input:not(:placeholder-shown)) .advanced-active-indicator{display:inline-block;}
+  body.show-user #buyersPanel .u-list,body.show-user #ghadirPanel .u-list,body.show-user #explorePanel .u-list{padding-bottom:85px;}
 </style>
 </head>
 <body class="show-user">
@@ -643,17 +659,18 @@
       <div class="chip" data-zone="3">زون ۳</div><div class="chip" data-zone="4">زون ۴</div>
       <div class="chip" data-zone="5">زون ۵</div>
     </div>
-    <div class="u-pricerange">
-      <input type="text" id="priceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
-      <span>تا</span>
-      <input type="text" id="priceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
-    </div>
-    <div class="u-filters tag-filters" id="tagFilters"></div>
     <div class="u-sort" id="sortFilters">
       <div class="chip on" data-sort="block">بر اساس بلوک</div>
       <div class="chip" data-sort="price">بر اساس قیمت</div>
       <div class="chip" data-sort="time">بر اساس زمان</div>
     </div>
+    <details class="advanced-filters" id="exploreAdvancedFilters"><summary>⚙ فیلترهای بیشتر <span class="advanced-active-indicator" aria-hidden="true"></span></summary><div class="advanced-body">    <div class="u-pricerange">
+      <input type="text" id="priceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
+      <span>تا</span>
+      <input type="text" id="priceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
+    </div>
+    <div class="u-filters tag-filters" id="tagFilters"></div>
+</div></details>
     <div class="u-list" id="uList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
@@ -682,16 +699,17 @@
       <div class="chip" data-area="ghadir">غدیر</div>
     </div>
     <div class="u-search"><input id="ghadirSearchInput" placeholder="جستجو: بلوک، طبقه، جهت، قیمت، شماره تماس…" oninput="onGhadirSearchInput(this.value)"></div>
-    <div class="u-pricerange">
-      <input type="text" id="ghadirPriceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
-      <span>تا</span>
-      <input type="text" id="ghadirPriceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
-    </div>
     <div class="u-sort" id="ghadirSortFilters">
       <div class="chip on" data-sort="block">بر اساس بلوک</div>
       <div class="chip" data-sort="price">بر اساس قیمت</div>
       <div class="chip" data-sort="time">بر اساس زمان</div>
     </div>
+    <details class="advanced-filters" id="ghadirAdvancedFilters"><summary>⚙ فیلترهای بیشتر <span class="advanced-active-indicator" aria-hidden="true"></span></summary><div class="advanced-body">    <div class="u-pricerange">
+      <input type="text" id="ghadirPriceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
+      <span>تا</span>
+      <input type="text" id="ghadirPriceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
+    </div>
+</div></details>
     <div class="u-list" id="ghadirList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
