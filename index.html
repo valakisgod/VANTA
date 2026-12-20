@@ -622,7 +622,6 @@
         <button id="navToday" onclick="selectNavTab('today')">☀️ امروز</button>
         <button id="navSaved" onclick="selectNavTab('saved')">ذخیره‌ها</button>
         <button id="navMap" onclick="selectNavTab('map')">نقشه</button>
-        <button id="navPush" onclick="openPushSettings()">🔔 اعلان‌ها</button>
       </div>
     </div>
   </div>
@@ -752,46 +751,6 @@
     <div class="ring-time" id="ringTime"></div>
     <button class="btn-brass ring-stop" onclick="stopRingingAlarm()">قطع آلارم</button>
     <div class="ring-queue-note hidden" id="ringQueueNote"></div>
-  </div>
-</div>
-
-<!-- ============ تنظیمات اعلان‌های گوشی ============ -->
-<div id="pushModal" class="push-modal hidden" onclick="if(event.target===this)closePushSettings()">
-  <div class="push-card">
-    <h3>🔔 اعلان‌ها روی گوشی</h3>
-    <p class="hint">حتی وقتی برنامه بسته است، گوشی‌ات خبر می‌ده.</p>
-    <label class="push-row"><span><b>آگهی جدید</b><small>هر آگهی‌ای که ربات از گروه‌ها بگیره، چند دقیقه بعد (تا حدود ۱۰ دقیقه) به گوشی‌ات اعلان می‌ده؛ شاملِ اعلانِ کاهش قیمت، خریدارِ مناسب و فیلترهای من (پایین).</small></span>
-      <input type="checkbox" id="pushAdsToggle" onchange="onPushToggle()"></label>
-    <label class="push-row"><span><b>یادآوری (آلارم)</b><small>وقتی زمانِ یکی از یادآوری‌هات برسه، اعلانِ ماندگار با لرزش می‌آد، حتی اگه برنامه بسته باشه.</small></span>
-      <input type="checkbox" id="pushAlarmsToggle" onchange="onPushToggle()"></label>
-    <div class="push-rules">
-      <h4 style="margin:14px 0 4px; font-size:.9rem;">🎯 فیلترهای من</h4>
-      <p class="hint" style="margin:0 0 6px;">آگهی تازه‌ای که با یکی از این فیلترها بخونه، به‌جای اعلانِ عمومی، یه اعلانِ جدا با اسمِ همون فیلتر می‌گیره. (باید «آگهی جدید» بالا روشن باشه.)</p>
-      <div id="alertRulesList"></div>
-      <div class="rule-form">
-        <div class="hint" style="margin:0;">زون (خالی = همه):</div>
-        <div class="u-filters" id="ruleZoneChips"></div>
-        <div class="u-pricerange">
-          <input type="text" id="ruleMinPrice" placeholder="حداقل (مثلاً 5/000)" inputmode="decimal">
-          <span>تا</span>
-          <input type="text" id="ruleMaxPrice" placeholder="حداکثر (مثلاً 7/000)" inputmode="decimal">
-        </div>
-        <div class="hint" style="margin:0;">ویژگی‌ها (همه‌شون باید باشن):</div>
-        <div class="u-filters" id="ruleTagChips"></div>
-        <button type="button" class="btn-brass" onclick="addAlertRule()">➕ افزودن فیلتر</button>
-        <div class="hint" id="ruleMsg"></div>
-      </div>
-    </div>
-    <div class="push-status" id="pushStatus"></div>
-    <div class="push-actions">
-      <button class="btn-brass btn-ghost" onclick="sendTestPush()">اعلان آزمایشی</button>
-      <button class="btn-brass btn-ghost" onclick="closePushSettings()">بستن</button>
-    </div>
-    <div class="push-note">
-      • اعلانِ آلارم با «صدای پیش‌فرضِ اعلان‌های گوشی» می‌آد؛ یه صفحه‌ی وب نمی‌تونه مثلِ برنامه‌ی ساعت زنگ بزنه. برای زنگِ واقعی، توی «رویدادها ← یادآوری» دکمه‌ی «📅 تقویم گوشی» رو بزن.<br>
-      • زمانِ رسیدنِ اعلان تا حدود ۱۰ دقیقه تأخیر داره.<br>
-      • روی آیفون اول باید برنامه رو با «Add to Home Screen» نصب کنی.
-    </div>
   </div>
 </div>
 
@@ -3381,7 +3340,6 @@ async function init(){
   fetchOperatorListings();
   setInterval(() => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchBaleListings(); });
-  pushQuietRefresh();
 
   db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
     snap => { allBuyers = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderBuyers(); renderSaved(); if (userTab === 'today') renderToday(); },
