@@ -3579,10 +3579,19 @@ function showMoreExplore(){
   render();
 }
 
+// Cache grouped property records until a data-source merge changes the list.
+// Search, sorting, and pagination should not rebuild every duplicate group.
+let listingViewCache = null;
+function getListingView(){
+  if (listingViewCache && listingViewCache.source === allListings) return listingViewCache;
+  const active = allListings.filter(l => !l.archived);
+  listingViewCache = { source: allListings, active, grouped: groupListings(active) };
+  return listingViewCache;
+}
 function render(){
-  const active = allListings.filter(l=>!l.archived);
+  const { active, grouped } = getListingView();
   // اکسپلور فقط مالِ ۵ زونِ فاز ۱۱ است؛ کوهسار و غدیر هرکدوم بخشِ مخصوصِ خودشون رو دارن (renderGhadir).
-  const visible = groupListings(active).filter(l => l.zone !== 'ghadir' && l.zone !== 'kuhsar' && (!zoneFilter || String(l.zone) === zoneFilter) && matchesSearch(l) && inPriceRange(l) && matchesTags(l) && matchesFresh(l));
+  const visible = grouped.filter(l => l.zone !== 'ghadir' && l.zone !== 'kuhsar' && (!zoneFilter || String(l.zone) === zoneFilter) && matchesSearch(l) && inPriceRange(l) && matchesTags(l) && matchesFresh(l));
   // ترتیب اکسپلور طبق دکمه‌ی فعال: بلوک (پیش‌فرض، زون سپس شماره بلوک)، قیمت (ارزان به گران) یا زمان (جدیدترین اول)
   let sorted;
   if (sortMode === 'price'){
@@ -3677,8 +3686,7 @@ function onGhadirSearchInput(value){
 function renderGhadir(){
   const listEl = document.getElementById('ghadirList');
   if (!listEl) return;
-  const active = allListings.filter(l => !l.archived && l.zone === ghadirAreaFilter);
-  const visible = groupListings(active).filter(l => matchesGhadirSearch(l) && inGhadirPriceRange(l));
+  const visible = getListingView().grouped.filter(l => l.zone === ghadirAreaFilter && matchesGhadirSearch(l) && inGhadirPriceRange(l));
   let sorted;
   if (ghadirSortMode === 'price'){
     sorted = [...visible].sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
@@ -4128,6 +4136,7 @@ async function fetchOperatorListings(){
 
 function mergeListingSources(){
   allListings = ownListings.concat(baleListings, operatorListings);
+  listingViewCache = null;
   render();
   if (userTab === 'today') renderToday();
   if (userTab === 'ghadir') renderGhadir();
