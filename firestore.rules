@@ -6,6 +6,12 @@ service cloud.firestore {
           && request.auth.token.email in ['valakisgod@gmail.com', 'khashayarkeshwary@gmail.com'];
     }
 
+    // Archive metadata is separate from active listings.
+    // Only administrators may read/write history; external ingestion uses Admin SDK.
+    match /listing_publications/{id} {
+      allow read, write: if isAdmin();
+    }
+
     match /listings/{id} { allow read: if true; allow write: if isAdmin(); }
     match /buyers/{id} { allow read: if true; allow write: if isAdmin(); }
     match /maps/{id} { allow read: if true; allow write: if isAdmin(); }
