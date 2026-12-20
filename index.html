@@ -3378,10 +3378,16 @@ async function init(){
   fetchBaleListings();
   fetchOperatorListings();
   setInterval(() => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchBaleListings(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } });
 
   db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
-    snap => { allBuyers = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderBuyers(); renderSaved(); if (userTab === 'today') renderToday(); },
+    snap => {
+      allBuyers = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      // Do not rebuild hidden panels on incoming buyer updates.
+      if (userTab === 'buyers') renderBuyers();
+      else if (userTab === 'saved') renderSaved();
+      else if (userTab === 'today') renderToday();
+    },
     err => { document.getElementById('buyersList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
   );
 
