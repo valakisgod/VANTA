@@ -480,6 +480,23 @@
     body.show-user #explorePanel #sortFilters .chip{font-size:.68rem;padding-inline:5px;}
     body.show-user #explorePanel #uList .u-card{padding:10px 9px;}
   }
+
+  /* Violet phase 3: navigation/card polish; existing four tabs and every action remain intact. */
+  body.show-user .bottom-nav{padding:7px 5px;gap:3px;min-height:64px;}
+  body.show-user .bottom-nav .bn-item{min-width:0;min-height:48px;border-radius:16px;justify-content:center;gap:4px;padding:5px 2px;color:#D1C2E8;}
+  body.show-user .bottom-nav .bn-item.on{background:rgba(132,59,226,.20);color:#D9B6FF;}
+  body.show-user .bottom-nav .bn-item .bn-ic{font-size:1.15rem;transform:none;}
+  body.show-user .bottom-nav .bn-item .bn-label{font-size:.64rem;letter-spacing:0;}
+  body.show-user #explorePanel .u-card .save-btn{left:8px;top:8px;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:11px;background:var(--walnut-800);opacity:.85;}
+  body.show-user #explorePanel .u-card .save-btn.saved{opacity:1;border-color:var(--brass-300);color:var(--brass-300);}
+  body.show-user #explorePanel .u-card h3{padding-left:32px;}
+  body.show-user #explorePanel .u-card:focus-within{border-color:var(--brass-300);}
+  body.show-user .switcher{gap:7px;padding:9px 10px;}
+  body.show-user .switcher button{min-height:35px;}
+  @media(max-width:370px){
+    body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
+    body.show-user .bottom-nav{width:calc(100% - 12px);}
+  }
 </style>
 </head>
 <body class="show-user">
