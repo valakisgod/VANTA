@@ -1,0 +1,45 @@
+name: Mobile performance regression tests
+
+on:
+  push:
+    branches:
+      - perf/mobile-lite-phase1
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+          let checked = 0;
+          for (const [, attrs, source] of scripts) {
+            if (!source.trim() || /\bsrc\s*=/.test(attrs) || /\btype\s*=\s*["']module["']/.test(attrs)) continue;
+            try { new (require('vm').Script)(source); checked++; }
+            catch (e) { console.error('Inline script syntax error:', e); process.exitCode = 1; }
+          }
+          console.log('Checked inline scripts:', checked);
+          NODE
+      - name: Run existing regression tests
+        run: npm test
