@@ -1262,7 +1262,6 @@ let ghadirPriceMin = null, ghadirPriceMax = null;
 // «رویدادها»: یک یادداشتِ آزاد و مشترک، روی سند events/main (قانون جدید لازم دارد).
 // ---------------------------------------------------------------------
 let savedListingIds = new Set(), savedBuyerIds = new Set(), userId = null;
-let eventsText = '';
 // یادآوری‌ها (آلارم): روی سند events/alarms نگه داشته می‌شود — همون قانونِ events موجود کافیه.
 // محدودیت مهم: این یک صفحه‌ی وب است، نه اپ گوشی؛ تا وقتی این صفحه روی مرورگر باز باشه (حتی تب پس‌زمینه)
 // سر وقت با صدا/نوتیف یادآوری می‌کنه، ولی اگه مرورگر کاملاً بسته باشه نمی‌تونه پیام بفرسته.
@@ -1649,7 +1648,7 @@ function checkAlarms(){
     }
     return a;
   });
-  if (changed){ alarms = updated; persistAlarms(); if (userTab === 'events'){ renderAlarms(); renderContacts(); } }
+  if (changed){ alarms = updated; persistAlarms(); }
 }
 
 // رفع باگ: وقتی این تب در پس‌زمینه‌ست (کاربر رفته سراغ تب/برنامه‌ی دیگه)، مرورگرها تایمرهای
@@ -3597,13 +3596,7 @@ async function init(){
 
   attachSavedListener();
 
-  db.doc('events/main').onSnapshot(
-    doc => {
-      eventsText = (doc.exists && doc.data().text) || '';
-      if (userTab === 'events') document.getElementById('eventsText').value = eventsText;
-    },
-    err => {}
-  );
+
 
   db.doc('events/alert_rules').onSnapshot(
     doc => { alertRules = (doc.exists && doc.data().items) || []; alertRulesLoaded = true; renderAlertRules(); if (userTab === 'today') renderToday(); },
@@ -3615,42 +3608,17 @@ async function init(){
       alarms = (doc.exists && doc.data().items) || [];
       alarmsLoaded = true;
       if (userTab === 'today') renderToday();
-      if (userTab === 'events'){ renderAlarms(); renderContacts(); }
     },
     err => {}
   );
 
-  db.doc('events/notes').onSnapshot(
-    doc => {
-      eventNotes = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderEventNotes();
-    },
-    err => {}
-  );
 
-  db.doc('events/contacts').onSnapshot(
-    doc => {
-      contacts = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderContacts();
-    },
-    err => {}
-  );
 
-  db.doc('events/deals').onSnapshot(
-    doc => {
-      deals = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderDeals();
-    },
-    err => {}
-  );
 
-  db.doc('events/notifications').onSnapshot(
-    doc => {
-      notifications = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderNotifications();
-    },
-    err => {}
-  );
+
+
+
+
 
   db.collection('maps').orderBy('createdAt','asc').onSnapshot(
     snap => {
