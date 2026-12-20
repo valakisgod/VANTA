@@ -497,17 +497,12 @@
     body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
     body.show-user .bottom-nav{width:calc(100% - 12px);}
   }
+
+  /* The app is mobile-only: remove the former mode switcher's reserved space. */
+  body.show-user #userView{margin-top:0;}
 </style>
 </head>
 <body class="show-user">
-
-<div class="switcher" id="switcher">
-  <button id="btnUser" class="active" onclick="setMode('user')">نمای کاربر · موبایل</button>
-  <button id="btnAdmin" class="hidden" onclick="enterAdminMode()">نمای مدیریت · دسکتاپ</button>
-  <button id="btnAdminLogin" class="sw-small hidden" onclick="openAdminLogin()">ورود مدیر</button>
-  <button id="btnAdminLogout" class="sw-small hidden" onclick="adminLogout()">خروج</button>
-  <span class="who" id="whoBadge">در حال اتصال…</span>
-</div>
 
 <div id="notReady" class="notice">در حال اتصال به دیتابیس زنده…</div>
 
@@ -970,113 +965,12 @@
   </div>
 </div>
 
-<!-- ============ ADMIN (desktop, editors only) ============ -->
-<div id="adminView">
-  <div class="a-shell">
-    <aside class="a-side">
-      <div class="brand">پردیس<small>پنل مدیریت</small></div>
-    </aside>
-    <main class="a-main">
-      <div class="a-topbar"><h2>فایل‌های فعال</h2><span class="a-user-pill" id="adminPill">ادمین</span></div>
-      <p class="hint" style="margin:-14px 0 20px;">فایل‌هایی که بیش از ۹ روز از ثبتشون گذشته، به‌طور خودکار و همیشگی حذف می‌شن (نه آرشیو).</p>
-      <div class="a-stats">
-        <div class="a-stat"><b id="statActive">۰</b><span>فایل فعال</span></div>
-        <div class="a-stat"><b id="statArchived">۰</b><span>آرشیوشده</span></div>
-        <div class="a-stat"><b id="statToday">۰</b><span>ثبت‌شده امروز</span></div>
-        <div class="a-stat"><b id="statAvg">—</b><span>میانگین قیمت</span></div>
-      </div>
-      <div class="a-panels">
-        <div>
-          <table>
-            <thead><tr><th>زون/بلوک</th><th>قیمت</th><th>وضعیت</th><th>ثبت</th><th></th></tr></thead>
-            <tbody id="tbody"><tr><td colspan="5">در حال بارگذاری…</td></tr></tbody>
-          </table>
-          <div class="table-pager" id="tablePager"></div>
-        </div>
-        <div>
-          <div class="a-form" style="margin-bottom:16px;">
-            <h3>ورود آگهی شلوغ</h3>
-            <label>متن آگهی(ها) را تایپ کن یا همین‌جا پیست کن</label>
-            <textarea id="pasteBox" placeholder="زون 1&#10;بلوک 23&#10;طبقه 5 شمالی&#10;قیمت 5298&#10;09120000000&#10;&#10;می‌تونی چند آگهی رو پشت‌سرهم بچسبونی؛ برنامه خودش جداشون می‌کنه…"></textarea>
-            <p class="hint">هیچ فرمت خاصی لازم نیست — برنامه زون/بلوک/طبقه/جهت/قیمت/تلفن رو خودش استخراج می‌کنه و قبل از ذخیره برای تأیید نشونت می‌ده.</p>
-            <label>عکسِ فایل (اختیاری)</label>
-            <input type="file" id="pastePhotoFile" accept="image/*">
-            <label>ویدیوی فایل (اختیاری)</label>
-            <input type="file" id="pasteVideoFile" accept="video/*">
-            <p class="hint">اگه عکس یا ویدیو انتخاب کنی، روی همه‌ی آگهی‌هایی که از همین متن استخراج می‌شن می‌شینه.</p>
-            <button onclick="processPaste()">پردازش متن</button>
-            <div id="pasteResults"></div>
-          </div>
-          <div class="a-form">
-            <h3>افزودن دستی</h3>
-            <div class="row2"><div><label>زون</label><input id="fZone" placeholder="۱ تا ۵"></div><div><label>بلوک</label><input id="fBlock" placeholder="۱ تا ۲۰۰"></div></div>
-            <div class="row2"><label style="grid-column:1/-1;">قیمت (میلیون تومان)</label></div>
-            <input id="fPrice" placeholder="۵۲۹۸">
-            <label>شماره تماس</label><input id="fPhone" placeholder="۰۹۱۲…">
-            <label>عکسِ فایل (اختیاری)</label>
-            <input type="file" id="fPhotoFile" accept="image/*">
-            <label>ویدیوی فایل (اختیاری)</label>
-            <input type="file" id="fVideoFile" accept="video/*">
-            <button onclick="quickAdd()">ثبت فایل</button>
-          </div>
-          <div class="a-form" style="margin-top:16px;">
-            <h3>مدیریتِ نقشه‌ها</h3>
-            <p class="hint">می‌تونی چند مدل نقشه آپلود کنی (مثلاً نقشه‌ی کلی، نقشه‌ی هر زون، نقشه‌ی کوهسار/غدیر)؛ کاربر از پنلِ «نقشه» بینِ همه‌شون جابه‌جا می‌شه.</p>
-            <label>تصویرِ نقشه</label>
-            <input type="file" id="mapUploadFile" accept="image/*">
-            <label>اسمِ این نقشه</label>
-            <input type="text" id="mapUploadName" placeholder="مثلاً «نقشه‌ی کلیِ فاز ۱۱»">
-            <button onclick="uploadMapImage()">آپلودِ نقشه</button>
-            <p class="hint" id="mapUploadStatus"></p>
-            <div id="mapAdminList" style="margin-top:10px;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="a-form" style="margin-top:18px;">
-        <h3>تکراری‌ها</h3>
-        <p class="hint">فایل‌هایی که بیش از یک بار آپلود شده‌اند. انتخابشون رو بزن و با یه دکمه بفرستشون آرشیو.</p>
-        <div style="display:flex; gap:8px; align-items:center; margin:10px 0;">
-          <button class="mini" onclick="toggleDupSelectMode()" id="dupSelectBtn">انتخاب</button>
-          <button class="mini" onclick="toggleDupSelectAll()" id="dupSelectAllBtn" style="display:none;">انتخاب همه</button>
-          <button class="mini" onclick="archiveDupSelected()" id="dupArchiveBtn" style="display:none; background:#b0503f; color:#fff; border-color:#b0503f;">انتقال به آرشیو (<span id="dupSelCount">0</span>)</button>
-        </div>
-        <div id="dupList"></div>
-      </div>
-
-      <div class="a-form" style="margin-top:18px;">
-        <h3>آرشیو</h3>
-        <p class="hint">فایل‌های آرشیوشده. برای خلوت‌شدن دیتابیس، می‌تونی انتخاب کنی و برای همیشه حذفشون کنی.</p>
-        <div style="display:flex; gap:8px; align-items:center; margin:10px 0;">
-          <button class="mini" onclick="toggleArchiveSelectAll()" id="archiveSelectAllBtn">انتخاب همه</button>
-          <button class="mini" onclick="deleteArchiveSelected()" id="archiveDeleteBtn" style="display:none; background:#b0503f; color:#fff; border-color:#b0503f;">حذف همیشگی (<span id="archiveSelCount">0</span>)</button>
-        </div>
-        <div id="archiveList"></div>
-      </div>
-    </main>
-  </div>
-</div>
-
 <!-- ============ جزئیات کامل یک فایل (متن اصلیِ آپلودشده) ============ -->
 <div id="detailModal" class="hidden">
   <div class="detail-box">
     <div class="detail-head"><span>جزئیات فایل</span><button onclick="closeDetail()">✕</button></div>
     <div id="detailBody"></div>
   </div>
-</div>
-
-<!-- مودالِ ورودِ مدیر: ورودِ واقعی با ایمیل/رمز به Firebase Auth (رمز هیچ‌جا در کدِ صفحه نیست) -->
-<div id="adminLoginModal" class="hidden">
-  <form class="a-form" onsubmit="submitAdminLogin(event)">
-    <button type="button" class="al-close" onclick="closeAdminLogin()">✕ بستن</button>
-    <h3>ورود مدیر</h3>
-    <label for="adminLoginEmail">ایمیل</label>
-    <input type="email" id="adminLoginEmail" autocomplete="username" dir="ltr" value="valakisgod@gmail.com">
-    <label for="adminLoginPassword">رمز عبور</label>
-    <input type="password" id="adminLoginPassword" autocomplete="current-password" dir="ltr" placeholder="••••••••">
-    <div id="adminLoginError" role="alert"></div>
-    <button type="submit" class="btn-brass" id="adminLoginSubmit">ورود</button>
-  </form>
 </div>
 
 <script>
@@ -1407,58 +1301,6 @@ async function deleteIfPastCutoffNow(id){
   }
 }
 
-function enterAdminMode(){
-  if (!canEdit){ openAdminLogin(); return; }
-  setMode('admin');
-}
-
-function openAdminLogin(){
-  document.getElementById('adminLoginError').textContent = '';
-  document.getElementById('adminLoginPassword').value = '';
-  document.getElementById('adminLoginModal').classList.remove('hidden');
-  const pw = document.getElementById('adminLoginPassword');
-  if (pw && pw.focus) pw.focus();
-}
-function closeAdminLogin(){
-  document.getElementById('adminLoginModal').classList.add('hidden');
-}
-async function submitAdminLogin(ev){
-  if (ev && ev.preventDefault) ev.preventDefault();
-  const errEl = document.getElementById('adminLoginError');
-  const email = (document.getElementById('adminLoginEmail').value || '').trim();
-  const password = document.getElementById('adminLoginPassword').value || '';
-  errEl.textContent = '';
-  if (!email || !password){ errEl.textContent = 'ایمیل و رمز عبور را وارد کن.'; return; }
-  if (!backend || !backend.auth){ errEl.textContent = 'اتصال به سیستمِ ورود برقرار نیست.'; return; }
-  const btn = document.getElementById('adminLoginSubmit');
-  btn.disabled = true;
-  try {
-    await backend.auth.signInAdmin(email, password);
-    await refreshAuth();
-    if (!canEdit){
-      // حسابِ دیگری (نه ادمین) وارد شد: بیرونش می‌کنیم تا به کاربرِ ناشناس برگرده
-      try { await backend.auth.signOut(); } catch (e) {}
-      await refreshAuth();
-      errEl.textContent = 'این حساب مجازِ ورود به بخش مدیریت نیست.';
-      return;
-    }
-    closeAdminLogin();
-    setMode('admin');
-  } catch (e) {
-    const code = (e && e.code) || '';
-    errEl.textContent = (code === 'auth/network-request-failed') ? 'اتصال به اینترنت/سرور برقرار نشد.'
-      : (code === 'auth/too-many-requests') ? 'تلاشِ بیش‌ازحد؛ چند دقیقه بعد دوباره امتحان کن.'
-      : 'ورود ناموفق بود — ایمیل یا رمز اشتباه است.';
-  } finally {
-    btn.disabled = false;
-  }
-}
-async function adminLogout(){
-  try { if (backend && backend.auth) await backend.auth.signOut(); } catch (e) {}
-  await refreshAuth();
-  setMode('user');
-}
-
 // وضعیتِ ورود (canEdit/userId/assets) رو از backend می‌خونه و UIِ وابسته رو به‌روز می‌کنه.
 // هم در init صدا زده می‌شه هم هر بار که Auth تغییر کنه (ورود/خروجِ مدیر).
 async function refreshAuth(){
@@ -1470,20 +1312,9 @@ async function refreshAuth(){
   const key = (canEdit ? '1' : '0') + '|' + userId;
   const changed = key !== authKey;
   authKey = key;
-  document.getElementById('whoBadge').textContent = canEdit ? 'شما ادمین این صفحه‌اید' : 'نمای مشاهده';
-  document.getElementById('btnAdmin').classList.toggle('hidden', !canEdit);
-  document.getElementById('btnAdminLogout').classList.toggle('hidden', !canEdit);
-  // اگه backend قابلیتِ ورود نداره (مثلاً نسخه‌ی تست)، دکمه‌ی ورود هم نشون داده نمی‌شه
-  document.getElementById('btnAdminLogin').classList.toggle('hidden', canEdit || !(backend && backend.auth));
-  if (!canEdit && document.body.classList.contains('show-admin')) setMode('user');
-  if (!canEdit && changed){
-    // بعد از خروج، ردیف‌های جدولِ مدیریت (با دکمه‌های ویرایش/حذف) نباید در DOM بمونن
-    const tb = document.getElementById('tbody');
-    if (tb) tb.innerHTML = '<tr><td colspan="5">—</td></tr>';
-  }
   if (changed && authInitDone){
     attachSavedListener();
-    render(); renderBuyers(); renderMapAdminList();
+    render(); renderBuyers();
   }
   return changed;
 }
@@ -3685,55 +3516,6 @@ function render(){
       : '')
     : '<div class="empty">فایلی برای این فیلتر ثبت نشده.</div>';
 
-  if (canEdit){
-    const tbody = document.getElementById('tbody');
-    const dupCounts = countDupKeys(active);
-    // جدیدترین‌ها بالای جدول؛ صفحه‌بندی می‌شود تا با هزاران ردیف هم جدول شلوغ نشود
-    const tableSorted = [...active].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
-    const totalPages = Math.max(1, Math.ceil(tableSorted.length / TABLE_PAGE_SIZE));
-    if (adminPage > totalPages) adminPage = totalPages;
-    if (adminPage < 1) adminPage = 1;
-    const pageStart = (adminPage - 1) * TABLE_PAGE_SIZE;
-    const pageItems = tableSorted.slice(pageStart, pageStart + TABLE_PAGE_SIZE);
-
-    tbody.innerHTML = pageItems.length ? pageItems.map(l => {
-      const bale = isBaleListing(l);
-      const statusCell = bale
-        ? `<span class="bale-badge">🤖 خودکار (بله)</span>`
-        : `<select class="mini-select" onchange="updateListingStatus('${esc(l.id)}', this.value)">${STATUS_OPTIONS.map(s => `<option value="${esc(s)}" ${l.status===s || (!l.status && !s) ? 'selected' : ''}>${s || 'بدونِ وضعیت'}</option>`).join('')}</select>`;
-      const actionsCell = `<button class="mini" onclick="showDetail('${esc(l.id)}')">متن</button>` + (bale ? '' : ` <button class="mini" onclick="archiveListing('${esc(l.id)}')">آرشیو</button>`);
-      return `<tr><td>${zoneLabel(l.zone)} / ${l.block ?? 'نامشخص'}${dupCounts[dedupKey(l)] > 1 ? ` <span class="dup-badge">×${dupCounts[dedupKey(l)]}</span>` : ''}</td><td dir="ltr" style="text-align:right;">${esc(priceShown(l)) || '—'}</td><td>${statusCell}</td>
-      <td>${relTime(l.createdAt)}</td><td>${actionsCell}</td></tr>`;
-    }).join('')
-      : '<tr><td colspan="5">هنوز فایلی ثبت نشده.</td></tr>';
-
-    const pagerEl = document.getElementById('tablePager');
-    if (pagerEl){
-      if (tableSorted.length > TABLE_PAGE_SIZE){
-        const rangeStart = tableSorted.length ? pageStart + 1 : 0;
-        const rangeEnd = Math.min(pageStart + TABLE_PAGE_SIZE, tableSorted.length);
-        pagerEl.innerHTML = `
-          <span class="pager-info">نمایش ${rangeStart} تا ${rangeEnd} از ${tableSorted.length} فایل</span>
-          <div class="pager-btns">
-            <button ${adminPage<=1?'disabled':''} onclick="goToAdminPage(${adminPage-1})">قبلی ‹</button>
-            <span class="pager-info">صفحه ${adminPage} از ${totalPages}</span>
-            <button ${adminPage>=totalPages?'disabled':''} onclick="goToAdminPage(${adminPage+1})">› بعدی</button>
-          </div>`;
-      } else {
-        pagerEl.innerHTML = '';
-      }
-    }
-
-    document.getElementById('statActive').textContent = active.length;
-    document.getElementById('statArchived').textContent = allListings.length - active.length;
-    const todayStr = new Date().toDateString();
-    document.getElementById('statToday').textContent = active.filter(l => l.createdAt && new Date(l.createdAt).toDateString()===todayStr).length;
-    const priced = active.map(l=>l.price).filter(Boolean);
-    document.getElementById('statAvg').textContent = priced.length ? Math.round(priced.reduce((a,b)=>a+b,0)/priced.length) : '—';
-
-    renderDuplicates();
-    renderArchive();
-  }
 
   renderManual();
   renderSaved();
@@ -4007,12 +3789,6 @@ document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
   document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>c.classList.remove('on'));
   chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; renderGhadir();
 });
-
-function setMode(m){
-  document.body.classList.toggle('show-admin', m==='admin');
-  document.getElementById('btnUser').classList.toggle('active', m==='user');
-  document.getElementById('btnAdmin').classList.toggle('active', m==='admin');
-}
 
 // علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
 // همین باعث می‌شه حتی اگه هیچ فایل جدیدی هم ثبت نشه، درست سرِ نیمه‌شب پاک‌سازی انجام بشه.
