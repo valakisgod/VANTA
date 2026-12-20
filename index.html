@@ -497,6 +497,23 @@
     body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
     body.show-user .bottom-nav{width:calc(100% - 12px);}
   }
+
+  /* Manual block v2: dense original grid, extra context from already loaded listings. */
+  body.show-user #manualBlockWrap{padding-bottom:85px;}
+  body.show-user .manual-v2-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 6px;}
+  body.show-user .manual-v2-head .mini-back{margin:0;min-height:38px;}
+  body.show-user .manual-v2-head strong{font-size:.94rem;}
+  body.show-user .manual-v2-tools{display:flex;align-items:center;gap:8px;padding:8px 14px;}
+  body.show-user .manual-v2-tools input{min-width:0;flex:1;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:13px;padding:11px;font:inherit;}
+  body.show-user .manual-v2-tools span{font-size:.69rem;color:var(--sub);max-width:95px;}
+  body.show-user #manualBlockGrid{grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;padding:10px 12px;}
+  body.show-user #manualBlockGrid button{position:relative;min-width:0;min-height:48px;padding:6px 1px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border-radius:10px;}
+  body.show-user #manualBlockGrid button b{font-size:.8rem;line-height:1.1;}
+  body.show-user #manualBlockGrid button small{font-size:.57rem;white-space:nowrap;line-height:1.2;font-weight:400;}
+  body.show-user #manualBlockGrid button[hidden]{display:none;}
+  body.show-user #manualBlockGrid .manual-new-dot{position:absolute;top:2px;left:2px;width:6px;height:6px;border-radius:50%;background:#F5CE5A;}
+  body.show-user .manual-v2-legend{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;color:var(--sub);font-size:.7rem;}
+  @media(max-width:350px){body.show-user #manualBlockGrid{gap:3px;padding-inline:7px;}body.show-user #manualBlockGrid button small{font-size:.51rem;}}
 </style>
 </head>
 <body class="show-user">
@@ -660,8 +677,10 @@
   <div id="manualPanel" class="hidden">
     <div id="manualZoneGrid" class="manual-grid"></div>
     <div id="manualBlockWrap" class="hidden">
-      <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
+      <div class="manual-v2-head"><button class="mini-back" onclick="manualBack()">‹ بازگشت</button><strong id="manualZoneTitle">انتخاب دستی</strong></div>
+      <div class="manual-v2-tools"><input id="manualBlockSearch" type="search" inputmode="numeric" placeholder="جستجوی شماره بلوک…" oninput="filterManualBlocks(this.value)" aria-label="جستجوی شماره بلوک"><span id="manualBlockSummary"></span></div>
       <div class="manual-grid small" id="manualBlockGrid"></div>
+      <div class="manual-v2-legend"><span>● فایل جدید</span><span>■ دارای فایل</span><span>□ بدون فایل</span></div>
     </div>
     <div id="manualResultsWrap" class="hidden">
       <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
@@ -2572,12 +2591,27 @@ function renderManual(){
 
   if (manualBlock === null){
     blockWrapEl.classList.remove('hidden'); resultsWrapEl.classList.add('hidden');
-    const occupied = new Set(allListings.filter(l => !l.archived && l.zone === manualZone).map(l => l.block));
+    const byBlock = new Map();
+    const now = Date.now();
+    for (const l of allListings){
+      if (l.archived || Number(l.zone) !== Number(manualZone)) continue;
+      const b = Number(l.block);
+      if (!Number.isInteger(b) || b < 1 || b > MANUAL_BLOCK_COUNT) continue;
+      const entry = byBlock.get(b) || {count:0,fresh:false};
+      entry.count++;
+      const timestamp = Date.parse(l.createdAt || l.time || '');
+      if (Number.isFinite(timestamp) && timestamp <= now && now - timestamp < 86400000) entry.fresh = true;
+      byBlock.set(b,entry);
+    }
+    document.getElementById('manualZoneTitle').textContent = 'زون ' + manualZone + ' · انتخاب بلوک';
+    document.getElementById('manualBlockSummary').textContent = byBlock.size + ' بلوک دارای فایل';
     let html = '';
     for (let b = 1; b <= MANUAL_BLOCK_COUNT; b++){
-      html += `<button class="${occupied.has(b)?'has-listings':''}" onclick="selectManualBlock(${b})">${b}</button>`;
+      const item = byBlock.get(b);
+      html += `<button data-block="${b}" class="${item?'has-listings':''}" onclick="selectManualBlock(${b})" aria-label="بلوک ${b}، ${item?item.count+' فایل':'بدون فایل'}"><b>${b}</b><small>${item?item.count+' فایل':'—'}</small>${item?.fresh?'<i class="manual-new-dot" aria-label="فایل جدید"></i>':''}</button>`;
     }
     document.getElementById('manualBlockGrid').innerHTML = html;
+    filterManualBlocks(document.getElementById('manualBlockSearch').value);
     return;
   }
 
@@ -2588,6 +2622,13 @@ function renderManual(){
   document.getElementById('manualList').innerHTML = items.length
     ? items.map(listingCardHtml).join('')
     : '<div class="empty">فایلی برای این بلوک ثبت نشده.</div>';
+}
+
+function filterManualBlocks(value){
+  const grid = document.getElementById('manualBlockGrid');
+  if (!grid) return;
+  const query = String(value || '').replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).trim();
+  for (const button of grid.children) button.hidden = !!query && !button.dataset.block.includes(query);
 }
 
 function normalizeNumbers(text){
