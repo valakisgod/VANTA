@@ -3200,6 +3200,26 @@ function mapBaleDoc(d){
   };
 }
 
+// Compare Bale records without serializing every full message on each poll.
+// Nested Firestore values retain JSON comparison semantics; arrays are compared in order.
+function sameBaleListing(a, b){
+  const keys = Object.keys(b);
+  if (Object.keys(a).length !== keys.length) return false;
+  for (const key of keys){
+    const x = a[key], y = b[key];
+    if (x === y) continue;
+    if (Array.isArray(x) && Array.isArray(y)){
+      if (x.length !== y.length) return false;
+      for (let i = 0; i < x.length; i++){
+        if (x[i] !== y[i] && JSON.stringify(x[i]) !== JSON.stringify(y[i])) return false;
+      }
+    } else if (x && y && typeof x === 'object' && typeof y === 'object'){
+      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
+    } else return false;
+  }
+  return true;
+}
+
 // آگهی‌های جدید رو توی map می‌ریزه (با id یکتا، پس هم‌پوشانیِ دو درخواست مشکلی نیست)، قدیمی‌ترها رو
 // پاک می‌کنه، و تازه‌ترین createdAt رو برمی‌گردونه.
 function mergeBale(map, listings, nowMs){
@@ -3278,9 +3298,15 @@ async function fetchBaleListings(){
       if (!res.ok){ baleQueryBroken = true; throw new Error('runQuery HTTP ' + res.status); }
       const docs = parseRunQuery(await res.json()).map(mapBaleDoc);
       const beforeSize = baleDocs.size;
-      for (const doc of docs){
+      for (let j = 0; j < docs.length; j++){
+        const doc = docs[j];
         const previous = baleDocs.get(doc.id);
-        if (!previous || JSON.stringify(previous) !== JSON.stringify(doc)) changed = true;
+        if (previous && sameBaleListing(previous, doc)){
+          // Keep the existing object and avoid rebuilding unchanged listing data.
+          docs[j] = previous;
+        } else {
+          changed = true;
+        }
       }
       baleLastCreated = mergeBale(baleDocs, docs, Date.now()) || baleLastCreated;
       if (baleDocs.size !== beforeSize) changed = true;
