@@ -4113,11 +4113,14 @@ async function fetchBaleListings(){
 
 // Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
 // کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
+let operatorFetchInFlight = false;
+let operatorListingsSignature = null;
 async function fetchOperatorListings(){
+  if (!db || operatorFetchInFlight) return;
+  operatorFetchInFlight = true;
   try {
-    if (!db) return;
     const snap = await db.collection('operator_listings').limit(300).get();
-    operatorListings = (snap.docs || []).map(d => {
+    const incomingOperatorListings = (snap.docs || []).map(d => {
       const f = d.data() || {};
       return {
         id: 'operator_' + d.id,
@@ -4128,9 +4131,16 @@ async function fetchOperatorListings(){
         source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen ? new Date(Number(f.lastSeen)).toISOString() : null, tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
-    mergeListingSources();
+    const signature = JSON.stringify(incomingOperatorListings);
+    if (signature !== operatorListingsSignature){
+      operatorListingsSignature = signature;
+      operatorListings = incomingOperatorListings;
+      mergeListingSources();
+    }
   } catch (e) {
     console.error('خطا در خواندن فایل‌های Operator:', e);
+  } finally {
+    operatorFetchInFlight = false;
   }
 }
 
