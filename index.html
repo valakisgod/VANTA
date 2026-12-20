@@ -1202,6 +1202,7 @@ function onGhadirPriceRangeInput(){
   const maxVal = normalizeNumbers(document.getElementById('ghadirPriceMaxInput').value || '').trim();
   ghadirPriceMin = minVal ? parseInt(minVal) : null;
   ghadirPriceMax = maxVal ? parseInt(maxVal) : null;
+  ghadirVisibleCount = GHADIR_PAGE_SIZE;
   renderGhadir();
 }
 function inGhadirPriceRange(l){
