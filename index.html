@@ -2642,7 +2642,7 @@ function withPublicationHistory(group, docs){
   const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
   const firstSeen = [group.createdAt, ...history.map(h => h.createdAt)].filter(Boolean).sort()[0] || group.createdAt;
   const lastSeen = [group.lastSeen, ...history.map(h => h.lastSeen || h.createdAt)].filter(Boolean).sort().pop() || group.lastSeen;
-  return { ...group, createdAt: firstSeen, lastSeen, uploadCount: count, uploads: times };
+  return { ...group, firstPublishedAt: firstSeen, lastSeen, uploadCount: count, uploads: times };
 }
 function buildGroup(docs){
   const sorted = [...docs].sort((a,b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
