@@ -514,6 +514,24 @@
   body.show-user #manualBlockGrid .manual-new-dot{position:absolute;top:2px;left:2px;width:6px;height:6px;border-radius:50%;background:#F5CE5A;}
   body.show-user .manual-v2-legend{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap;margin:8px 12px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;color:var(--sub);font-size:.7rem;}
   @media(max-width:350px){body.show-user #manualBlockGrid{gap:3px;padding-inline:7px;}body.show-user #manualBlockGrid button small{font-size:.51rem;}}
+
+  /* Manual v2 expanded grid: preserve the summary and bottom navigation below. */
+  body.show-user #manualBlockWrap{padding-bottom:95px;}
+  body.show-user #manualBlockGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:12px 14px;align-content:start;}
+  body.show-user #manualBlockGrid button{min-height:64px;border-radius:13px;padding:8px 2px;background:linear-gradient(150deg,var(--walnut-700),var(--walnut-800));box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 3px 7px rgba(0,0,0,.14);}
+  body.show-user #manualBlockGrid button.has-listings{border-color:rgba(181,118,255,.55);}
+  body.show-user #manualBlockGrid button.manual-selected{background:linear-gradient(150deg,#ae51ff,#6c24be);border-color:#e3b2ff;box-shadow:0 0 0 1px #b96aff,0 3px 12px rgba(154,66,235,.25);}
+  body.show-user #manualBlockGrid button b{font-size:1.04rem;}
+  body.show-user #manualBlockGrid button small{font-size:.64rem;}
+  body.show-user .manual-show-all{display:block;width:calc(100% - 28px);margin:5px 14px 14px;min-height:46px;border:1px solid var(--brass-300);border-radius:16px;background:var(--walnut-800);color:var(--text);font:inherit;cursor:pointer;}
+  body.show-user .manual-v2-actions{display:flex;gap:8px;padding:0 14px 12px;}
+  body.show-user .manual-v2-actions button{flex:1;min-width:0;min-height:46px;padding:8px 4px;border:1px solid var(--brass-300);border-radius:14px;background:var(--walnut-800);color:var(--text);font:inherit;cursor:pointer;}
+  body.show-user .manual-v2-actions .primary{background:linear-gradient(150deg,#a84bf1,#742ac8);border-color:#b56eff;color:#fff;}
+  body.show-user .manual-v2-actions button:disabled{opacity:.45;cursor:default;}
+  body.show-user .manual-v2-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 14px 18px;padding:14px 5px;border:1px solid var(--line);border-radius:16px;background:var(--walnut-800);}
+  body.show-user .manual-v2-stats span{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.69rem;color:var(--sub);text-align:center;}
+  body.show-user .manual-v2-stats b{font-size:1.05rem;color:var(--text);}
+  @media(max-width:350px){body.show-user #manualBlockGrid{gap:5px;padding-inline:8px;}body.show-user #manualBlockGrid button{min-height:57px;}}
 </style>
 </head>
 <body class="show-user">
@@ -679,8 +697,11 @@
     <div id="manualBlockWrap" class="hidden">
       <div class="manual-v2-head"><button class="mini-back" onclick="manualBack()">‹ بازگشت</button><strong id="manualZoneTitle">انتخاب دستی</strong></div>
       <div class="manual-v2-tools"><input id="manualBlockSearch" type="search" inputmode="numeric" placeholder="جستجوی شماره بلوک…" oninput="filterManualBlocks(this.value)" aria-label="جستجوی شماره بلوک"><span id="manualBlockSummary"></span></div>
-      <div class="manual-grid small" id="manualBlockGrid"></div>
       <div class="manual-v2-legend"><span>● فایل جدید</span><span>■ دارای فایل</span><span>□ بدون فایل</span></div>
+      <div class="manual-grid small" id="manualBlockGrid"></div>
+      <button type="button" class="manual-show-all" id="manualShowAll" onclick="toggleAllManualBlocks()" aria-expanded="false">نمایش همه بلوک‌ها ⌄</button>
+      <div class="manual-v2-actions"><button type="button" onclick="clearManualSelection()">↻ پاک‌سازی انتخاب</button><button type="button" class="primary" id="manualViewFiles" onclick="viewSelectedManualBlock()" disabled>✓ نمایش فایل‌ها</button></div>
+      <div class="manual-v2-stats"><span>زون فعال <b id="manualActiveZone">—</b></span><span>بلوک انتخابی <b id="manualSelectedBlock">—</b></span><span>تعداد فایل <b id="manualSelectedCount">۰</b></span></div>
     </div>
     <div id="manualResultsWrap" class="hidden">
       <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
@@ -2562,7 +2583,7 @@ function renderDeals(){
   populateRelationSelects();
 }
 
-function selectManualZone(z){ manualZone = z; manualBlock = null; renderManual(); }
+function selectManualZone(z){ manualZone = z; manualBlock = null; manualPendingBlock = null; manualExpanded = false; renderManual(); }
 function selectManualBlock(b){ manualBlock = b; renderManual(); }
 function manualBack(){
   if (manualBlock !== null) manualBlock = null;
@@ -2571,6 +2592,37 @@ function manualBack(){
 }
 
 const MANUAL_BLOCK_COUNT = 140;
+const MANUAL_INITIAL_VISIBLE = 20;
+let manualExpanded = false;
+let manualPendingBlock = null;
+let manualBlockCounts = new Map();
+function previewManualBlock(block){
+  manualPendingBlock = block;
+  updateManualSelection();
+}
+function updateManualSelection(){
+  const grid = document.getElementById('manualBlockGrid');
+  if (!grid) return;
+  for (const button of grid.children){
+    const selected = Number(button.dataset.block) === manualPendingBlock;
+    button.classList.toggle('manual-selected',selected);
+    button.setAttribute('aria-pressed',String(selected));
+  }
+  document.getElementById('manualActiveZone').textContent = manualZone === null ? '—' : 'زون ' + manualZone;
+  document.getElementById('manualSelectedBlock').textContent = manualPendingBlock ?? '—';
+  document.getElementById('manualSelectedCount').textContent = manualPendingBlock === null ? '۰' : String(manualBlockCounts.get(manualPendingBlock) || 0);
+  document.getElementById('manualViewFiles').disabled = manualPendingBlock === null;
+}
+function toggleAllManualBlocks(){
+  manualExpanded = !manualExpanded;
+  const btn = document.getElementById('manualShowAll');
+  btn.textContent = manualExpanded ? 'نمایش کمتر ⌃' : 'نمایش همه بلوک‌ها ⌄';
+  btn.setAttribute('aria-expanded',String(manualExpanded));
+  filterManualBlocks(document.getElementById('manualBlockSearch').value);
+}
+function clearManualSelection(){ manualPendingBlock = null; updateManualSelection(); }
+function viewSelectedManualBlock(){ if (manualPendingBlock !== null) selectManualBlock(manualPendingBlock); }
+
 
 function renderManual(){
   const zoneGridEl = document.getElementById('manualZoneGrid');
@@ -2603,15 +2655,17 @@ function renderManual(){
       if (Number.isFinite(timestamp) && timestamp <= now && now - timestamp < 86400000) entry.fresh = true;
       byBlock.set(b,entry);
     }
+    manualBlockCounts = new Map([...byBlock].map(([key,item])=>[key,item.count]));
     document.getElementById('manualZoneTitle').textContent = 'زون ' + manualZone + ' · انتخاب بلوک';
     document.getElementById('manualBlockSummary').textContent = byBlock.size + ' بلوک دارای فایل';
     let html = '';
     for (let b = 1; b <= MANUAL_BLOCK_COUNT; b++){
       const item = byBlock.get(b);
-      html += `<button data-block="${b}" class="${item?'has-listings':''}" onclick="selectManualBlock(${b})" aria-label="بلوک ${b}، ${item?item.count+' فایل':'بدون فایل'}"><b>${b}</b><small>${item?item.count+' فایل':'—'}</small>${item?.fresh?'<i class="manual-new-dot" aria-label="فایل جدید"></i>':''}</button>`;
+      html += `<button data-block="${b}" class="${item?'has-listings':''}" onclick="previewManualBlock(${b})" aria-label="بلوک ${b}، ${item?item.count+' فایل':'بدون فایل'}"><b>${b}</b><small>${item?item.count+' فایل':'—'}</small>${item?.fresh?'<i class="manual-new-dot" aria-label="فایل جدید"></i>':''}</button>`;
     }
     document.getElementById('manualBlockGrid').innerHTML = html;
     filterManualBlocks(document.getElementById('manualBlockSearch').value);
+    updateManualSelection();
     return;
   }
 
@@ -2628,7 +2682,10 @@ function filterManualBlocks(value){
   const grid = document.getElementById('manualBlockGrid');
   if (!grid) return;
   const query = String(value || '').replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).trim();
-  for (const button of grid.children) button.hidden = !!query && !button.dataset.block.includes(query);
+  for (const button of grid.children){
+    const block = Number(button.dataset.block);
+    button.hidden = query ? !button.dataset.block.includes(query) : !manualExpanded && block > MANUAL_INITIAL_VISIBLE;
+  }
 }
 
 function normalizeNumbers(text){
