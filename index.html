@@ -497,6 +497,26 @@
     body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
     body.show-user .bottom-nav{width:calc(100% - 12px);}
   }
+
+  /* Today: purple dashboard and clearly associated buyer-to-listing matches. */
+  body.show-user #todayPanel{padding-bottom:90px;}
+  body.show-user #todayPanel .today-tiles{gap:9px;padding:14px 12px 8px;}
+  body.show-user #todayPanel .today-tile{min-height:84px;display:flex;flex-direction:column;justify-content:center;gap:6px;border:1px solid rgba(173,112,255,.32);border-radius:17px;background:linear-gradient(145deg,var(--walnut-700),var(--surface) 60%);box-shadow:0 3px 8px rgba(0,0,0,.13);}
+  body.show-user #todayPanel .today-tile b{font-size:1.55rem;color:var(--brass-300);}
+  body.show-user #todayPanel .today-tile span{font-size:.76rem;line-height:1.5;}
+  body.show-user #todayPanel .today-h{margin:12px 12px 5px;padding:9px 3px;font-size:.96rem;border-bottom:1px solid var(--line);}
+  body.show-user #todayPanel .today-note{padding:5px 14px;line-height:1.7;}
+  body.show-user #todayPanel .today-row{background:var(--surface);border-color:var(--line);border-radius:13px;line-height:1.75;}
+  body.show-user #todayPanel .u-card{border:1px solid rgba(173,112,255,.34);border-radius:17px;background:linear-gradient(145deg,var(--walnut-700),var(--surface) 55%);box-shadow:0 4px 10px rgba(0,0,0,.13);}
+  body.show-user #todayPanel .u-card .price,body.show-user #todayPanel .u-card .phone{color:var(--brass-300);}
+  body.show-user #todayPanel .today-match{margin:10px 12px 15px;border:1px solid rgba(173,112,255,.28);border-radius:19px;overflow:hidden;background:var(--surface);}
+  body.show-user #todayPanel .today-match .u-card{margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;}
+  body.show-user #todayPanel .today-match-buyers{border-top:1px solid var(--line);padding:11px 12px 13px;background:rgba(134,65,215,.07);}
+  body.show-user #todayPanel .today-match-label{font-size:.76rem;font-weight:700;color:var(--brass-300);margin-bottom:8px;}
+  body.show-user #todayPanel .today-match-buyer{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:.76rem;line-height:1.7;}
+  body.show-user #todayPanel .today-match-phone{font-weight:700;color:var(--brass-300);direction:ltr;unicode-bidi:isolate;}
+  body.show-user #todayPanel .today-match-text{flex:1;min-width:145px;overflow-wrap:anywhere;white-space:pre-wrap;}
+  body.show-user #todayPanel .today-match-more{font-size:.73rem;color:var(--sub);padding-top:7px;}
 </style>
 </head>
 <body class="show-user">
@@ -4558,8 +4578,8 @@ function renderToday(){
       + `<div class="today-note"><a href="#" onclick="selectNavTab('events'); selectEvSubTab('alarms'); return false;">همه‌ی یادآوری‌ها ←</a></div>`;
   }
   if (S.drops.length) html += todaySectionHtml('📉 کاهش قیمت', S.drops, listingCardHtml, S.drops.length);
-  if (S.matches.length) html += todaySectionHtml('🙋 خریدارِ مناسب', S.matches, m => listingCardHtml(m.listing)
-      + `<div class="today-row">${m.buyers.slice(0, 3).map(b => esc(b.phone || 'بدون شماره') + ' — ' + esc(buyerSnippet(b.text))).join('<br>')}${m.buyers.length > 3 ? '<br>…' : ''}</div>`, S.matches.length);
+  if (S.matches.length) html += todaySectionHtml('🙋 خریدارِ مناسب', S.matches, m =>
+      `<div class="today-match">${listingCardHtml(m.listing)}<div class="today-match-buyers"><div class="today-match-label">🎯 خریداران مطابق این فایل · ${m.buyers.length} مورد</div>${m.buyers.slice(0, 3).map(b => `<div class="today-match-buyer"><span class="today-match-phone">☎ ${esc(b.phone || 'بدون شماره')}</span><span class="today-match-text">${esc(buyerSnippet(b.text))}</span></div>`).join('')}${m.buyers.length > 3 ? `<div class="today-match-more">و ${m.buyers.length - 3} خریدار دیگر…</div>` : ''}</div></div>`, S.matches.length);
   for (const h of S.ruleHits) html += todaySectionHtml('🎯 ' + esc(describeRule(h.rule)), h.listings, listingCardHtml, h.listings.length);
   if (S.cheap.length) html += todaySectionHtml('📊 ارزون‌تر از میانه‌ی بلوک', S.cheap, listingCardHtml, S.cheap.length);
   if (S.stale) html += `<div class="today-note" style="margin-top:12px;">⏳ ${S.stale} فایل بیش از ${STALE_DAYS} روز تأیید نشده‌اند (احتمالاً قدیمی).</div>`;
