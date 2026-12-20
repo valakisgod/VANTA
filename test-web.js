@@ -242,5 +242,38 @@ assert(parity, 'منطقِ فیلترِ وب و ربات باید دقیقاً �
 // قالبِ قیمت
 assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' && ctx.fmtMillions(950) === '950', 'قالبِ قیمت');
 
+// Mobile regression: bursts of incoming data should render once, and the
+// active tab at paint time (not at arrival time) decides which panel updates.
+{
+  const vmRender = require('vm');
+  const pending = [];
+  const calls = [];
+  const renderCtx = {
+    requestAnimationFrame: cb => { pending.push(cb); return pending.length; },
+    ownListings: [{ id: 'own' }], baleListings: [], operatorListings: [],
+    allListings: [], listingViewCache: {},
+    userTab: 'explore',
+    render: () => calls.push('explore'),
+    renderManual: () => calls.push('manual'),
+    renderSaved: () => calls.push('saved'),
+    renderToday: () => calls.push('today'),
+    renderGhadir: () => calls.push('ghadir'),
+  };
+  vmRender.createContext(renderCtx);
+  vmRender.runInContext('let listingRenderPending = false;\n' +
+    grab('scheduleListingRender') + '\n' + grab('mergeListingSources'), renderCtx);
+  renderCtx.mergeListingSources();
+  renderCtx.baleListings = [{ id: 'bale' }];
+  renderCtx.mergeListingSources();
+  assert(pending.length === 1 && calls.length === 0, 'دو دریافت پشت سر هم فقط یک رندر صف کنند');
+  assert(renderCtx.allListings.length === 2, 'اطلاعات جدید پیش از رندر در دسترس باشند');
+  renderCtx.userTab = 'saved';
+  pending.shift()();
+  assert(calls.join(',') === 'saved', 'پنل فعال در زمان رندر انتخاب شود');
+  renderCtx.mergeListingSources();
+  pending.shift()();
+  assert(calls.join(',') === 'saved,saved', 'پس از اجرای رندر، نوبت جدید مجاز باشد');
+}
+
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
