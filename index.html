@@ -3375,14 +3375,26 @@ async function fetchOperatorListings(){
   }
 }
 
+// Coalesce bursts from Firebase, Bale and Argus into one paint per frame.
+let listingRenderPending = false;
+function scheduleListingRender(){
+  if (listingRenderPending) return;
+  listingRenderPending = true;
+  requestAnimationFrame(() => {
+    listingRenderPending = false;
+    // Render whichever panel is active NOW, not when the update arrived.
+    if (userTab === 'explore') render();
+    else if (userTab === 'manual') renderManual();
+    else if (userTab === 'saved') renderSaved();
+    else if (userTab === 'today') renderToday();
+    else if (userTab === 'ghadir') renderGhadir();
+  });
+}
 function mergeListingSources(){
+  // Update the data immediately; only defer the expensive DOM rebuild.
   allListings = ownListings.concat(baleListings, operatorListings);
   listingViewCache = null;
-  if (userTab === 'explore') render();
-  if (userTab === 'manual') renderManual();
-  if (userTab === 'saved') renderSaved();
-  if (userTab === 'today') renderToday();
-  if (userTab === 'ghadir') renderGhadir();
+  scheduleListingRender();
 }
 
 async function init(){
