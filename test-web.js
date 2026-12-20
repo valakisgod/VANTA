@@ -229,7 +229,7 @@ assert(parity, 'منطقِ فیلترِ وب و ربات باید دقیقاً �
     document: { getElementById: (id) => (id === 'todayBody' ? box : null), querySelectorAll: () => [] },
     sortMode: 'block', setUserTab() {}, render() {},
   };
-  const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'buildGroup', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
+  const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
   c2.renderToday();
   const h = box.innerHTML;
   assert(h.includes('<b>2</b><span>فایلِ جدید') && h.includes('<b>1</b><span>کاهش قیمت'), 'شمارنده‌ها رندر بشن');
