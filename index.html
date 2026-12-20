@@ -497,17 +497,12 @@
     body.show-user .bottom-nav .bn-item .bn-label{font-size:.59rem;}
     body.show-user .bottom-nav{width:calc(100% - 12px);}
   }
+
+  /* The app is mobile-only: remove the former mode switcher's reserved space. */
+  body.show-user #userView{margin-top:0;}
 </style>
 </head>
 <body class="show-user">
-
-<div class="switcher" id="switcher">
-  <button id="btnUser" class="active" onclick="setMode('user')">نمای کاربر · موبایل</button>
-  <button id="btnAdmin" class="hidden" onclick="enterAdminMode()">نمای مدیریت · دسکتاپ</button>
-  <button id="btnAdminLogin" class="sw-small hidden" onclick="openAdminLogin()">ورود مدیر</button>
-  <button id="btnAdminLogout" class="sw-small hidden" onclick="adminLogout()">خروج</button>
-  <span class="who" id="whoBadge">در حال اتصال…</span>
-</div>
 
 <div id="notReady" class="notice">در حال اتصال به دیتابیس زنده…</div>
 
@@ -626,9 +621,7 @@
       <div class="nav-menu hidden" id="navMenu">
         <button id="navToday" onclick="selectNavTab('today')">☀️ امروز</button>
         <button id="navSaved" onclick="selectNavTab('saved')">ذخیره‌ها</button>
-        <button id="navEvents" onclick="selectNavTab('events')">رویدادها</button>
         <button id="navMap" onclick="selectNavTab('map')">نقشه</button>
-        <button id="navPush" onclick="openPushSettings()">🔔 اعلان‌ها</button>
       </div>
     </div>
   </div>
@@ -699,175 +692,6 @@
     <div class="u-list" id="savedList"><div class="empty">چیزی ذخیره نکردی.</div></div>
   </div>
 
-  <div id="eventsPanel" class="hidden">
-    <div class="ev-tabs" id="evTabs">
-      <button class="ev-tab on" data-ev="contacts" onclick="selectEvSubTab('contacts')"><span class="ev-tab-ic">👤</span>مخاطبین<span class="ev-tab-badge hidden" id="evBadgeContacts">0</span></button>
-      <button class="ev-tab" data-ev="deals" onclick="selectEvSubTab('deals')"><span class="ev-tab-ic">🤝</span>معاملات<span class="ev-tab-badge hidden" id="evBadgeDeals">0</span></button>
-      <button class="ev-tab" data-ev="log" onclick="selectEvSubTab('log')"><span class="ev-tab-ic">🗒️</span>رویدادها<span class="ev-tab-badge hidden" id="evBadgeLog">0</span></button>
-      <button class="ev-tab" data-ev="alarms" onclick="selectEvSubTab('alarms')"><span class="ev-tab-ic">⏰</span>یادآوری<span class="ev-tab-badge hidden" id="evBadgeAlarms">0</span></button>
-      <button class="ev-tab" data-ev="combo" onclick="selectEvSubTab('combo')"><span class="ev-tab-ic">🧩</span>ثبت ترکیبی</button>
-      <button class="ev-tab" data-ev="notifs" onclick="selectEvSubTab('notifs')"><span class="ev-tab-ic">🔔</span>اعلانات فعال<span class="ev-tab-badge hidden" id="evBadgeNotifs">0</span></button>
-      <button class="ev-tab" data-ev="notebook" onclick="selectEvSubTab('notebook')"><span class="ev-tab-ic">📓</span>یادداشت</button>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-notebook">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">📓</span><div><h3>یادداشت آزاد</h3><p class="hint">یه متنِ کلی که هر وقت خواستی بازنویسی‌ش می‌کنی.</p></div></div>
-        <textarea id="eventsText" placeholder="یادداشت یا رویدادهات رو اینجا بنویس…"></textarea>
-        <button class="btn-brass" onclick="saveEvents()">ذخیره</button>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-log">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🗒️</span><div><h3>رویدادها</h3><p class="hint">هر رویداد رو جدا ثبت کن؛ هر وقت خواستی می‌تونی ویرایش یا حذفش کنی.</p></div></div>
-        <div class="rel-row">
-          <select id="logContactSelect"></select>
-          <select id="logDealSelect"></select>
-        </div>
-        <div class="inline-form">
-          <textarea id="eventNoteInput" placeholder="متن رویداد…"></textarea>
-          <button class="btn-brass" onclick="addEventNote()">افزودن رویداد</button>
-        </div>
-        <div id="eventNoteList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-deals">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🤝</span><div><h3>ثبت معامله</h3><p class="hint">همه‌ی موارد دلبخواهیه — هر کدوم رو که نخواستی همینطور خالی بگذار.</p></div></div>
-        <div class="deal-form" id="dealForm">
-          <div class="deal-field">
-            <label>مرتبط با مخاطب (اختیاری)</label>
-            <div class="rel-row"><select id="dealContactSelect"></select></div>
-          </div>
-          <div class="deal-field">
-            <label><span class="deal-step">۱</span>نوع معامله</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealType" id="dealTypeRent" value="rent" onchange="renderDealFormVisibility()"> رهن و اجاره</label>
-              <label><input type="radio" name="dealType" id="dealTypeSale" value="sale" onchange="renderDealFormVisibility()"> خرید و فروش</label>
-            </div>
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۲</span>مالک یا همکار</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealRole" id="dealRoleOwner" value="owner"> مالک</label>
-              <label><input type="radio" name="dealRole" id="dealRoleColleague" value="colleague"> همکار</label>
-            </div>
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۳</span>به غیر از خودت، چند نفر دیگه تو این معامله دست دارن؟</label>
-            <input type="number" id="dealOthersCountInput" min="0" placeholder="عدد">
-          </div>
-
-          <div class="deal-field hidden" id="dealSaleWrap">
-            <label><span class="deal-step">۴</span>قیمت خرید و فروش (تومان)</label>
-            <input type="text" inputmode="numeric" id="dealSalePriceInput" placeholder="مثلاً 25,000,000" oninput="formatPriceInput(this)">
-          </div>
-
-          <div class="deal-field hidden" id="dealRentWrap">
-            <label><span class="deal-step">۵</span>رهن کامل یا رهن و اجاره؟</label>
-            <div class="radio-row">
-              <label><input type="radio" name="mortgageType" id="dealMortgageFull" value="full" onchange="renderDealFormVisibility()"> رهن کامل</label>
-              <label><input type="radio" name="mortgageType" id="dealMortgageRent" value="rent" onchange="renderDealFormVisibility()"> رهن و اجاره</label>
-            </div>
-            <input type="text" inputmode="numeric" id="dealMortgageAmountInput" placeholder="مبلغ رهن (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-            <input type="text" inputmode="numeric" id="dealRentAmountInput" class="hidden" placeholder="مبلغ اجاره (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-          </div>
-
-          <div class="deal-field">
-            <label><span class="deal-step">۶</span>بیانیه دارد؟</label>
-            <div class="radio-row">
-              <label><input type="radio" name="dealStatement" id="dealStatementYes" value="yes" onchange="renderDealFormVisibility()"> بله</label>
-              <label><input type="radio" name="dealStatement" id="dealStatementNo" value="no" onchange="renderDealFormVisibility()"> خیر</label>
-            </div>
-            <input type="text" inputmode="numeric" id="dealStatementPriceInput" class="hidden" placeholder="مبلغ بیانیه (تومان)" oninput="formatPriceInput(this)" style="margin-top:8px;">
-          </div>
-
-          <div style="display:flex; gap:8px;">
-            <button id="dealSubmitBtn" class="btn-brass" onclick="addDeal()">افزودن معامله</button>
-            <button id="dealCancelBtn" class="mini hidden" onclick="cancelEditDeal()">انصراف از ویرایش</button>
-          </div>
-        </div>
-        <div id="dealList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-contacts">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">👤</span><div><h3>مخاطبین</h3><p class="hint">مشخصات مخاطب رو ثبت کن؛ می‌تونی براش یادآوری هم بذاری.</p></div></div>
-        <div class="inline-form">
-          <input type="text" id="contactNameInput" placeholder="نام و نام خانوادگی">
-          <input type="text" id="contactPhoneInput" placeholder="شماره تماس">
-          <input type="text" id="contactSocialInput" placeholder="آیدی">
-          <textarea id="contactNotesInput" placeholder="مشخصات و یادداشت…"></textarea>
-          <button class="btn-brass" onclick="addContact()">افزودن مخاطب</button>
-        </div>
-        <div id="contactList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-alarms">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">⏰</span><div><h3>یادآوری (آلارم)</h3><p class="hint">زمانشو خودت دستی انتخاب کن. تا وقتی این صفحه روی گوشی یا کامپیوترت باز باشه (حتی توی یه تب دیگه)، سر همون ساعت با صدا و نوتیف یادت می‌ندازه.</p></div></div>
-        <div class="rel-row">
-          <select id="alarmContactSelect"></select>
-          <select id="alarmDealSelect"></select>
-        </div>
-        <div class="alarm-form">
-          <button type="button" class="btn-brass btn-ghost jalali-trigger" id="alarmDateTrigger" onclick="openJalaliPicker('alarm')">📅 انتخاب تاریخ و ساعت</button>
-          <input type="text" id="alarmLabelInput" placeholder="یادداشت (اختیاری)">
-          <button class="btn-brass" onclick="addAlarm()">تنظیم آلارم</button>
-        </div>
-        <div id="alarmList"></div>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-combo">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🧩</span><div><h3>ثبت ترکیبی</h3><p class="hint">همه‌چیز رو با هم، تو یه فرم: مخاطب، رویداد، معامله و یادآوری — هرکدوم رو پر کنی ذخیره می‌شه و خودکار به هم وصل می‌مونن؛ هرکدوم رو خالی بذاری همون نادیده گرفته می‌شه.</p></div></div>
-
-        <div class="combo-sep"><span>👤</span> مخاطب</div>
-        <div class="rel-row"><select id="comboContactSelect"></select></div>
-        <div class="inline-form">
-          <input type="text" id="comboNewContactName" placeholder="یا یه مخاطبِ تازه: نام">
-          <input type="text" id="comboNewContactPhone" placeholder="شماره تماس">
-        </div>
-
-        <div class="combo-sep"><span>🗒️</span> رویداد</div>
-        <div class="inline-form">
-          <textarea id="comboNoteInput" placeholder="متن رویداد (اختیاری)…"></textarea>
-        </div>
-
-        <div class="combo-sep"><span>🤝</span> معامله</div>
-        <div class="radio-row" style="margin-bottom:8px;">
-          <label><input type="radio" name="comboDealType" id="comboDealTypeSale"> خرید و فروش</label>
-          <label><input type="radio" name="comboDealType" id="comboDealTypeRent"> رهن و اجاره</label>
-        </div>
-        <div class="inline-form">
-          <input type="text" inputmode="numeric" id="comboDealPriceInput" placeholder="مبلغ (تومان) — اختیاری" oninput="formatPriceInput(this)">
-        </div>
-
-        <div class="combo-sep"><span>⏰</span> یادآوری</div>
-        <div class="alarm-form">
-          <button type="button" class="btn-brass btn-ghost jalali-trigger" id="comboDateTrigger" onclick="openJalaliPicker('combo')">📅 انتخاب تاریخ و ساعت (اختیاری)</button>
-          <input type="text" id="comboAlarmLabelInput" placeholder="یادداشتِ یادآوری (اختیاری)">
-        </div>
-
-        <button class="btn-brass" style="margin-top:16px;" onclick="addComboEntry()">ذخیره‌ی ترکیبی</button>
-      </div>
-    </div>
-
-    <div class="ev-pane hidden" id="evPane-notifs">
-      <div class="ev-card">
-        <div class="ev-card-head"><span class="ev-card-ic">🔔</span><div><h3>اعلانات فعال</h3><p class="hint">هر وقت مخاطب، معامله، رویداد یا یادآوری‌ای ذخیره بشه، یه خلاصه‌اش این‌جا هم میاد.</p></div></div>
-        <div id="notifList"></div>
-      </div>
-    </div>
-  </div>
-
   <!-- ============ نقشه: مدیر می‌تونه چند مدل نقشه آپلود کنه (از پنلِ مدیریت)، کاربر بینِ
        مدل‌ها جابه‌جا می‌شه و با زوم/جابه‌جایی (مثلِ نقشه‌های گوگل‌مپ) نقشه‌خوانی می‌کنه. ============ -->
   <div id="mapPanel" class="hidden">
@@ -930,153 +754,12 @@
   </div>
 </div>
 
-<!-- ============ تنظیمات اعلان‌های گوشی ============ -->
-<div id="pushModal" class="push-modal hidden" onclick="if(event.target===this)closePushSettings()">
-  <div class="push-card">
-    <h3>🔔 اعلان‌ها روی گوشی</h3>
-    <p class="hint">حتی وقتی برنامه بسته است، گوشی‌ات خبر می‌ده.</p>
-    <label class="push-row"><span><b>آگهی جدید</b><small>هر آگهی‌ای که ربات از گروه‌ها بگیره، چند دقیقه بعد (تا حدود ۱۰ دقیقه) به گوشی‌ات اعلان می‌ده؛ شاملِ اعلانِ کاهش قیمت، خریدارِ مناسب و فیلترهای من (پایین).</small></span>
-      <input type="checkbox" id="pushAdsToggle" onchange="onPushToggle()"></label>
-    <label class="push-row"><span><b>یادآوری (آلارم)</b><small>وقتی زمانِ یکی از یادآوری‌هات برسه، اعلانِ ماندگار با لرزش می‌آد، حتی اگه برنامه بسته باشه.</small></span>
-      <input type="checkbox" id="pushAlarmsToggle" onchange="onPushToggle()"></label>
-    <div class="push-rules">
-      <h4 style="margin:14px 0 4px; font-size:.9rem;">🎯 فیلترهای من</h4>
-      <p class="hint" style="margin:0 0 6px;">آگهی تازه‌ای که با یکی از این فیلترها بخونه، به‌جای اعلانِ عمومی، یه اعلانِ جدا با اسمِ همون فیلتر می‌گیره. (باید «آگهی جدید» بالا روشن باشه.)</p>
-      <div id="alertRulesList"></div>
-      <div class="rule-form">
-        <div class="hint" style="margin:0;">زون (خالی = همه):</div>
-        <div class="u-filters" id="ruleZoneChips"></div>
-        <div class="u-pricerange">
-          <input type="text" id="ruleMinPrice" placeholder="حداقل (مثلاً 5/000)" inputmode="decimal">
-          <span>تا</span>
-          <input type="text" id="ruleMaxPrice" placeholder="حداکثر (مثلاً 7/000)" inputmode="decimal">
-        </div>
-        <div class="hint" style="margin:0;">ویژگی‌ها (همه‌شون باید باشن):</div>
-        <div class="u-filters" id="ruleTagChips"></div>
-        <button type="button" class="btn-brass" onclick="addAlertRule()">➕ افزودن فیلتر</button>
-        <div class="hint" id="ruleMsg"></div>
-      </div>
-    </div>
-    <div class="push-status" id="pushStatus"></div>
-    <div class="push-actions">
-      <button class="btn-brass btn-ghost" onclick="sendTestPush()">اعلان آزمایشی</button>
-      <button class="btn-brass btn-ghost" onclick="closePushSettings()">بستن</button>
-    </div>
-    <div class="push-note">
-      • اعلانِ آلارم با «صدای پیش‌فرضِ اعلان‌های گوشی» می‌آد؛ یه صفحه‌ی وب نمی‌تونه مثلِ برنامه‌ی ساعت زنگ بزنه. برای زنگِ واقعی، توی «رویدادها ← یادآوری» دکمه‌ی «📅 تقویم گوشی» رو بزن.<br>
-      • زمانِ رسیدنِ اعلان تا حدود ۱۰ دقیقه تأخیر داره.<br>
-      • روی آیفون اول باید برنامه رو با «Add to Home Screen» نصب کنی.
-    </div>
-  </div>
-</div>
-
-<!-- ============ ADMIN (desktop, editors only) ============ -->
-<div id="adminView">
-  <div class="a-shell">
-    <aside class="a-side">
-      <div class="brand">پردیس<small>پنل مدیریت</small></div>
-    </aside>
-    <main class="a-main">
-      <div class="a-topbar"><h2>فایل‌های فعال</h2><span class="a-user-pill" id="adminPill">ادمین</span></div>
-      <p class="hint" style="margin:-14px 0 20px;">فایل‌هایی که بیش از ۹ روز از ثبتشون گذشته، به‌طور خودکار و همیشگی حذف می‌شن (نه آرشیو).</p>
-      <div class="a-stats">
-        <div class="a-stat"><b id="statActive">۰</b><span>فایل فعال</span></div>
-        <div class="a-stat"><b id="statArchived">۰</b><span>آرشیوشده</span></div>
-        <div class="a-stat"><b id="statToday">۰</b><span>ثبت‌شده امروز</span></div>
-        <div class="a-stat"><b id="statAvg">—</b><span>میانگین قیمت</span></div>
-      </div>
-      <div class="a-panels">
-        <div>
-          <table>
-            <thead><tr><th>زون/بلوک</th><th>قیمت</th><th>وضعیت</th><th>ثبت</th><th></th></tr></thead>
-            <tbody id="tbody"><tr><td colspan="5">در حال بارگذاری…</td></tr></tbody>
-          </table>
-          <div class="table-pager" id="tablePager"></div>
-        </div>
-        <div>
-          <div class="a-form" style="margin-bottom:16px;">
-            <h3>ورود آگهی شلوغ</h3>
-            <label>متن آگهی(ها) را تایپ کن یا همین‌جا پیست کن</label>
-            <textarea id="pasteBox" placeholder="زون 1&#10;بلوک 23&#10;طبقه 5 شمالی&#10;قیمت 5298&#10;09120000000&#10;&#10;می‌تونی چند آگهی رو پشت‌سرهم بچسبونی؛ برنامه خودش جداشون می‌کنه…"></textarea>
-            <p class="hint">هیچ فرمت خاصی لازم نیست — برنامه زون/بلوک/طبقه/جهت/قیمت/تلفن رو خودش استخراج می‌کنه و قبل از ذخیره برای تأیید نشونت می‌ده.</p>
-            <label>عکسِ فایل (اختیاری)</label>
-            <input type="file" id="pastePhotoFile" accept="image/*">
-            <label>ویدیوی فایل (اختیاری)</label>
-            <input type="file" id="pasteVideoFile" accept="video/*">
-            <p class="hint">اگه عکس یا ویدیو انتخاب کنی، روی همه‌ی آگهی‌هایی که از همین متن استخراج می‌شن می‌شینه.</p>
-            <button onclick="processPaste()">پردازش متن</button>
-            <div id="pasteResults"></div>
-          </div>
-          <div class="a-form">
-            <h3>افزودن دستی</h3>
-            <div class="row2"><div><label>زون</label><input id="fZone" placeholder="۱ تا ۵"></div><div><label>بلوک</label><input id="fBlock" placeholder="۱ تا ۲۰۰"></div></div>
-            <div class="row2"><label style="grid-column:1/-1;">قیمت (میلیون تومان)</label></div>
-            <input id="fPrice" placeholder="۵۲۹۸">
-            <label>شماره تماس</label><input id="fPhone" placeholder="۰۹۱۲…">
-            <label>عکسِ فایل (اختیاری)</label>
-            <input type="file" id="fPhotoFile" accept="image/*">
-            <label>ویدیوی فایل (اختیاری)</label>
-            <input type="file" id="fVideoFile" accept="video/*">
-            <button onclick="quickAdd()">ثبت فایل</button>
-          </div>
-          <div class="a-form" style="margin-top:16px;">
-            <h3>مدیریتِ نقشه‌ها</h3>
-            <p class="hint">می‌تونی چند مدل نقشه آپلود کنی (مثلاً نقشه‌ی کلی، نقشه‌ی هر زون، نقشه‌ی کوهسار/غدیر)؛ کاربر از پنلِ «نقشه» بینِ همه‌شون جابه‌جا می‌شه.</p>
-            <label>تصویرِ نقشه</label>
-            <input type="file" id="mapUploadFile" accept="image/*">
-            <label>اسمِ این نقشه</label>
-            <input type="text" id="mapUploadName" placeholder="مثلاً «نقشه‌ی کلیِ فاز ۱۱»">
-            <button onclick="uploadMapImage()">آپلودِ نقشه</button>
-            <p class="hint" id="mapUploadStatus"></p>
-            <div id="mapAdminList" style="margin-top:10px;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="a-form" style="margin-top:18px;">
-        <h3>تکراری‌ها</h3>
-        <p class="hint">فایل‌هایی که بیش از یک بار آپلود شده‌اند. انتخابشون رو بزن و با یه دکمه بفرستشون آرشیو.</p>
-        <div style="display:flex; gap:8px; align-items:center; margin:10px 0;">
-          <button class="mini" onclick="toggleDupSelectMode()" id="dupSelectBtn">انتخاب</button>
-          <button class="mini" onclick="toggleDupSelectAll()" id="dupSelectAllBtn" style="display:none;">انتخاب همه</button>
-          <button class="mini" onclick="archiveDupSelected()" id="dupArchiveBtn" style="display:none; background:#b0503f; color:#fff; border-color:#b0503f;">انتقال به آرشیو (<span id="dupSelCount">0</span>)</button>
-        </div>
-        <div id="dupList"></div>
-      </div>
-
-      <div class="a-form" style="margin-top:18px;">
-        <h3>آرشیو</h3>
-        <p class="hint">فایل‌های آرشیوشده. برای خلوت‌شدن دیتابیس، می‌تونی انتخاب کنی و برای همیشه حذفشون کنی.</p>
-        <div style="display:flex; gap:8px; align-items:center; margin:10px 0;">
-          <button class="mini" onclick="toggleArchiveSelectAll()" id="archiveSelectAllBtn">انتخاب همه</button>
-          <button class="mini" onclick="deleteArchiveSelected()" id="archiveDeleteBtn" style="display:none; background:#b0503f; color:#fff; border-color:#b0503f;">حذف همیشگی (<span id="archiveSelCount">0</span>)</button>
-        </div>
-        <div id="archiveList"></div>
-      </div>
-    </main>
-  </div>
-</div>
-
 <!-- ============ جزئیات کامل یک فایل (متن اصلیِ آپلودشده) ============ -->
 <div id="detailModal" class="hidden">
   <div class="detail-box">
     <div class="detail-head"><span>جزئیات فایل</span><button onclick="closeDetail()">✕</button></div>
     <div id="detailBody"></div>
   </div>
-</div>
-
-<!-- مودالِ ورودِ مدیر: ورودِ واقعی با ایمیل/رمز به Firebase Auth (رمز هیچ‌جا در کدِ صفحه نیست) -->
-<div id="adminLoginModal" class="hidden">
-  <form class="a-form" onsubmit="submitAdminLogin(event)">
-    <button type="button" class="al-close" onclick="closeAdminLogin()">✕ بستن</button>
-    <h3>ورود مدیر</h3>
-    <label for="adminLoginEmail">ایمیل</label>
-    <input type="email" id="adminLoginEmail" autocomplete="username" dir="ltr" value="valakisgod@gmail.com">
-    <label for="adminLoginPassword">رمز عبور</label>
-    <input type="password" id="adminLoginPassword" autocomplete="current-password" dir="ltr" placeholder="••••••••">
-    <div id="adminLoginError" role="alert"></div>
-    <button type="submit" class="btn-brass" id="adminLoginSubmit">ورود</button>
-  </form>
 </div>
 
 <script>
@@ -1407,58 +1090,6 @@ async function deleteIfPastCutoffNow(id){
   }
 }
 
-function enterAdminMode(){
-  if (!canEdit){ openAdminLogin(); return; }
-  setMode('admin');
-}
-
-function openAdminLogin(){
-  document.getElementById('adminLoginError').textContent = '';
-  document.getElementById('adminLoginPassword').value = '';
-  document.getElementById('adminLoginModal').classList.remove('hidden');
-  const pw = document.getElementById('adminLoginPassword');
-  if (pw && pw.focus) pw.focus();
-}
-function closeAdminLogin(){
-  document.getElementById('adminLoginModal').classList.add('hidden');
-}
-async function submitAdminLogin(ev){
-  if (ev && ev.preventDefault) ev.preventDefault();
-  const errEl = document.getElementById('adminLoginError');
-  const email = (document.getElementById('adminLoginEmail').value || '').trim();
-  const password = document.getElementById('adminLoginPassword').value || '';
-  errEl.textContent = '';
-  if (!email || !password){ errEl.textContent = 'ایمیل و رمز عبور را وارد کن.'; return; }
-  if (!backend || !backend.auth){ errEl.textContent = 'اتصال به سیستمِ ورود برقرار نیست.'; return; }
-  const btn = document.getElementById('adminLoginSubmit');
-  btn.disabled = true;
-  try {
-    await backend.auth.signInAdmin(email, password);
-    await refreshAuth();
-    if (!canEdit){
-      // حسابِ دیگری (نه ادمین) وارد شد: بیرونش می‌کنیم تا به کاربرِ ناشناس برگرده
-      try { await backend.auth.signOut(); } catch (e) {}
-      await refreshAuth();
-      errEl.textContent = 'این حساب مجازِ ورود به بخش مدیریت نیست.';
-      return;
-    }
-    closeAdminLogin();
-    setMode('admin');
-  } catch (e) {
-    const code = (e && e.code) || '';
-    errEl.textContent = (code === 'auth/network-request-failed') ? 'اتصال به اینترنت/سرور برقرار نشد.'
-      : (code === 'auth/too-many-requests') ? 'تلاشِ بیش‌ازحد؛ چند دقیقه بعد دوباره امتحان کن.'
-      : 'ورود ناموفق بود — ایمیل یا رمز اشتباه است.';
-  } finally {
-    btn.disabled = false;
-  }
-}
-async function adminLogout(){
-  try { if (backend && backend.auth) await backend.auth.signOut(); } catch (e) {}
-  await refreshAuth();
-  setMode('user');
-}
-
 // وضعیتِ ورود (canEdit/userId/assets) رو از backend می‌خونه و UIِ وابسته رو به‌روز می‌کنه.
 // هم در init صدا زده می‌شه هم هر بار که Auth تغییر کنه (ورود/خروجِ مدیر).
 async function refreshAuth(){
@@ -1470,20 +1101,9 @@ async function refreshAuth(){
   const key = (canEdit ? '1' : '0') + '|' + userId;
   const changed = key !== authKey;
   authKey = key;
-  document.getElementById('whoBadge').textContent = canEdit ? 'شما ادمین این صفحه‌اید' : 'نمای مشاهده';
-  document.getElementById('btnAdmin').classList.toggle('hidden', !canEdit);
-  document.getElementById('btnAdminLogout').classList.toggle('hidden', !canEdit);
-  // اگه backend قابلیتِ ورود نداره (مثلاً نسخه‌ی تست)، دکمه‌ی ورود هم نشون داده نمی‌شه
-  document.getElementById('btnAdminLogin').classList.toggle('hidden', canEdit || !(backend && backend.auth));
-  if (!canEdit && document.body.classList.contains('show-admin')) setMode('user');
-  if (!canEdit && changed){
-    // بعد از خروج، ردیف‌های جدولِ مدیریت (با دکمه‌های ویرایش/حذف) نباید در DOM بمونن
-    const tb = document.getElementById('tbody');
-    if (tb) tb.innerHTML = '<tr><td colspan="5">—</td></tr>';
-  }
   if (changed && authInitDone){
     attachSavedListener();
-    render(); renderBuyers(); renderMapAdminList();
+    render(); renderBuyers();
   }
   return changed;
 }
@@ -1601,7 +1221,6 @@ let ghadirPriceMin = null, ghadirPriceMax = null;
 // «رویدادها»: یک یادداشتِ آزاد و مشترک، روی سند events/main (قانون جدید لازم دارد).
 // ---------------------------------------------------------------------
 let savedListingIds = new Set(), savedBuyerIds = new Set(), userId = null;
-let eventsText = '';
 // یادآوری‌ها (آلارم): روی سند events/alarms نگه داشته می‌شود — همون قانونِ events موجود کافیه.
 // محدودیت مهم: این یک صفحه‌ی وب است، نه اپ گوشی؛ تا وقتی این صفحه روی مرورگر باز باشه (حتی تب پس‌زمینه)
 // سر وقت با صدا/نوتیف یادآوری می‌کنه، ولی اگه مرورگر کاملاً بسته باشه نمی‌تونه پیام بفرسته.
@@ -1639,6 +1258,7 @@ function selectNavTab(tab){
 }
 
 function setUserTab(tab){
+  if (tab === 'events') tab = 'explore';
   userTab = tab;
   // دکمه‌های نوارِ پایین (اکسپلور/انتخاب دستی/کوهسار و غدیر/خواهان)
   document.getElementById('bnExplore').classList.toggle('on', tab==='explore');
@@ -1648,7 +1268,6 @@ function setUserTab(tab){
   // دکمه‌های منوی همبرگریِ بالا (ذخیره‌ها، رویدادها، نقشه)
   document.getElementById('navToday').classList.toggle('on', tab==='today');
   document.getElementById('navSaved').classList.toggle('on', tab==='saved');
-  document.getElementById('navEvents').classList.toggle('on', tab==='events');
   document.getElementById('navMap').classList.toggle('on', tab==='map');
   document.getElementById('todayPanel').classList.toggle('hidden', tab!=='today');
   document.getElementById('explorePanel').classList.toggle('hidden', tab!=='explore');
@@ -1656,7 +1275,6 @@ function setUserTab(tab){
   document.getElementById('buyersPanel').classList.toggle('hidden', tab!=='buyers');
   document.getElementById('ghadirPanel').classList.toggle('hidden', tab!=='ghadir');
   document.getElementById('savedPanel').classList.toggle('hidden', tab!=='saved');
-  document.getElementById('eventsPanel').classList.toggle('hidden', tab!=='events');
   document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
   if (tab === 'today'){ renderToday(); }
   if (tab === 'manual'){ manualZone = null; manualBlock = null; renderManual(); }
@@ -1664,20 +1282,11 @@ function setUserTab(tab){
   if (tab === 'ghadir'){ renderGhadir(); }
   if (tab === 'saved'){ renderSaved(); }
   if (tab === 'map'){ renderMapPanel(); }
-  if (tab === 'events'){
-    document.getElementById('eventsText').value = eventsText;
-    selectEvSubTab(evSubTab);
-    renderAlarms(); renderEventNotes(); renderContacts(); renderDeals(); renderNotifications();
-  }
+
 }
 
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
-let evSubTab = 'contacts';
-function selectEvSubTab(tab){
-  evSubTab = tab;
-  document.querySelectorAll('.ev-tab').forEach(b => b.classList.toggle('on', b.dataset.ev === tab));
-  document.querySelectorAll('.ev-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'evPane-' + tab));
-}
+
 
 function toggleSaveListing(id){
   const wasSaved = savedListingIds.has(id);
@@ -1710,12 +1319,7 @@ function renderSaved(){
   list.innerHTML = html || '<div class="empty">چیزی ذخیره نکردی.</div>';
 }
 
-function saveEvents(){
-  if (!db) return;
-  const text = document.getElementById('eventsText').value;
-  db.doc('events/main').set({ text, updatedAt: new Date().toISOString() })
-    .catch(() => alert('ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.'));
-}
+
 
 // ---------------------------------------------------------------------
 // یادآوری (آلارم): زمانش کاملاً دستی و توسط خود کاربر انتخاب می‌شود.
@@ -1810,42 +1414,7 @@ function confirmJalaliPicker(){
   closeJalaliPicker();
 }
 
-function addAlarm(){
-  unlockAlarmAudio();
-  const labelInput = document.getElementById('alarmLabelInput');
-  if (!alarmPickerISO){ alert('اول یه زمان برای یادآوری انتخاب کن.'); return; }
-  const time = new Date(alarmPickerISO);
-  if (isNaN(time.getTime())){ alert('زمان انتخاب‌شده معتبر نیست.'); return; }
-  if (window.Notification && Notification.permission === 'default'){
-    try { Notification.requestPermission(); } catch (e) {}
-  }
-  // باگ قبلی: `alarms` مستقیماً همون آرایه‌ای بود که از doc.data().items می‌اومد — طبق قرارداد
-  // دیتابیسِ آرتیفکت، بدنه‌ی هر اسنپ‌شات «فریز» (غیرقابل‌تغییر) است؛ push روی یه آرایه‌ی فریزشده
-  // خطا می‌ده (TypeError، چه در حالت strict چه غیرِ آن) و کل تابع همون‌جا متوقف می‌شه — یعنی
-  // دکمه‌ی «تنظیم آلارم» از دومین بار به بعد (بعد از اولین دریافتِ داده از سرور) اصلاً کار نمی‌کرد.
-  // راه‌حل: به‌جای تغییر در جا، یک آرایه‌ی تازه (کپی) ساخته و جایگزین می‌شود.
-  const contactSel = document.getElementById('alarmContactSelect');
-  const dealSel = document.getElementById('alarmDealSelect');
-  const contactId = (contactSel && contactSel.value) || alarmContactId || null;
-  const dealId = (dealSel && dealSel.value) || null;
-  alarms = [...alarms, {
-    id: 'al' + Date.now() + Math.random().toString(36).slice(2, 6),
-    time: time.toISOString(),
-    label: labelInput.value.trim(),
-    firedAt: null,
-    contactId, dealId,
-  }];
-  addNotificationEntry('alarm', '⏰ یادآوری برای ' + formatAlarmTime(time.toISOString()) + (labelInput.value.trim() ? ' · ' + labelInput.value.trim() : '') + ' تنظیم شد.');
-  alarmContactId = null;
-  alarmPickerISO = null;
-  document.getElementById('alarmDateTrigger').textContent = '📅 انتخاب تاریخ و ساعت';
-  labelInput.value = '';
-  if (contactSel) contactSel.value = '';
-  if (dealSel) dealSel.value = '';
-  persistAlarms();
-  renderAlarms();
-  renderContacts();
-}
+
 
 function removeAlarm(id){
   alarms = alarms.filter(a => a.id !== id);
@@ -1993,7 +1562,7 @@ function checkAlarms(){
     }
     return a;
   });
-  if (changed){ alarms = updated; persistAlarms(); if (userTab === 'events'){ renderAlarms(); renderContacts(); } }
+  if (changed){ alarms = updated; persistAlarms(); }
 }
 
 // رفع باگ: وقتی این تب در پس‌زمینه‌ست (کاربر رفته سراغ تب/برنامه‌ی دیگه)، مرورگرها تایمرهای
@@ -2049,28 +1618,7 @@ function renderNotifications(){
 // رویدادها: برخلاف «یادداشت آزاد» بالا (یک متنِ تکی که هر بار جایگزین می‌شود)،
 // این‌ها آیتم‌های جدا هستند — هرکدوم را جدا می‌شود ویرایش یا حذف کرد.
 // ---------------------------------------------------------------------
-function addEventNote(){
-  if (!db) return;
-  const input = document.getElementById('eventNoteInput');
-  const text = input.value.trim();
-  if (!text){ alert('متن رویداد خالیه.'); return; }
-  const contactSel = document.getElementById('logContactSelect');
-  const dealSel = document.getElementById('logDealSelect');
-  // باگ مشترک با آلارم‌ها: eventNotes هم مستقیماً از doc.data().items می‌آید (فریزشده)، پس
-  // به‌جای push، یک آرایه‌ی تازه جایگزین می‌شود.
-  eventNotes = [...eventNotes, {
-    id: 'ev' + Date.now() + Math.random().toString(36).slice(2, 6),
-    text, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-    contactId: (contactSel && contactSel.value) || null,
-    dealId: (dealSel && dealSel.value) || null,
-  }];
-  addNotificationEntry('log', '🗒️ رویداد تازه ثبت شد: ' + text.slice(0, 60) + (text.length > 60 ? '…' : ''));
-  input.value = '';
-  if (contactSel) contactSel.value = '';
-  if (dealSel) dealSel.value = '';
-  persistEventNotes();
-  renderEventNotes();
-}
+
 function startEditEventNote(id){ editingEventNoteId = id; renderEventNotes(); }
 function cancelEditEventNote(){ editingEventNoteId = null; renderEventNotes(); }
 function saveEditEventNote(id){
@@ -2127,28 +1675,7 @@ function renderEventNotes(){
 // مخاطبین: نام، شماره تماس، آیدی و یادداشت؛ هرکدوم قابل ویرایش/حذف،
 // و دکمه‌ی «یادآوری» که فرم آلارم را با نام همان مخاطب پر می‌کند.
 // ---------------------------------------------------------------------
-function addContact(){
-  if (!db) return;
-  const nameInput = document.getElementById('contactNameInput');
-  const phoneInput = document.getElementById('contactPhoneInput');
-  const socialInput = document.getElementById('contactSocialInput');
-  const notesInput = document.getElementById('contactNotesInput');
-  const name = nameInput.value.trim();
-  const phone = phoneInput.value.trim();
-  const socialId = socialInput.value.trim();
-  const notes = notesInput.value.trim();
-  if (!name && !phone){ alert('حداقل نام یا شماره تماس رو وارد کن.'); return; }
-  // همون باگِ فریزشدگی: به‌جای push، آرایه‌ی تازه.
-  contacts = [...contacts, {
-    id: 'ct' + Date.now() + Math.random().toString(36).slice(2, 6),
-    name, phone, socialId, notes,
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  }];
-  addNotificationEntry('contact', '👤 مخاطب تازه ذخیره شد: ' + (name || phone));
-  nameInput.value = ''; phoneInput.value = ''; socialInput.value = ''; notesInput.value = '';
-  persistContacts();
-  renderContacts();
-}
+
 function startEditContact(id){ editingContactId = id; renderContacts(); }
 function cancelEditContact(){ editingContactId = null; renderContacts(); }
 function saveEditContact(id){
@@ -2294,28 +1821,7 @@ function resetDealForm(){
   renderDealFormVisibility();
 }
 
-function addDeal(){
-  if (!db) return;
-  const data = collectDealFormData();
-  if (editingDealId){
-    const id = editingDealId;
-    deals = deals.map(d => d.id === id ? {...d, ...data, updatedAt: new Date().toISOString()} : d);
-    addNotificationEntry('deal', '🤝 معامله ویرایش شد: ' + dealSummaryText(data));
-    editingDealId = null;
-    document.getElementById('dealSubmitBtn').textContent = 'افزودن معامله';
-    document.getElementById('dealCancelBtn').classList.add('hidden');
-  } else {
-    data.id = 'dl' + Date.now() + Math.random().toString(36).slice(2, 6);
-    data.createdAt = new Date().toISOString();
-    data.updatedAt = data.createdAt;
-    // همون باگِ فریزشدگی: به‌جای push، آرایه‌ی تازه.
-    deals = [...deals, data];
-    addNotificationEntry('deal', '🤝 معامله‌ی تازه ثبت شد: ' + dealSummaryText(data));
-  }
-  resetDealForm();
-  persistDeals();
-  renderDeals();
-}
+
 
 function startEditDeal(id){
   const d = deals.find(x => x.id === id);
@@ -2424,105 +1930,7 @@ function dealChip(id){
 // و با همون contactId به‌هم وصل می‌مونن؛ دقیقاً مثلِ وقتی که از تب‌های جدا همین کار رو بکنی،
 // فقط یه کلیک به‌جای چندتا.
 // ---------------------------------------------------------------------
-function addComboEntry(){
-  if (!db) return;
-  const existingSel = document.getElementById('comboContactSelect');
-  const newNameInput = document.getElementById('comboNewContactName');
-  const newPhoneInput = document.getElementById('comboNewContactPhone');
-  const noteInput = document.getElementById('comboNoteInput');
-  const dealSaleEl = document.getElementById('comboDealTypeSale');
-  const dealRentEl = document.getElementById('comboDealTypeRent');
-  const dealPriceInput = document.getElementById('comboDealPriceInput');
-  const alarmLabelInput = document.getElementById('comboAlarmLabelInput');
 
-  let contactId = existingSel.value || null;
-  const newName = newNameInput.value.trim();
-  const newPhone = newPhoneInput.value.trim();
-  const noteText = noteInput.value.trim();
-  const dealType = dealSaleEl.checked ? 'sale' : (dealRentEl.checked ? 'rent' : null);
-  const dealPrice = parsePriceInput(dealPriceInput.value);
-  const hasAlarm = !!comboPickerISO;
-
-  if (!contactId && !newName && !newPhone && !noteText && !dealType && !hasAlarm){
-    alert('حداقل یکی از بخش‌ها (مخاطب، رویداد، معامله یا یادآوری) رو پر کن.');
-    return;
-  }
-
-  const nowIso = new Date().toISOString();
-  let contactsChanged = false, dealsChanged = false, notesChanged = false, alarmsChanged = false;
-  let createdContact = null, createdDeal = null;
-
-  // اگه مخاطبِ موجود انتخاب نشده ولی نام یا تلفنِ تازه‌ای وارد شده، یه مخاطبِ جدید می‌سازیم
-  // و بقیه‌ی بخش‌ها (رویداد/معامله/یادآوری) خودکار به همین مخاطبِ تازه وصل می‌شن.
-  if (!contactId && (newName || newPhone)){
-    createdContact = {
-      id: 'ct' + Date.now() + Math.random().toString(36).slice(2, 6),
-      name: newName, phone: newPhone, socialId: '', notes: '',
-      createdAt: nowIso, updatedAt: nowIso,
-    };
-    contacts = [...contacts, createdContact];
-    contactId = createdContact.id;
-    contactsChanged = true;
-  }
-
-  if (dealType){
-    createdDeal = {
-      id: 'dl' + Date.now() + Math.random().toString(36).slice(2, 6),
-      dealType, role: null, othersCount: null,
-      salePrice: dealType === 'sale' ? dealPrice : null,
-      mortgageType: dealType === 'rent' ? 'full' : null,
-      mortgageAmount: dealType === 'rent' ? dealPrice : null,
-      rentAmount: null, hasStatement: null, statementPrice: null,
-      contactId: contactId || null,
-      createdAt: nowIso, updatedAt: nowIso,
-    };
-    deals = [...deals, createdDeal];
-    dealsChanged = true;
-  }
-
-  if (noteText){
-    eventNotes = [...eventNotes, {
-      id: 'ev' + Date.now() + Math.random().toString(36).slice(2, 6),
-      text: noteText, createdAt: nowIso, updatedAt: nowIso,
-      contactId: contactId || null,
-      dealId: createdDeal ? createdDeal.id : null,
-    }];
-    notesChanged = true;
-  }
-
-  if (hasAlarm){
-    alarms = [...alarms, {
-      id: 'al' + Date.now() + Math.random().toString(36).slice(2, 6),
-      time: comboPickerISO,
-      label: alarmLabelInput.value.trim(),
-      firedAt: null,
-      contactId: contactId || null,
-      dealId: createdDeal ? createdDeal.id : null,
-    }];
-    alarmsChanged = true;
-  }
-
-  const madeParts = [];
-  if (createdContact) madeParts.push('مخاطب');
-  if (dealsChanged) madeParts.push('معامله');
-  if (notesChanged) madeParts.push('رویداد');
-  if (alarmsChanged) madeParts.push('یادآوری');
-  const linkedName = !createdContact && contactId ? (contacts.find(c => c.id === contactId) || {}).name : null;
-  addNotificationEntry('combo', '🧩 ثبتِ ترکیبی: ' + madeParts.join(' + ') + (linkedName ? ' — مرتبط با ' + linkedName : ''));
-
-  // پاک کردنِ فرم
-  existingSel.value = ''; newNameInput.value = ''; newPhoneInput.value = '';
-  noteInput.value = ''; dealSaleEl.checked = false; dealRentEl.checked = false; dealPriceInput.value = '';
-  alarmLabelInput.value = ''; comboPickerISO = null;
-  const trigger = document.getElementById('comboDateTrigger');
-  if (trigger) trigger.textContent = '📅 انتخاب تاریخ و ساعت (اختیاری)';
-
-  if (contactsChanged) persistContacts();
-  if (dealsChanged) persistDeals();
-  if (notesChanged) persistEventNotes();
-  if (alarmsChanged) persistAlarms();
-  renderContacts(); renderDeals(); renderEventNotes(); renderAlarms();
-}
 
 function renderDeals(){
   const list = document.getElementById('dealList');
@@ -2948,102 +2356,7 @@ function matchedBuyersSummaryHtml(ads){
   return `<p class="hint" style="margin-top:12px; color:var(--brass-400);">🙋 ${matchedByBuyerId.size} خواهان شاید به این فایل(ها) علاقه داشته باشن:</p>${rows}`;
 }
 
-function processPaste(){
-  const rawText = document.getElementById('pasteBox').value;
-  const ads = extractAds(rawText);
-  const buyers = extractBuyerRequests(rawText);
-  const box = document.getElementById('pasteResults');
 
-  if (!ads.length && !buyers.length){
-    box.innerHTML = '<p class="hint" style="margin-top:12px;">آگهی یا درخواستی پیدا نشد.</p>';
-    return;
-  }
-
-  // تشخیص تکراری: هم در برابر فایل‌های موجود، هم در خودِ همین دسته‌ی تازه پیست‌شده
-  const existingCounts = countDupKeys(allListings.filter(l => !l.archived));
-  const batchCounts = countDupKeys(ads);
-  const dupNote = ad => {
-    const k = dedupKey(ad);
-    const already = existingCounts[k] || 0;
-    const inBatch = batchCounts[k] || 0;
-    if (already > 0) return ' <span class="dup-badge">🔁 قبلاً ثبت شده</span>';
-    if (inBatch > 1) return ' <span class="dup-badge">🔁 در همین پیست تکراری</span>';
-    return '';
-  };
-
-  const dupTotal = ads.filter(ad => (existingCounts[dedupKey(ad)] || 0) > 0 || (batchCounts[dedupKey(ad)] || 0) > 1).length;
-  // «غیر تکراری»: نه قبلاً ثبت شده، نه خودش هم داخل همین پیست بیش از یک‌بار تکرار شده
-  const nonDupAds = ads.filter(ad => (existingCounts[dedupKey(ad)] || 0) === 0 && (batchCounts[dedupKey(ad)] || 0) === 1);
-  const adRows = ads.map(ad => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:.8rem;margin-top:8px;">
-      <span>${zoneLabel(ad.zone)} · بلوک ${ad.block ?? 'نامشخص'}${floorLabel(ad.floor)?' · طبقه '+floorLabel(ad.floor):''}${ad.direction?' · '+ad.direction:''}${ad.phone?' · '+ad.phone:''}${dupNote(ad)}</span>
-      <span dir="ltr" style="color:var(--brass-400);font-weight:700;">${esc(ad.priceText) || '—'}</span></div>`).join('');
-
-  const buyerRows = buyers.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;background:var(--bg);border:1px solid #b0503f;border-radius:8px;padding:9px 12px;font-size:.8rem;margin-top:8px;">
-      <span><span style="background:#b0503f;color:#fff;border-radius:6px;padding:1px 8px;font-size:.7rem;margin-left:8px;">خریدار</span>${esc(b.phone)||'بدون شماره'}</span></div>`).join('');
-
-  const adsPart = ads.length
-    ? `<p class="hint" style="margin-top:12px;">${ads.length} آگهی فروش پیدا شد${dupTotal ? ' (' + dupTotal + ' مورد تکراری)' : ''}:</p>${adRows}
-       <div style="display:flex; gap:8px; margin-top:10px;">
-         <button style="flex:1; width:auto;" id="confirmSaveBtn">افزودن کامل (${ads.length} مورد)</button>
-         <button style="flex:1; width:auto; background:var(--oak-500);" id="confirmNonDupBtn" ${nonDupAds.length === 0 ? 'disabled' : ''}>افزودن غیر تکراری‌ها (${nonDupAds.length} مورد)</button>
-       </div>`
-    : '<p class="hint" style="margin-top:12px;">هیچ آگهیِ فروشی پیدا نشد.</p>';
-
-  const buyersPart = buyers.length
-    ? `<p class="hint" style="margin-top:14px;">${buyers.length} پیام «خواهان/خریدار» هم پیدا شد:</p>${buyerRows}
-       <button style="margin-top:10px;" id="confirmBuyersBtn">ذخیره در بخش «خواهان» (${buyers.length} مورد)</button>`
-    : '';
-
-  box.innerHTML = `<div id="adsResultBox">${adsPart}</div><div id="buyersResultBox">${buyersPart}</div>`;
-
-  if (ads.length){
-    document.getElementById('confirmSaveBtn').onclick = async () => {
-      if (!db) return;
-      const photoFile = document.getElementById('pastePhotoFile').files[0] || null;
-      const videoFile = document.getElementById('pasteVideoFile').files[0] || null;
-      try {
-        const extra = await uploadListingMedia(photoFile, videoFile);
-        const col = db.collection('listings');
-        await Promise.all(ads.map(ad => col.add({...ad, ...extra, status:null, archived:false, createdAt:new Date().toISOString()})));
-        document.getElementById('pasteBox').value = '';
-        document.getElementById('pastePhotoFile').value = ''; document.getElementById('pasteVideoFile').value = '';
-        document.getElementById('adsResultBox').innerHTML = '<p class="hint" style="margin-top:12px;">ذخیره شد (همه، از جمله تکراری‌ها).</p>' + matchedBuyersSummaryHtml(ads);
-      } catch (e) {
-        alert(e && e.message === 'no-assets' ? 'امکانِ آپلودِ عکس/ویدیو الان در دسترس نیست.' : 'ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-      }
-    };
-    if (nonDupAds.length){
-      document.getElementById('confirmNonDupBtn').onclick = async () => {
-        if (!db) return;
-        const photoFile = document.getElementById('pastePhotoFile').files[0] || null;
-        const videoFile = document.getElementById('pasteVideoFile').files[0] || null;
-        try {
-          const extra = await uploadListingMedia(photoFile, videoFile);
-          const col = db.collection('listings');
-          await Promise.all(nonDupAds.map(ad => col.add({...ad, ...extra, status:null, archived:false, createdAt:new Date().toISOString()})));
-          document.getElementById('pasteBox').value = '';
-          document.getElementById('pastePhotoFile').value = ''; document.getElementById('pasteVideoFile').value = '';
-          document.getElementById('adsResultBox').innerHTML = `<p class="hint" style="margin-top:12px;">${nonDupAds.length} مورد غیرتکراری ذخیره شد؛ ${ads.length - nonDupAds.length} مورد تکراری نادیده گرفته شد.</p>` + matchedBuyersSummaryHtml(nonDupAds);
-        } catch (e) {
-          alert(e && e.message === 'no-assets' ? 'امکانِ آپلودِ عکس/ویدیو الان در دسترس نیست.' : 'ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-        }
-      };
-    }
-  }
-
-  if (buyers.length){
-    document.getElementById('confirmBuyersBtn').onclick = async () => {
-      if (!db) return;
-      try {
-        const col = db.collection('buyers');
-        await Promise.all(buyers.map(b => col.add({ text: b.text, phone: b.phone, createdAt: new Date().toISOString() })));
-        document.getElementById('buyersResultBox').innerHTML = '<p class="hint" style="margin-top:12px;">در بخش «خواهان» ذخیره شد.</p>';
-      } catch (e) {
-        alert('ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-      }
-    };
-  }
-}
 
 async function quickAdd(){
   if (!db) return;
@@ -3070,32 +2383,9 @@ async function quickAdd(){
   }
 }
 
-async function archiveListing(id){
-  if (!db) return;
-  if (isExternalListingId(id)){
-    alert('این فایل را سرویسِ خودکارِ بله ثبت کرده و از این صفحه قابلِ آرشیوکردن نیست.');
-    return;
-  }
-  if (savedListingIds.has(id)){
-    alert('این فایل ذخیره شده و قابل آرشیو نیست — اول از «ذخیره‌ها» درش بیار.');
-    return;
-  }
-  try {
-    await db.doc('listings/'+id).update({ archived:true });
-  } catch (e) {
-    alert('آرشیو نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-async function updateListingStatus(id, status){
-  if (!db) return;
-  if (isExternalListingId(id)) return; // آگهی‌های خودکارِ بله از این صفحه وضعیتشون تغییر نمی‌کنه
-  try {
-    await db.doc('listings/'+id).update({ status: status || null });
-  } catch (e) {
-    alert('تغییرِ وضعیت ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
+
+
 
 // نشانِ رنگیِ وضعیتِ فایل روی کارت/جزئیات؛ وقتی وضعیتی ثبت نشده (روالِ سابق) هیچ‌چی نشون داده نمی‌شه.
 function statusBadgeHtml(l){
@@ -3449,7 +2739,7 @@ function showBuyerDetail(id){
 const TABLE_PAGE_SIZE = 50;
 let adminPage = 1;
 
-function goToAdminPage(p){ adminPage = p; render(); }
+
 
 // ---------------------------------------------------------------------
 // بخش «تکراری‌ها»: پرونده‌های فعالی که بیش از یک‌بار آپلود شده‌اند را گروه‌بندی
@@ -3483,89 +2773,9 @@ function toggleDupSelectAll(){
   render();
 }
 
-async function archiveDupSelected(){
-  if (!db || dupSelected.size === 0) return;
-  const allIds = [...dupSelected];
-  // قانون جدید: فایل‌های ذخیره‌شده و آگهی‌های خودکارِ بله از انتخابِ گروهی هم مستثنا هستند — آرشیو نمی‌شن.
-  const ids = allIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
-  const skipped = allIds.length - ids.length;
-  if (!ids.length){
-    alert('همه‌ی موارد انتخاب‌شده ذخیره شده‌اند — اول از «ذخیره‌ها» درشون بیار.');
-    return;
-  }
-  try {
-    await Promise.all(ids.map(id => db.doc('listings/'+id).update({ archived: true })));
-    dupSelected.clear();
-    dupSelectMode = false;
-    if (skipped) alert(`${skipped} مورد چون ذخیره شده بود، آرشیو نشد.`);
-  } catch (e) {
-    alert('انتقال به آرشیو ناموفق بود — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-function renderDuplicates(){
-  const listEl = document.getElementById('dupList');
-  const selectBtn = document.getElementById('dupSelectBtn');
-  const selectAllBtn = document.getElementById('dupSelectAllBtn');
-  const archiveBtn = document.getElementById('dupArchiveBtn');
-  if (!listEl) return;
 
-  selectBtn.textContent = dupSelectMode ? 'لغو انتخاب' : 'انتخاب';
 
-  const active = allListings.filter(l => !l.archived);
-  const counts = countDupKeys(active);
-
-  // پاک‌سازی انتخاب‌های قدیمی که دیگه در گروه تکراری نیستن (مثلاً بعد از آرشیو شدن) یا تازه ذخیره شدن
-  for (const id of [...dupSelected]){
-    const still = active.find(l => l.id === id);
-    if (!still || counts[dedupKey(still)] <= 1 || savedListingIds.has(id)) dupSelected.delete(id);
-  }
-
-  const groups = new Map();
-  for (const l of active){
-    const k = dedupKey(l);
-    if (counts[k] > 1){
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(l);
-    }
-  }
-
-  if (groups.size === 0){
-    listEl.innerHTML = '<div class="empty">فایل تکراری‌ای پیدا نشد.</div>';
-    archiveBtn.style.display = 'none';
-    selectAllBtn.style.display = 'none';
-    currentDupIds = [];
-    document.getElementById('dupSelCount').textContent = '0';
-    return;
-  }
-
-  let html = '';
-  for (const docs of groups.values()){
-    const sorted = [...docs].sort((a,b) => (a.createdAt||'').localeCompare(b.createdAt||''));
-    const rep = sorted[0];
-    html += `<div class="manage-group-label">${zoneLabel(rep.zone)} · بلوک ${rep.block ?? 'نامشخص'}${floorLabel(rep.floor)?' · طبقه '+floorLabel(rep.floor):''} — ${sorted.length} نسخه</div>`;
-    html += sorted.map(l => {
-      const isSaved = savedListingIds.has(l.id);
-      const bale = isBaleListing(l);
-      return `
-      <label class="manage-row">
-        ${dupSelectMode ? `<input type="checkbox" ${dupSelected.has(l.id)?'checked':''} ${(isSaved||bale)?'disabled':''} onchange="toggleDupItem('${esc(l.id)}')">` : ''}
-        <div class="manage-info">
-          <div>${esc(priceShown(l)) || '—'}${l.phone ? ' · ' + esc(l.phone) : ''}${isSaved ? ' · 🔖 ذخیره‌شده' : ''}${bale ? ' · 🤖 بله' : ''}</div>
-          <div class="manage-time">${relTime(l.createdAt)}</div>
-        </div>
-      </label>`;
-    }).join('');
-  }
-  listEl.innerHTML = html;
-  currentDupIds = [...groups.values()].flat().map(l => l.id);
-  archiveBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
-  archiveBtn.disabled = dupSelected.size === 0;
-  selectAllBtn.style.display = dupSelectMode ? 'inline-block' : 'none';
-  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
-  selectAllBtn.textContent = (selectable.length > 0 && selectable.every(id => dupSelected.has(id)) && dupSelected.size === selectable.length) ? 'لغو انتخاب همه' : 'انتخاب همه';
-  document.getElementById('dupSelCount').textContent = dupSelected.size;
-}
 
 // ---------------------------------------------------------------------
 // بخش «آرشیو»: پرونده‌های آرشیوشده را نشون می‌ده تا با انتخاب دستی، برای همیشه
@@ -3573,79 +2783,13 @@ function renderDuplicates(){
 // ---------------------------------------------------------------------
 let archiveSelected = new Set();
 
-function toggleArchiveSelectAll(){
-  // ذخیره‌شده‌ها از «انتخاب همه» کنار گذاشته می‌شن (ممکنه فایلی قبل از ذخیره شدن آرشیو شده باشه)
-  const archived = allListings.filter(l => l.archived && !savedListingIds.has(l.id));
-  if (archived.length > 0 && archiveSelected.size === archived.length){
-    archiveSelected.clear();
-  } else {
-    archiveSelected = new Set(archived.map(l => l.id));
-  }
-  render();
-}
 
-function toggleArchiveItem(id){
-  if (savedListingIds.has(id)) return; // ذخیره‌شده‌ها قابل انتخاب برای حذف نیستن
-  if (archiveSelected.has(id)) archiveSelected.delete(id); else archiveSelected.add(id);
-  render();
-}
 
-async function deleteArchiveSelected(){
-  if (!db || archiveSelected.size === 0) return;
-  const allIds = [...archiveSelected];
-  // قانون جدید: فایل‌های ذخیره‌شده از حذفِ گروهیِ آرشیو هم مستثنا هستند.
-  const ids = allIds.filter(id => !savedListingIds.has(id));
-  const skipped = allIds.length - ids.length;
-  if (!ids.length){
-    alert('همه‌ی موارد انتخاب‌شده ذخیره شده‌اند — اول از «ذخیره‌ها» درشون بیار.');
-    return;
-  }
-  if (!confirm('حذف همیشگی قابل بازگشت نیست. مطمئنی؟')) return;
-  try {
-    await Promise.all(ids.map(id => db.doc('listings/'+id).delete()));
-    archiveSelected.clear();
-    if (skipped) alert(`${skipped} مورد چون ذخیره شده بود، حذف نشد.`);
-  } catch (e) {
-    alert('حذف ناموفق بود — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
-  }
-}
 
-function renderArchive(){
-  const listEl = document.getElementById('archiveList');
-  const selectAllBtn = document.getElementById('archiveSelectAllBtn');
-  const deleteBtn = document.getElementById('archiveDeleteBtn');
-  if (!listEl) return;
 
-  const archived = [...allListings].filter(l => l.archived).sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
 
-  // پاک‌سازی انتخاب‌های قدیمی که دیگه آرشیو نیستن (مثلاً حذف یا برگردونده‌شدن) یا تازه ذخیره شدن
-  for (const id of [...archiveSelected]){ if (!archived.some(l => l.id === id) || savedListingIds.has(id)) archiveSelected.delete(id); }
 
-  if (archived.length === 0){
-    listEl.innerHTML = '<div class="empty">فایل آرشیوشده‌ای وجود ندارد.</div>';
-    deleteBtn.style.display = 'none';
-    document.getElementById('archiveSelCount').textContent = '0';
-    selectAllBtn.textContent = 'انتخاب همه';
-    return;
-  }
 
-  listEl.innerHTML = archived.map(l => {
-    const isSaved = savedListingIds.has(l.id);
-    return `
-    <label class="manage-row">
-      <input type="checkbox" ${archiveSelected.has(l.id)?'checked':''} ${isSaved?'disabled':''} onchange="toggleArchiveItem('${esc(l.id)}')">
-      <div class="manage-info">
-        <div>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'}${floorLabel(l.floor)?' · طبقه '+floorLabel(l.floor):''} — ${esc(priceShown(l)) || '—'}${l.phone ? ' · ' + esc(l.phone) : ''}${isSaved ? ' · 🔖 ذخیره‌شده' : ''}</div>
-        <div class="manage-time">${relTime(l.createdAt)}</div>
-      </div>
-    </label>`;
-  }).join('');
-  deleteBtn.style.display = 'inline-block';
-  deleteBtn.disabled = archiveSelected.size === 0;
-  document.getElementById('archiveSelCount').textContent = archiveSelected.size;
-  const selectableCount = archived.filter(l => !savedListingIds.has(l.id)).length;
-  selectAllBtn.textContent = (selectableCount > 0 && archiveSelected.size === selectableCount) ? 'لغو انتخاب همه' : 'انتخاب همه';
-}
 
 const EXPLORE_PAGE_SIZE = 30;
 let exploreVisibleCount = EXPLORE_PAGE_SIZE;
@@ -3685,55 +2829,6 @@ function render(){
       : '')
     : '<div class="empty">فایلی برای این فیلتر ثبت نشده.</div>';
 
-  if (canEdit){
-    const tbody = document.getElementById('tbody');
-    const dupCounts = countDupKeys(active);
-    // جدیدترین‌ها بالای جدول؛ صفحه‌بندی می‌شود تا با هزاران ردیف هم جدول شلوغ نشود
-    const tableSorted = [...active].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
-    const totalPages = Math.max(1, Math.ceil(tableSorted.length / TABLE_PAGE_SIZE));
-    if (adminPage > totalPages) adminPage = totalPages;
-    if (adminPage < 1) adminPage = 1;
-    const pageStart = (adminPage - 1) * TABLE_PAGE_SIZE;
-    const pageItems = tableSorted.slice(pageStart, pageStart + TABLE_PAGE_SIZE);
-
-    tbody.innerHTML = pageItems.length ? pageItems.map(l => {
-      const bale = isBaleListing(l);
-      const statusCell = bale
-        ? `<span class="bale-badge">🤖 خودکار (بله)</span>`
-        : `<select class="mini-select" onchange="updateListingStatus('${esc(l.id)}', this.value)">${STATUS_OPTIONS.map(s => `<option value="${esc(s)}" ${l.status===s || (!l.status && !s) ? 'selected' : ''}>${s || 'بدونِ وضعیت'}</option>`).join('')}</select>`;
-      const actionsCell = `<button class="mini" onclick="showDetail('${esc(l.id)}')">متن</button>` + (bale ? '' : ` <button class="mini" onclick="archiveListing('${esc(l.id)}')">آرشیو</button>`);
-      return `<tr><td>${zoneLabel(l.zone)} / ${l.block ?? 'نامشخص'}${dupCounts[dedupKey(l)] > 1 ? ` <span class="dup-badge">×${dupCounts[dedupKey(l)]}</span>` : ''}</td><td dir="ltr" style="text-align:right;">${esc(priceShown(l)) || '—'}</td><td>${statusCell}</td>
-      <td>${relTime(l.createdAt)}</td><td>${actionsCell}</td></tr>`;
-    }).join('')
-      : '<tr><td colspan="5">هنوز فایلی ثبت نشده.</td></tr>';
-
-    const pagerEl = document.getElementById('tablePager');
-    if (pagerEl){
-      if (tableSorted.length > TABLE_PAGE_SIZE){
-        const rangeStart = tableSorted.length ? pageStart + 1 : 0;
-        const rangeEnd = Math.min(pageStart + TABLE_PAGE_SIZE, tableSorted.length);
-        pagerEl.innerHTML = `
-          <span class="pager-info">نمایش ${rangeStart} تا ${rangeEnd} از ${tableSorted.length} فایل</span>
-          <div class="pager-btns">
-            <button ${adminPage<=1?'disabled':''} onclick="goToAdminPage(${adminPage-1})">قبلی ‹</button>
-            <span class="pager-info">صفحه ${adminPage} از ${totalPages}</span>
-            <button ${adminPage>=totalPages?'disabled':''} onclick="goToAdminPage(${adminPage+1})">› بعدی</button>
-          </div>`;
-      } else {
-        pagerEl.innerHTML = '';
-      }
-    }
-
-    document.getElementById('statActive').textContent = active.length;
-    document.getElementById('statArchived').textContent = allListings.length - active.length;
-    const todayStr = new Date().toDateString();
-    document.getElementById('statToday').textContent = active.filter(l => l.createdAt && new Date(l.createdAt).toDateString()===todayStr).length;
-    const priced = active.map(l=>l.price).filter(Boolean);
-    document.getElementById('statAvg').textContent = priced.length ? Math.round(priced.reduce((a,b)=>a+b,0)/priced.length) : '—';
-
-    renderDuplicates();
-    renderArchive();
-  }
 
   renderManual();
   renderSaved();
@@ -3924,35 +3019,9 @@ function mapToggleFullscreen(){
 // =======================================================================
 // «نقشه»: مدیریت (پنلِ ادمین) — آپلود و حذفِ مدل‌های نقشه
 // =======================================================================
-function renderMapAdminList(){
-  const el = document.getElementById('mapAdminList');
-  if (!el) return;
-  el.innerHTML = maps.length ? maps.map(m => `
-    <div class="manage-row">
-      <div class="manage-info"><b>${esc(m.name)}</b><div class="manage-time">${relTime(m.createdAt)}</div></div>
-      <button class="mini" onclick="deleteMapEntry('${esc(m.id)}')">حذف</button>
-    </div>`).join('') : '<p class="hint">هنوز نقشه‌ای آپلود نشده.</p>';
-}
 
-async function uploadMapImage(){
-  const fileInput = document.getElementById('mapUploadFile');
-  const nameInput = document.getElementById('mapUploadName');
-  const statusEl = document.getElementById('mapUploadStatus');
-  const file = fileInput.files && fileInput.files[0];
-  const name = (nameInput.value || '').trim();
-  if (!file){ alert('اول یه تصویرِ نقشه انتخاب کن.'); return; }
-  if (!name){ alert('یه اسم برای این نقشه بذار (مثلاً «نقشه‌ی کلیِ فاز ۱۱» یا «نقشه‌ی کوهسار»).'); return; }
-  if (!assetsApi){ alert('امکانِ آپلود الان در دسترس نیست.'); return; }
-  statusEl.textContent = 'در حالِ آپلود…';
-  try {
-    const result = await assetsApi.upload(file);
-    await db.collection('maps').add({ name, assetId: result.id, url: result.url, createdAt: new Date().toISOString() });
-    fileInput.value = ''; nameInput.value = '';
-    statusEl.textContent = 'نقشه ذخیره شد.';
-  } catch (e) {
-    statusEl.textContent = 'آپلود ناموفق بود — دوباره امتحان کن.';
-  }
-}
+
+
 
 async function deleteMapEntry(id){
   const m = maps.find(x => x.id === id);
@@ -4007,12 +3076,6 @@ document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
   document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>c.classList.remove('on'));
   chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; renderGhadir();
 });
-
-function setMode(m){
-  document.body.classList.toggle('show-admin', m==='admin');
-  document.getElementById('btnUser').classList.toggle('active', m==='user');
-  document.getElementById('btnAdmin').classList.toggle('active', m==='admin');
-}
 
 // علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
 // همین باعث می‌شه حتی اگه هیچ فایل جدیدی هم ثبت نشه، درست سرِ نیمه‌شب پاک‌سازی انجام بشه.
@@ -4277,7 +3340,6 @@ async function init(){
   fetchOperatorListings();
   setInterval(() => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchBaleListings(); });
-  pushQuietRefresh();
 
   db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
     snap => { allBuyers = snap.docs.map(d => ({ id:d.id, ...d.data() })); renderBuyers(); renderSaved(); if (userTab === 'today') renderToday(); },
@@ -4286,16 +3348,10 @@ async function init(){
 
   attachSavedListener();
 
-  db.doc('events/main').onSnapshot(
-    doc => {
-      eventsText = (doc.exists && doc.data().text) || '';
-      if (userTab === 'events') document.getElementById('eventsText').value = eventsText;
-    },
-    err => {}
-  );
+
 
   db.doc('events/alert_rules').onSnapshot(
-    doc => { alertRules = (doc.exists && doc.data().items) || []; alertRulesLoaded = true; renderAlertRules(); if (userTab === 'today') renderToday(); },
+    doc => { alertRules = (doc.exists && doc.data().items) || []; alertRulesLoaded = true; if (userTab === 'today') renderToday(); },
     err => {}
   );
 
@@ -4304,48 +3360,23 @@ async function init(){
       alarms = (doc.exists && doc.data().items) || [];
       alarmsLoaded = true;
       if (userTab === 'today') renderToday();
-      if (userTab === 'events'){ renderAlarms(); renderContacts(); }
     },
     err => {}
   );
 
-  db.doc('events/notes').onSnapshot(
-    doc => {
-      eventNotes = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderEventNotes();
-    },
-    err => {}
-  );
 
-  db.doc('events/contacts').onSnapshot(
-    doc => {
-      contacts = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderContacts();
-    },
-    err => {}
-  );
 
-  db.doc('events/deals').onSnapshot(
-    doc => {
-      deals = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderDeals();
-    },
-    err => {}
-  );
 
-  db.doc('events/notifications').onSnapshot(
-    doc => {
-      notifications = (doc.exists && doc.data().items) || [];
-      if (userTab === 'events') renderNotifications();
-    },
-    err => {}
-  );
+
+
+
+
 
   db.collection('maps').orderBy('createdAt','asc').onSnapshot(
     snap => {
       maps = snap.docs.map(d => ({ id:d.id, ...d.data() }));
       if (userTab === 'map') renderMapPanel();
-      renderMapAdminList();
+
     },
     err => {}
   );
@@ -4365,90 +3396,7 @@ async function init(){
 // - VAPID_KEY: کلیدِ عمومیِ Web Push (Firebase Console ← Project settings ← Cloud Messaging ←
 //   Web Push certificates ← Generate key pair). تا پر نشه، کلیدها غیرفعال می‌مونن.
 // ---------------------------------------------------------------------
-const VAPID_KEY = '';
-const FCM_SDK_BASE = 'https://cdn.jsdelivr.net/npm/firebase@10.13.0/';
-const PUSH_PREF_KEY = 'pardis_push_prefs';
-let pushPrefs = { ads: false, alarms: false };
-let pushToken = null, pushUnsub = null;
-
-function loadPushPrefs(){
-  try { const v = JSON.parse(localStorage.getItem(PUSH_PREF_KEY) || 'null'); if (v) pushPrefs = { ads: !!v.ads, alarms: !!v.alarms }; } catch (e) {}
-}
-function savePushPrefs(){
-  try { localStorage.setItem(PUSH_PREF_KEY, JSON.stringify(pushPrefs)); } catch (e) {}
-}
-function isIOSDevice(){ return /iphone|ipad|ipod/i.test(navigator.userAgent || ''); }
-function isStandaloneApp(){
-  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
-}
-function pushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
-// '' یعنی مشکلی نیست؛ وگرنه دلیلِ فارسی‌اش.
-function pushBlockReason(){
-  if (isIOSDevice() && !isStandaloneApp()) return 'روی آیفون اول باید برنامه رو از منوی Share با «Add to Home Screen» نصب کنی و از روی آیکنش باز کنی.';
-  if (!pushSupported()) return 'این مرورگر اعلانِ وب رو پشتیبانی نمی‌کنه.';
-  if (!VAPID_KEY) return 'کلیدِ اعلان هنوز تنظیم نشده؛ مدیر باید یک‌بار تنظیمش کنه.';
-  if (Notification.permission === 'denied') return 'اجازه‌ی اعلان توی تنظیماتِ مرورگر بسته است. از آیکنِ قفلِ کنارِ آدرسِ سایت بازش کن.';
-  return '';
-}
-
-async function getPushSdk(){
-  if (window.__pushSdk) return window.__pushSdk; // تست‌ها جایگزینش می‌کنن
-  const [appM, msgM] = await Promise.all([import(FCM_SDK_BASE + 'app/+esm'), import(FCM_SDK_BASE + 'messaging/+esm')]);
-  return { getApp: appM.getApp, getMessaging: msgM.getMessaging, getToken: msgM.getToken, onMessage: msgM.onMessage };
-}
-async function registerPushSw(){
-  const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
-  await navigator.serviceWorker.ready;
-  return reg;
-}
-async function ensurePushToken(){
-  const sdk = await getPushSdk();
-  const reg = await registerPushSw();
-  const messaging = sdk.getMessaging(sdk.getApp());
-  const token = await sdk.getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-  if (!token) throw new Error('توکنِ اعلان گرفته نشد');
-  pushToken = token;
-  if (typeof pushUnsub === 'function') { try { pushUnsub(); } catch (e) {} }
-  pushUnsub = sdk.onMessage(messaging, onForegroundPush);
-  return token;
-}
-async function syncPushToken(){
-  if (!db) throw new Error('اتصال به دیتابیس برقرار نیست');
-  if (!pushToken && Notification.permission === 'granted' && VAPID_KEY){ try { await ensurePushToken(); } catch (e) {} }
-  if (!pushToken) return;
-  if (pushPrefs.ads || pushPrefs.alarms){
-    await db.doc('push_tokens/' + pushToken).set({ ads: !!pushPrefs.ads, alarms: !!pushPrefs.alarms, updatedAt: new Date().toISOString() });
-  } else {
-    await db.doc('push_tokens/' + pushToken).delete();
-  }
-}
-
-function showToast(text){
-  const t = document.createElement('div');
-  t.className = 'pardis-toast';
-  t.textContent = text;
-  document.body.appendChild(t);
-  setTimeout(() => { try { t.remove(); } catch (e) {} }, 6500);
-}
-// وقتی برنامه باز و روی صفحه است، FCM اعلانِ سیستمی نشون نمی‌ده؛ خودمون یه پیامِ کوتاه می‌ذاریم
-// و لیستِ آگهی‌ها/آلارم‌ها رو همون لحظه تازه می‌کنیم.
-function onForegroundPush(payload){
-  const d = (payload && payload.data) || {};
-  const first = String(d.body || '').split('\n')[0];
-  showToast((d.title || 'پردیس') + (first ? ' — ' + first : ''));
-  if (d.type === 'ad'){ try { fetchBaleListings(); } catch (e) {} }
-  if (d.type === 'alarm'){ try { checkAlarms(); } catch (e) {} }
-}
-
-function setPushStatus(text){ const el = document.getElementById('pushStatus'); if (el) el.textContent = text || ''; }
-// ---------------------------------------------------------------------
-// فیلترهای سفارشیِ اعلان: روی سند events/alert_rules نگه داشته می‌شن (همون قانونِ events موجود کافیه،
-// پس نیازی به تغییرِ قوانینِ Firestore نیست). ربات هر اجرا این سند رو می‌خونه و آگهیِ تازه رو باهاشون
-// تطبیق می‌ده. قیمت‌ها به میلیون تومانن؛ «7» یا «7/500» میلیارده و «7500» میلیونه.
-// ---------------------------------------------------------------------
-const MAX_ALERT_RULES = 20;
 let alertRules = [], alertRulesLoaded = false;
-let ruleDraft = { zones: new Set(), tags: new Set() };
 
 // برمی‌گردونه: null (خالی)، NaN (نامعتبر) یا عددِ میلیونی
 function parsePriceToMillions(str){
@@ -4566,135 +3514,6 @@ function renderToday(){
   box.innerHTML = html;
 }
 
-function renderRuleForm(){
-  const z = document.getElementById('ruleZoneChips'), t = document.getElementById('ruleTagChips');
-  if (z) z.innerHTML = [1,2,3,4,5].map(n => `<div class="chip${ruleDraft.zones.has(String(n)) ? ' on' : ''}" onclick="toggleRuleDraft('zones','${n}')">زون ${n}</div>`).join('');
-  if (t) t.innerHTML = TAG_FILTER_IDS.map(id => {
-    const d = TAG_DEFS.find(x => x.id === id);
-    return `<div class="chip${ruleDraft.tags.has(id) ? ' on' : ''}" onclick="toggleRuleDraft('tags','${id}')">${esc(d.label)}</div>`;
-  }).join('');
-}
-function toggleRuleDraft(kind, v){
-  if (ruleDraft[kind].has(v)) ruleDraft[kind].delete(v); else ruleDraft[kind].add(v);
-  renderRuleForm();
-}
-function renderAlertRules(){
-  const box = document.getElementById('alertRulesList');
-  if (!box) return;
-  box.innerHTML = alertRules.length ? alertRules.map(r =>
-    `<div class="rule-item"><span>🔔 ${esc(describeRule(r))} <small style="opacity:.7;">· الان ${countRuleMatches(r)} فایل</small></span>
-       <button type="button" class="btn-brass btn-ghost" onclick="removeAlertRule('${esc(r.id)}')">حذف</button></div>`).join('')
-    : '<div class="hint">هنوز فیلتری نساخته‌ای.</div>';
-}
-function persistAlertRules(){
-  if (!db) return;
-  db.doc('events/alert_rules').set({ items: alertRules })
-    .catch(() => alert('ذخیره‌ی فیلتر ناموفق بود — این حساب اجازه‌ی ویرایش این صفحه را ندارد.'));
-}
-function addAlertRule(){
-  const msg = document.getElementById('ruleMsg');
-  const say = (t) => { if (msg) msg.textContent = t; };
-  if (!db || !alertRulesLoaded){ say('هنوز از سرور نیومده؛ چند ثانیه بعد دوباره امتحان کن.'); return; }
-  if (alertRules.length >= MAX_ALERT_RULES){ say('حداکثر ' + MAX_ALERT_RULES + ' فیلتر مجازه.'); return; }
-  const minPrice = parsePriceToMillions(document.getElementById('ruleMinPrice').value);
-  const maxPrice = parsePriceToMillions(document.getElementById('ruleMaxPrice').value);
-  if (Number.isNaN(minPrice) || Number.isNaN(maxPrice)){ say('قیمت نامعتبره؛ مثل 7 یا 7/500 یا 7500 بنویس.'); return; }
-  if (minPrice != null && maxPrice != null && minPrice > maxPrice){ say('حداقل از حداکثر بیشتره.'); return; }
-  const rule = { id: 'ar' + Date.now() + Math.random().toString(36).slice(2, 6), zones: [...ruleDraft.zones].sort(), minPrice, maxPrice, tags: [...ruleDraft.tags], createdAt: new Date().toISOString() };
-  if (!rule.zones.length && minPrice == null && maxPrice == null && !rule.tags.length){ say('حداقل یه شرط (زون، قیمت یا ویژگی) انتخاب کن.'); return; }
-  alertRules = [...alertRules, rule];
-  persistAlertRules();
-  ruleDraft = { zones: new Set(), tags: new Set() };
-  document.getElementById('ruleMinPrice').value = ''; document.getElementById('ruleMaxPrice').value = '';
-  say('✅ فیلتر اضافه شد.');
-  renderRuleForm(); renderAlertRules();
-}
-function removeAlertRule(id){
-  if (!alertRulesLoaded) return;
-  alertRules = alertRules.filter(r => r.id !== id);
-  persistAlertRules(); renderAlertRules();
-}
-
-function renderPushModal(){
-  const a = document.getElementById('pushAdsToggle'), b = document.getElementById('pushAlarmsToggle');
-  if (a) a.checked = !!pushPrefs.ads;
-  if (b) b.checked = !!pushPrefs.alarms;
-  renderRuleForm(); renderAlertRules();
-  const why = pushBlockReason();
-  const noKey = !VAPID_KEY || !pushSupported();
-  if (a) a.disabled = noKey;
-  if (b) b.disabled = noKey;
-  if (why && !document.getElementById('pushStatus').textContent) setPushStatus(why);
-}
-function openPushSettings(){
-  document.getElementById('navMenu').classList.add('hidden');
-  setPushStatus('');
-  renderPushModal();
-  document.getElementById('pushModal').classList.remove('hidden');
-}
-function closePushSettings(){ document.getElementById('pushModal').classList.add('hidden'); }
-
-async function onPushToggle(){
-  const a = document.getElementById('pushAdsToggle'), b = document.getElementById('pushAlarmsToggle');
-  const want = { ads: a.checked, alarms: b.checked };
-  const revert = (msg) => { setPushStatus(msg); a.checked = !!pushPrefs.ads; b.checked = !!pushPrefs.alarms; };
-  setPushStatus('');
-  if (want.ads || want.alarms){
-    const why = pushBlockReason();
-    if (why){ revert(why); return; }
-    try {
-      if (Notification.permission !== 'granted'){
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted'){ revert('اجازه‌ی اعلان داده نشد، پس فعال نشد.'); return; }
-      }
-      const prev = pushPrefs;
-      pushPrefs = want;
-      try {
-        await ensurePushToken();
-        await syncPushToken();
-      } catch (e) { pushPrefs = prev; throw e; }
-      savePushPrefs();
-      setPushStatus('✅ فعال شد. از این به بعد اعلان‌ها به همین گوشی می‌رسه.');
-    } catch (e) {
-      console.error('فعال‌سازیِ اعلان ناموفق بود:', e);
-      revert('فعال‌سازی ناموفق بود: ' + ((e && e.message) || e));
-    }
-  } else {
-    pushPrefs = want;
-    savePushPrefs();
-    try { await syncPushToken(); } catch (e) { console.error(e); }
-    setPushStatus('اعلان‌ها خاموش شد.');
-  }
-}
-
-async function sendTestPush(){
-  if (!pushSupported()){ setPushStatus('این مرورگر اعلانِ وب رو پشتیبانی نمی‌کنه.'); return; }
-  try {
-    let perm = Notification.permission;
-    if (perm === 'default') perm = await Notification.requestPermission();
-    if (perm !== 'granted'){ setPushStatus('اجازه‌ی اعلان بسته است. از آیکنِ قفلِ کنارِ آدرس بازش کن.'); return; }
-    const reg = await registerPushSw();
-    await reg.showNotification('🔔 اعلان آزمایشیِ پردیس', {
-      body: 'اگه این رو می‌بینی، گوشی‌ات اعلانِ پردیس رو نشون می‌ده.',
-      icon: 'icons/icon-192.png', badge: 'icons/favicon-32.png', vibrate: [200, 100, 200], dir: 'rtl', lang: 'fa', tag: 'pardis-test',
-    });
-    setPushStatus('اعلانِ آزمایشی فرستاده شد.');
-  } catch (e) {
-    console.error(e);
-    setPushStatus('نمایشِ اعلان ناموفق بود: ' + ((e && e.message) || e));
-  }
-}
-
-// هر بار که برنامه باز می‌شه، اگه قبلاً روشن کرده بود، توکن بی‌صدا تازه می‌شه (توکن‌ها گاهی عوض می‌شن).
-async function pushQuietRefresh(){
-  loadPushPrefs();
-  if (!(pushPrefs.ads || pushPrefs.alarms)) return;
-  if (pushBlockReason()) return;
-  if (Notification.permission !== 'granted') return;
-  try { await ensurePushToken(); await syncPushToken(); } catch (e) { console.error('تازه‌سازیِ توکنِ اعلان ناموفق بود:', e); }
-}
-
-// ---------------------------------------------------------------------
 // «تقویم گوشی»: فایلِ .ics با یه VALARM می‌سازه که برنامه‌ی تقویمِ گوشی دقیقاً سرِ وقت اعلان
 // (آلارمِ سیستمی) می‌ده؛ به باز بودنِ برنامه یا سرورِ ما وابسته نیست.
 // ---------------------------------------------------------------------
