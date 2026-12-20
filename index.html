@@ -1433,9 +1433,12 @@ function attachSavedListener(){
   );
 }
 
+let searchRenderTimer = null;
 function onSearchInput(value){
   searchQuery = normalizeNumbers(value || '').trim();
-  render();
+  exploreVisibleCount = EXPLORE_PAGE_SIZE;
+  clearTimeout(searchRenderTimer);
+  searchRenderTimer = setTimeout(render, 180);
 }
 
 // جستجوی آزاد: شماره بلوک، زون، طبقه، جهت (فارسی)، قیمت یا شماره تماس را می‌پذیرد
@@ -3569,6 +3572,13 @@ function renderArchive(){
   selectAllBtn.textContent = (selectableCount > 0 && archiveSelected.size === selectableCount) ? 'لغو انتخاب همه' : 'انتخاب همه';
 }
 
+const EXPLORE_PAGE_SIZE = 30;
+let exploreVisibleCount = EXPLORE_PAGE_SIZE;
+function showMoreExplore(){
+  exploreVisibleCount += EXPLORE_PAGE_SIZE;
+  render();
+}
+
 function render(){
   const active = allListings.filter(l=>!l.archived);
   // اکسپلور فقط مالِ ۵ زونِ فاز ۱۱ است؛ کوهسار و غدیر هرکدوم بخشِ مخصوصِ خودشون رو دارن (renderGhadir).
@@ -3584,7 +3594,11 @@ function render(){
   }
 
   const uList = document.getElementById('uList');
-  uList.innerHTML = sorted.length ? sorted.map(listingCardHtml).join('')
+  const pageItems = sorted.slice(0, exploreVisibleCount);
+  uList.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
+    + (sorted.length > exploreVisibleCount
+      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreExplore()">نمایش بیشتر (${Math.min(EXPLORE_PAGE_SIZE, sorted.length - exploreVisibleCount)} فایل دیگر)</button></div>`
+      : '')
     : '<div class="empty">فایلی برای این فیلتر ثبت نشده.</div>';
 
   if (canEdit){
@@ -3650,9 +3664,11 @@ function matchesGhadirSearch(l){
   return haystack.includes(ghadirSearchQuery);
 }
 
+let ghadirSearchTimer = null;
 function onGhadirSearchInput(value){
   ghadirSearchQuery = normalizeNumbers(value || '').trim();
-  renderGhadir();
+  clearTimeout(ghadirSearchTimer);
+  ghadirSearchTimer = setTimeout(renderGhadir, 180);
 }
 
 // همون رفتارِ اکسپلور، فقط محدود به آگهی‌هایی که zone با پروژه‌ی انتخاب‌شده (ghadirAreaFilter)
