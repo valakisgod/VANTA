@@ -3305,7 +3305,23 @@ async function fetchBaleListings(){
 // Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
 // کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
 let operatorFetchInFlight = false;
-let operatorListingsSignature = null;
+// Compare mapped records without allocating one giant JSON string for every poll.
+function sameOperatorListings(previous, incoming){
+  if (previous.length !== incoming.length) return false;
+  for (let i = 0; i < incoming.length; i++){
+    const a = previous[i], b = incoming[i];
+    const keys = Object.keys(b);
+    if (Object.keys(a).length !== keys.length) return false;
+    for (const key of keys){
+      const x = a[key], y = b[key];
+      if (Array.isArray(x) || Array.isArray(y)){
+        if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
+        for (let j = 0; j < x.length; j++) if (x[j] !== y[j]) return false;
+      } else if (x !== y) return false;
+    }
+  }
+  return true;
+}
 async function fetchOperatorListings(){
   if (!db || operatorFetchInFlight) return;
   operatorFetchInFlight = true;
@@ -3322,9 +3338,7 @@ async function fetchOperatorListings(){
         source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen ? new Date(Number(f.lastSeen)).toISOString() : null, tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
-    const signature = JSON.stringify(incomingOperatorListings);
-    if (signature !== operatorListingsSignature){
-      operatorListingsSignature = signature;
+    if (!sameOperatorListings(operatorListings, incomingOperatorListings)){
       operatorListings = incomingOperatorListings;
       mergeListingSources();
     }
