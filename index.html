@@ -4493,7 +4493,7 @@ async function fetchBaleListings(){
 
 // Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
 // کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
-let operatorUnsubscribe = null;
+let operatorUnsubscribe = null, operatorRetryAt = 0, operatorRetryDelay = 60000;
 // Compare mapped records without allocating one giant JSON string for every poll.
 function sameOperatorListings(previous, incoming){
   if (previous.length !== incoming.length) return false;
@@ -4524,8 +4524,10 @@ function operatorTimestamp(value, fallback = null){
   return fallback;
 }
 function fetchOperatorListings(){
-  if (!db || operatorUnsubscribe) return;
+  if (!db || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    operatorRetryDelay = 60000;
+    operatorRetryAt = 0;
     const incomingOperatorListings = (snap.docs || []).map(d => {
       const f = d.data() || {};
       return {
@@ -4543,6 +4545,9 @@ function fetchOperatorListings(){
     }
   }, e => {
     operatorUnsubscribe = null;
+    const quota = e && e.code === 'resource-exhausted';
+    operatorRetryAt = Date.now() + Math.max(operatorRetryDelay, quota ? 15 * 60000 : 0);
+    operatorRetryDelay = Math.min(15 * 60000, operatorRetryDelay * 2);
     console.error('خطا در خواندن فایل‌های Operator:', e);
   });
 }
