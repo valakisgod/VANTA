@@ -3008,6 +3008,2048 @@ const phoneRe = /(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/;
 function stripPhoneNumbers(text){
   return text.replace(new RegExp(phoneRe.source,'g'),' ');
 }
+// Preserve the written price token; numeric amount is for calculations only.
+function sourcePriceText(raw,token){
+  if(!token||!raw)return token;
+  const offsets=[];let flat='';
+  const original=String(raw);
+  for(let i=0;i<original.length;i++){
+    const c=normalizeNumbers(normalizeChars(original[i]));
+    flat+=c;for(let j=0;j<c.length;j++)offsets.push(i);
+  }
+  const masked=flat.replace(/(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/g,m=>' '.repeat(m.length));
+  const digits=normalizeNumbers(String(token)).match(/\d+/g);
+  if(!digits)return token;
+  const numeric=digits.join('[ \\t]*[/.,][ \\t]*');
+  const unit='(?:صافی|ص(?![آ-ی])|میلیارد(?:[ \\t]+تومان)?|میلیون(?:[ \\t]+تومان)?|تومان|ت(?![آ-ی]))';
+  const base='(?<![\\d/.,])'+numeric+'(?![\\d/.,])';
+  const matches=[...masked.matchAll(new RegExp(base+'[ \\t]*'+unit,'g'))];
+  let m=matches.length===1?matches[0]:null;
+  if(!m){
+    const re=digits.length===1&&digits[0].length<=2?new RegExp('^[ \\t]*'+numeric+'[ \\t]*
+  const m=text.match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return m?{price:Number(m[1])*1000,priceText:m[0]}:{price:null,priceText:null};
+}
+const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
+// «فاز11» یا «ف11» یا «فاز یازده» — حرف تنهای «ف» فقط وقتی مستقل باشد (نه بخشی از «فول»/«فروش»)
+const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![آ-ی])\s*[:\-]?\s*11(?!\d)/i;
+const phaseAnyRe = /(?:فاز|(?<![آ-ی])ف(?![آ-ی]))\s*[:\-]?\s*(\d{1,2}|یازده)(?!\d)/gi;
+// نشانه‌ی «این یک تقاضانامه/درخواست خریدار است، نه فایل فروش» — مستقل از زون/فاز بررسی می‌شود
+const buyerRe = /خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم/;
+const buyerStartRe = /^[^\p{L}\p{N}]{0,16}(?:خریدار|خواهان|خرید\s*داریم|خریداریم|متقاضی|مشتری\s*دارم)/u;
+const recordZoneStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:زون|ز|ض|ظ|ذ|z)\s*[:\-]?\s*[1-5](?!\d)/iu;
+const recordPhaseStartRe = /^\s*(?:\d{1,2}\s*[\)\].،\-]\s*)?[^\p{L}\p{N}]{0,16}(?:فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|ف\s*[:\-]?\s*11(?!\d))/iu;
+
+function isRecordZoneStart(line){
+  if (recordZoneStartRe.test(line)) return true;
+  const z = line.search(zoneRe), b = line.search(blockRe);
+  return z >= 0 && b > z && z < 40;
+}
+const dirMap = [
+  [/جنوب\s*غرب|ج\s*غ/, 'جنوب‌غربی'], [/جنوب\s*شرق|ج\s*ش/, 'جنوب‌شرقی'],
+  [/شمال\s*غرب|ش\s*غ/, 'شمال‌غربی'], [/شمال\s*شرق|ش\s*ش/, 'شمال‌شرقی'],
+  [/شمال/, 'شمالی'], [/جنوب/, 'جنوبی'], [/شرق/, 'شرقی'], [/غرب/, 'غربی'],
+  // مخفف تک‌حرفی، فقط وقتی تنها آمده (نه بخشی از ترکیب بالا): ش تنها = شمالی (نه شرقی)
+  [new RegExp(letterBoundary.replace('%s','ش')), 'شمالی'],
+  [new RegExp(letterBoundary.replace('%s','ج')), 'جنوبی'],
+  [new RegExp(letterBoundary.replace('%s','غ')), 'غربی'],
+];
+
+// متن خام را به «رکورد»های جدا (هر رکورد = یک پیام/آگهی/درخواست) می‌شکند.
+// مرحله ۱: هر رشته‌ی ۲ خط خالی یا بیشتر، مرز قطعیِ بین دو رکورد است (فاصله‌ای که خودِ کاربر
+// موقع تایپ/پیست بین آگهی‌ها می‌گذارد). مرحله ۲: داخل هر بلوک، اگر باز هم بیش از یک نشانه‌ی
+// «زون» یا هر «فاز»ی دیده شد (مثلاً متن خام گروه با ردیف ایموجی به‌جای خط خالی، یا چند آگهی از
+// فازهای مختلف پشت‌سرهم)، از همان‌جا رکورد بعدی جدا می‌شود — تشخیصِ «مال ما هست یا نه» و
+// «آگهی است یا تقاضای خریدار» جداگانه و بعد از این مرحله انجام می‌شود.
+function splitIntoRecords(rawText){
+  // خط‌های نرمال‌شده برای تشخیص، و خط‌های اصلی (عیناً همان چیزی که کاربر پیست کرده) برای نمایش.
+  // نرمال‌سازی هیچ خطی را کم/زیاد نمی‌کند، پس این دو آرایه همیشه هم‌اندازه‌اند.
+  const originalLines = rawText.replace(/\r\n/g, '\n').split('\n');
+  let normalizedLines = normalizeNumbers(normalizeChars(rawText)).replace(/\r\n/g, '\n').split('\n');
+  if (normalizedLines.length !== originalLines.length) normalizedLines = originalLines;
+
+  const blocks = []; let block = []; let blankRun = 0;
+  for (let i = 0; i < normalizedLines.length; i++){
+    const line = normalizedLines[i].trim();
+    if (!line){
+      blankRun++;
+      if (blankRun >= 2 && block.length){ blocks.push(block); block = []; }
+    } else {
+      blankRun = 0; block.push({ n: line, o: originalLines[i].trim() });
+    }
+  }
+  if (block.length) blocks.push(block);
+
+  const records = [];
+  let blockIndex = -1;
+  const push = cur => { if (cur.length) records.push({ lines: cur.map(x => x.n), raw: trimSeparatorLines(cur.map(x => x.o)).join('\n'), blockIndex }); };
+  for (const b of blocks){
+    blockIndex++;
+    let current = []; let hasMarker = false;
+    for (const item of b){
+      const isBuyerStart = buyerStartRe.test(item.n);
+      const phaseMatches = [...item.n.matchAll(new RegExp(phaseAnyRe.source, 'gi'))].map(m => m[1]);
+      const isOtherPhaseBoundary = hasMarker && phaseMatches.some(p => p !== '11' && p !== 'یازده');
+      const isMarker = isRecordZoneStart(item.n) || recordPhaseStartRe.test(item.n) || isOtherPhaseBoundary;
+
+      if (isBuyerStart && hasMarker){
+        push(current); current = []; hasMarker = false;
+      }
+      if (isOtherPhaseBoundary && current.length){
+        push(current); current = []; hasMarker = false;
+      }
+      if (isMarker && !hasMarker && current.length && current.some(x => buyerRe.test(x.n))){
+        push(current); current = [];
+      } else if (isMarker && hasMarker){
+        push(current); current = []; hasMarker = false;
+      }
+
+      current.push(item);
+      if (isMarker) hasMarker = true;
+    }
+    push(current);
+  }
+  return records;
+}
+
+// ردیف‌های ایموجی/علامت (مثل 🟩🟩🟩) که فقط جداکننده‌ی بین آگهی‌ها هستند، از ابتدا و انتهای
+// متن نمایشیِ هر آگهی برداشته می‌شوند تا آگهی‌ها قاطی نشوند؛ خطوط وسط آگهی دست‌نخورده می‌مانند.
+// ---------------------------------------------------------------------
+// برچسب‌های آگهی (از روی متنِ خودِ آگهی). مخفف‌ها طبقِ توضیحِ کاربر: «ت» بعد از وام/ورودی/عرصه یعنی
+// «تسویه»، ولی «ت» کنارِ قیمت یعنی «تومان» — برای همین «ت» فقط اون‌جا که پشتِ کلمه‌ی وام/ورودی
+// می‌آد معنی‌دار حساب می‌شه، و برچسبِ «ورودی تسویه» فقط وقتی داده می‌شه که «ت» (یا «تسویه»)
+// بلافاصله بعدِ «ورودی» بیاد، نه وقتی یه عدد بینشون هست (مثل «ورودی 300 ت» = ۳۰۰ تومان).
+// «وام به‌روز» و «تخلیه به‌روز» هم «وام/تخلیه + ب روز / به روز» هستن.
+// ---------------------------------------------------------------------
+const NO_LOAN_RE = /(?<![آ-ی])(?:بدون|بی|فاقد)\s*وام|وام\s*ندار/;
+const TAG_DEFS = [
+  { id: 'loan',          label: 'وام‌دار',        re: /وام/, not: NO_LOAN_RE },
+  { id: 'loan_current',  label: 'وام به‌روز',     re: /وام\s*(?:ب\s*روز|به\s*روز)/, not: NO_LOAN_RE },
+  { id: 'no_loan',       label: 'بدون وام',       re: NO_LOAN_RE },
+  { id: 'entry_settled', label: 'ورودی تسویه',    re: /ورودی\s*(?:ت(?![آ-ی])|تسویه)/ },
+  { id: 'guarantor',     label: 'ضامن',           re: /ضامن/ },
+  { id: 'vacant',        label: 'تخلیه',          re: /تخلیه/ },
+  { id: 'vacant_now',    label: 'تخلیه به‌روز',   re: /تخلیه\s*(?:ب\s*روز|به\s*روز|فوری)/ },
+  { id: 'docs_named',    label: 'مدارک به نام',   re: /مدارک\s*(?:ب|به)\s*نام/ },
+  { id: 'land',          label: 'عرصه',           re: /عرصه/ },
+  { id: 'full',          label: 'فول',            re: /(?<![آ-ی])فول(?![آ-ی])/ },
+  { id: 'view',          label: 'ویو',            re: /ویو/ },
+  { id: 'notary',        label: 'محضر',           re: /محضر/ },
+];
+
+// شناسه‌ی برچسب‌های یه متن. «وام به‌روز» حتماً «وام‌دار» هم هست و «تخلیه به‌روز» «تخلیه» هم.
+function extractTags(text){
+  const t = normalizeNumbers(normalizeChars(text || ''));
+  return TAG_DEFS.filter(d => d.re.test(t) && !(d.not && d.not.test(t))).map(d => d.id);
+}
+
+// برچسب‌هایی که نشون داده می‌شن: اگه «وام به‌روز» هست «وام‌دار» جدا نشون داده نمی‌شه (و مشابهش تخلیه)
+function displayTags(ids){
+  const has = new Set(ids || []);
+  return TAG_DEFS.filter(d => has.has(d.id)
+    && !(d.id === 'loan' && has.has('loan_current'))
+    && !(d.id === 'vacant' && has.has('vacant_now')));
+}
+
+function trimSeparatorLines(lines){
+  const hasContent = l => /[\p{L}\p{N}]/u.test(l);
+  let a = 0, b = lines.length;
+  while (a < b && !hasContent(lines[a])) a++;
+  while (b > a && !hasContent(lines[b-1])) b--;
+  return lines.slice(a, b);
+}
+
+// قیمت را عیناً همان‌طور که در متن آمده (مثل 7350 یا 7/350) برمی‌گرداند، به‌اضافه‌ی عددِ
+// معادلش (به میلیون تومان) که فقط برای مرتب‌سازی و آمار استفاده می‌شود، نه برای نمایش.
+function parsePrice(text){
+  text=stripPhoneNumbers(text);
+  const explicit=parseExplicitSafi(text);
+  if(explicit.price!==null)return explicit;
+  const slash = text.match(priceSlashRe);
+  if (slash) return { price: parseInt(slash[1])*1000 + parseInt(slash[2].padEnd(3,'0')), priceText: slash[0].replace(/\s+/g, '') };
+
+  const shortZero = text.match(priceShortZeroRe);
+  if (shortZero) return { price: parseInt(shortZero[1])*1000, priceText: shortZero[0].replace(/\s+/g, '') };
+
+  let flat = null;
+  const re = new RegExp(priceFlatRe.source, 'g');
+  for (const m of text.matchAll(re)) flat = m;
+  if (flat) return { price: parseInt(flat[1]), priceText: flat[1] };
+  return { price: null, priceText: null };
+}
+
+function parseSharedMessagePrice(text){
+  const norm = normalizeNumbers(normalizeChars(text || ''));
+  const m = norm.match(/(?:هر\s*(?:عدد|کدام|کدوم)|هر\s*دو)\s*[:：]?\s*([^\n]{1,40})/i);
+  if (!m) return { price: null, priceText: null };
+  const p=parsePrice(m[1]);
+  if(p.priceText!=null)p.priceText=sourcePriceText(text,p.priceText);
+  return p;
+}
+
+// قیمتِ «تک‌عددی»: بعضی‌ها قیمت رو فقط به‌صورت یه عددِ تنها (۱ یا ۲ رقمی، به میلیارد) توی یه خط
+// می‌نویسن (مثل «8» یا «7») — یعنی ۸ یا ۷ میلیارد = ۸۰۰۰ یا ۷۰۰۰ میلیون. فقط وقتی استفاده می‌شه که
+// هیچ قیمتِ دیگه‌ای (x/xxx یا ۴-۵ رقمی) توی آگهی پیدا نشده باشه، و آخرین خطِ تک‌عددی انتخاب می‌شه.
+function normalizePhone(phone){
+  if (!phone) return null;
+  phone=phone.replace(/[ \t\u00a0-]/g,'');
+  return /^9\d{9}$/.test(phone) ? '0' + phone : phone;
+}
+
+function parseLonePrice(lines){
+  for (let i = lines.length - 1; i >= 0; i--){
+    const m = lines[i].trim().match(/^(\d{1,2})\s*(?:تومان|ت|میلیارد)?$/);
+    if (m && +m[1] > 0) return { price: +m[1]*1000, priceText: m[1] };
+  }
+  return { price: null, priceText: null };
+}
+
+function extractAds(rawText, opts = {}){
+  const records = splitIntoRecords(rawText);
+  const ads = [];
+  for (const rec of records){
+    const joined = rec.lines.join(' ');
+
+    // «خریدار…» فقط وقتی قبل از شروع مشخصات فایل آمده، درخواست خرید است.
+    // footer خریدار بعد از فایل نباید آخرین فایل را حذف کند.
+    const buyerPos = joined.search(buyerRe);
+    const zonePos = joined.search(zoneRe);
+    const blockPos = joined.search(blockRe);
+    const listingPositions = [zonePos, blockPos].filter(x => x >= 0);
+    const firstListingPos = listingPositions.length ? Math.min(...listingPositions) : -1;
+    if (buyerPos >= 0 && (firstListingPos < 0 || buyerPos < firstListingPos)) continue;
+
+    // کوهسار و غدیر دو پروژه‌ی جدا، نه زونی از فاز ۱۱ — پس هیچ‌کدوم از قوانینِ «باید فاز۱۱
+    // باشه» یا «باید عددِ زون داشته باشه» براشون صدق نمی‌کنه؛ خودِ کلمه‌ی مربوطه کافیه.
+    // اگه یه آگهی عجیب هر دو کلمه رو داشت، کوهسار اولویت داره (محتاطانه‌تر از قاطی‌شدنِ دو پروژه‌ست).
+    const isKuhsar = kuhsarRe.test(joined);
+    const isGhadirOnly = !isKuhsar && ghadirOnlyRe.test(joined);
+    const isGhadir = isKuhsar || isGhadirOnly;
+
+    if (!isGhadir){
+      // فقط فاز ۱۱ می‌خواهیم: یا کلمه‌ی زون/مخفف‌هایش آمده، یا صریحاً فاز۱۱ نوشته شده.
+      // اگر صراحتاً فاز دیگری (غیر از ۱۱) نام برده شده، حتی با وجود کلمه‌ی زون، رد کن.
+      const mentionedPhases = [...joined.matchAll(phaseAnyRe)].map(m => m[1]);
+      const mentionsOtherPhase = mentionedPhases.some(p => p !== '11' && p !== 'یازده');
+      const mentionsPhase11 = phase11Re.test(joined);
+      if (mentionsOtherPhase && !mentionsPhase11) continue;
+    }
+
+    const zm = joined.match(zoneRe);
+    if (!isGhadir && !zm) continue;   // بدون شماره‌ی زون نمی‌توان رکورد ساخت، مگر کوهسار/غدیر باشد
+    // بلوک هم مثل طبقه اختیاریه: بعضی آگهی‌ها بلوک رو ذکر نمی‌کنن؛ چنین آگهی‌ای رد نمی‌شه،
+    // فقط توی «انتخاب دستی» (که بر اساس بلوک فیلتر می‌کنه) نشون داده نمی‌شه، در اکسپلور هست
+    const bm = joined.match(blockRe);
+
+    const fm = joined.match(floorRe); const phm = rec.lines.join('\n').match(phoneRe);
+    // همکف عدد ندارد؛ اگر عدد طبقه پیدا نشد ولی کلمه‌ی «همکف» بود، طبقه = ۰
+    const floor = fm ? +fm[1] : (groundFloorRe.test(joined) ? 0 : null);
+    let { price, priceText } = parsePrice(rec.lines.join('\n'));
+    if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
+    if(priceText!=null)priceText=sourcePriceText(rec.raw,priceText);
+    let direction = null;
+    for (const [re,label] of dirMap){ if (re.test(joined)){ direction = label; break; } }
+    const zoneVal = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : +zm[1]);
+    ads.push({ zone: zoneVal, block: bm?+bm[1]:null, floor, price, priceText, phone: phm?normalizePhone(phm[1]):null, direction, raw: rec.raw, tags: extractTags(joined), _blockIndex: rec.blockIndex });
+  }
+
+  // برای یک پیام واقعی (ربات/Operator) کل پیام یک فرستنده است؛ در پیست دستی ممکن است
+  // چند پیام مستقل کنار هم باشند، پس پیش‌فرض محافظه‌کارانه همان گروه‌بندیِ blockIndex است.
+  if (opts.sharedPhone){
+    const normAll = normalizeNumbers(normalizeChars(rawText || ''));
+    const allPhones = normAll.match(new RegExp(phoneRe.source,'g')) || [];
+    const distinctPhones = [...new Set(allPhones.map(normalizePhone))];
+    if (distinctPhones.length === 1){
+      for (const ad of ads){ if (!ad.phone) ad.phone = distinctPhones[0]; }
+    }
+  } else {
+    const byBlock = new Map();
+    for (const ad of ads){
+      if (!byBlock.has(ad._blockIndex)) byBlock.set(ad._blockIndex, []);
+      byBlock.get(ad._blockIndex).push(ad);
+    }
+    for (const group of byBlock.values()){
+      const distinctPhones = [...new Set(group.map(a => a.phone).filter(Boolean))];
+      if (distinctPhones.length === 1){
+        for (const ad of group){ if (!ad.phone) ad.phone = distinctPhones[0]; }
+      }
+    }
+  }
+
+  // قیمتِ مشترک را فقط وقتی caller صریحاً می‌گوید rawText یک پیام واحد است، سراسری پخش می‌کنیم.
+  // در پیست دستی، برای جلوگیری از نشت قیمت بین چند پیام، فقط همان blockIndex اعمال می‌شود.
+  if (opts.sharedPrice || opts.sharedPhone){
+    const shared = parseSharedMessagePrice(rawText);
+    if (shared.price != null){
+      for (const ad of ads) if (ad.price == null){ ad.price = shared.price; ad.priceText = shared.priceText; }
+    }
+  } else {
+    const priceByBlock = new Map();
+    for (const rec of records){
+      const p = parseSharedMessagePrice(rec.lines.join('\n'));
+      if (p.price != null) priceByBlock.set(rec.blockIndex, p);
+    }
+    for (const ad of ads){
+      const p = priceByBlock.get(ad._blockIndex);
+      if (ad.price == null && p){ ad.price = p.price; ad.priceText = p.priceText; }
+    }
+  }
+
+  for (const ad of ads) delete ad._blockIndex;
+  return ads;
+}
+
+// پیام‌هایی که تقاضای خریدار هستند (نه فایل فروش) را جدا برمی‌گرداند — مستقل از زون/فاز،
+// چون خریدار می‌تواند اصلاً به فاز یا زونی اشاره نکرده باشد یا حتی فاز۱۱ را هم نام ببرد.
+function extractBuyerRequests(rawText){
+  const records = splitIntoRecords(rawText);
+  const requests = [];
+  for (const rec of records){
+    const joined = rec.lines.join(' ');
+    if (!buyerRe.test(joined)) continue;
+    const phm = rec.lines.join('\n').match(phoneRe);
+    requests.push({ text: rec.raw, phone: phm ? normalizePhone(phm[1]) : null });
+  }
+  return requests;
+}
+
+// تطبیقِ خودکار: متنِ خامِ هر «خواهان» رو عیناً مثلِ یه آگهی می‌خونه تا زون و سقفِ قیمتِ
+// موردنظرش رو (اگه توی متنش اومده باشه) حدس بزنه — چون فعلاً ساختاری ذخیره نشده، فقط متنه.
+function buyerCriteria(b){
+  // خریدارهایی که رباتِ بله ذخیره کرده معیارشون (zones/maxPrice) از قبل توی خودِ سند هست
+  if (b.criteria && Array.isArray(b.criteria.zones)){
+    return { zones: b.criteria.zones.map(String), maxPrice: b.criteria.maxPrice == null ? null : b.criteria.maxPrice };
+  }
+  const joined = b.text || '';
+  const isKuhsar = kuhsarRe.test(joined);
+  const isGhadirOnly = !isKuhsar && ghadirOnlyRe.test(joined);
+  const zm = joined.match(zoneRe);
+  const zone = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : (zm ? +zm[1] : null));
+  const { price } = parsePrice(joined);
+  return { zones: zone === null ? [] : [String(zone)], maxPrice: price };
+}
+
+// فایلِ تازه‌ثبت‌شده رو با خواهان‌های ذخیره‌شده مقایسه می‌کنه: اگه خواهان زون(هایی) مشخص کرده باشه
+// باید با زونِ فایل یکی باشه، و اگه سقفِ قیمتی مشخص کرده باشه، قیمتِ فایل نباید ازش بیشتر باشه.
+// خواهانی که هیچ زون/قیمتی توی متنش نیست، برای جلوگیری از شلوغیِ بی‌فایده نادیده گرفته می‌شه.
+function findMatchingBuyers(ad){
+  return allBuyers.filter(b => {
+    const c = buyerCriteria(b);
+    if (!c.zones.length && c.maxPrice === null) return false;
+    if (c.zones.length && !c.zones.includes(String(ad.zone))) return false;
+    if (c.maxPrice != null && ad.price != null && ad.price > c.maxPrice) return false;
+    return true;
+  });
+}
+
+// برای یه دسته آگهیِ تازه‌ذخیره‌شده، خلاصه‌ی خواهان‌های مچ‌شده رو به‌صورت HTML برمی‌گردونه (یا رشته‌ی خالی).
+function matchedBuyersSummaryHtml(ads){
+  const matchedByBuyerId = new Map();
+  for (const ad of ads){
+    for (const b of findMatchingBuyers(ad)){
+      if (!matchedByBuyerId.has(b.id)) matchedByBuyerId.set(b.id, b);
+    }
+  }
+  if (!matchedByBuyerId.size) return '';
+  const rows = [...matchedByBuyerId.values()].map(b =>
+    `<div style="padding:6px 10px; background:var(--bg); border:1px solid #b0503f; border-radius:8px; margin-top:6px; font-size:.78rem;">${b.phone ? esc(b.phone) : 'بدون شماره'} — ${esc(buyerSnippet(b.text))}</div>`
+  ).join('');
+  return `<p class="hint" style="margin-top:12px; color:var(--brass-400);">🙋 ${matchedByBuyerId.size} خواهان شاید به این فایل(ها) علاقه داشته باشن:</p>${rows}`;
+}
+
+
+
+async function quickAdd(){
+  if (!db) return;
+  const zone = parseInt(document.getElementById('fZone').value);
+  const block = parseInt(document.getElementById('fBlock').value);
+  const typedPrice = normalizeNumbers(document.getElementById('fPrice').value).trim();
+  const parsed = parsePrice(typedPrice);
+  const price = parsed.price ?? (parseInt(typedPrice) || null);
+  const priceText = parsed.priceText ?? (typedPrice || null);
+  const phone = normalizeNumbers(document.getElementById('fPhone').value).trim() || null;
+  if (!zone || zone<1 || zone>5 || !block){ alert('زون (۱ تا ۵) و بلوک الزامی‌ست.'); return; }
+  const photoFile = document.getElementById('fPhotoFile').files[0] || null;
+  const videoFile = document.getElementById('fVideoFile').files[0] || null;
+  try {
+    const extra = await uploadListingMedia(photoFile, videoFile);
+    await db.collection('listings').add({ zone, block, floor:null, direction:null, price, priceText, phone, ...extra, status:null, archived:false, createdAt:new Date().toISOString() });
+    const matches = findMatchingBuyers({ zone, price });
+    if (matches.length){
+      alert(`🙋 ${matches.length} خواهان شاید به این فایل علاقه داشته باشن:\n` + matches.map(b => (b.phone || 'بدون شماره')).join('\n'));
+    }
+    ['fZone','fBlock','fPrice','fPhone','fPhotoFile','fVideoFile'].forEach(id => document.getElementById(id).value = '');
+  } catch (e) {
+    alert(e && e.message === 'no-assets' ? 'امکانِ آپلودِ عکس/ویدیو الان در دسترس نیست.' : 'ذخیره نشد — این حساب اجازه‌ی ویرایش این صفحه را ندارد.');
+  }
+}
+
+
+
+
+
+// نشانِ رنگیِ وضعیتِ فایل روی کارت/جزئیات؛ وقتی وضعیتی ثبت نشده (روالِ سابق) هیچ‌چی نشون داده نمی‌شه.
+function statusBadgeHtml(l){
+  if (!l.status) return '';
+  const cls = l.status === 'فروخته شد' ? 'status-sold' : (l.status === 'رزرو شد' ? 'status-reserved' : 'status-negotiating');
+  return `<span class="status-badge ${cls}">${esc(l.status)}</span>`;
+}
+
+function relTime(iso){
+  if (!iso) return '-';
+  const diff = (Date.now() - new Date(iso).getTime())/1000;
+  if (diff < 60) return 'چند لحظه پیش';
+  if (diff < 3600) return Math.floor(diff/60)+' دقیقه پیش';
+  if (diff < 86400) return Math.floor(diff/3600)+' ساعت پیش';
+  return Math.floor(diff/86400)+' روز پیش';
+}
+
+// ---------------------------------------------------------------------
+// چرخه‌ی عمرِ فایل: «آخرین تأیید» = تازه‌ترین باری که همین فایل (هم‌کلید) دیده/آپلود شده؛ پست‌شدنِ
+// دوباره یعنی هنوز موجوده. اگه از آخرین تأیید STALE_DAYS روز گذشته و وضعیتی (رزرو/فروخته) هم نداره،
+// «احتمالاً قدیمی» حساب می‌شه. فقط نشونه‌ست؛ چیزی خودکار حذف یا آرشیو نمی‌شه.
+// ---------------------------------------------------------------------
+const STALE_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+let freshOnly = false;
+
+function lastSeenOf(l){ return l.lastSeen || l.createdAt || null; }
+function daysSince(iso, nowMs){
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  return isNaN(t) ? null : Math.max(0, Math.floor(((nowMs == null ? Date.now() : nowMs) - t) / DAY_MS));
+}
+function isStale(l, nowMs){
+  if (l.status) return false;   // رزرو/فروخته/مذاکره: وضعیتش مشخصه، «قدیمی» نیست
+  const d = daysSince(lastSeenOf(l), nowMs);
+  return d !== null && d >= STALE_DAYS;
+}
+function matchesFresh(l){ return !freshOnly || !isStale(l); }
+function staleBadgeHtml(l){
+  return isStale(l) ? `<span class="stale-badge" title="بیش از ${STALE_DAYS} روز از آخرین تأیید گذشته">⏳ احتمالاً قدیمی</span>` : '';
+}
+// خطِ زمانِ کارت: فایلِ چندبارآپلودشده «اولین بار / آخرین تأیید» رو نشون می‌ده، وگرنه همون زمانِ ساده
+function timeLineHtml(l){
+  if ((l.uploadCount || 1) > 1 && l.lastSeen && l.lastSeen !== l.createdAt)
+    return `<div class="time">اولین بار ${relTime(l.createdAt)} · آخرین تأیید ${relTime(l.lastSeen)}</div>`;
+  return `<div class="time">${relTime(l.createdAt)}</div>`;
+}
+
+// یادآوریِ پیگیری («زنگ بزن ببین هنوز هست؟»): ساعتِ ۱۰ صبحِ تهران، N روز بعد
+function followUpTime(days, nowMs){
+  const base = tehranMidnightTimestamp(-days);
+  const t = base + 10 * 60 * 60 * 1000;
+  return t > (nowMs == null ? Date.now() : nowMs) ? t : (nowMs == null ? Date.now() : nowMs) + 60 * 60 * 1000;
+}
+function followUpLabel(l){
+  const parts = [zoneLabel(l.zone)];
+  if (l.block != null) parts.push('بلوک ' + l.block);
+  if (floorLabel(l.floor)) parts.push('طبقه ' + floorLabel(l.floor));
+  return 'پیگیری: ' + parts.join(' · ') + ' — هنوز هست؟' + (l.phone ? ' ' + l.phone : '');
+}
+function addFollowUp(id, days){
+  const l = allListings.find(x => String(x.id) === String(id));
+  if (!l || !db) return;
+  if (!alarmsLoaded){ alert('هنوز یادآوری‌ها از سرور نیومدن؛ چند ثانیه بعد دوباره امتحان کن.'); return; }
+  const time = new Date(followUpTime(days)).toISOString();
+  alarms = [...alarms, { id: 'al' + Date.now() + Math.random().toString(36).slice(2, 6), time, label: followUpLabel(l), firedAt: null, contactId: null, dealId: null }];
+  addNotificationEntry('alarm', '⏰ یادآوریِ پیگیری برای ' + formatAlarmTime(time) + ' تنظیم شد.');
+  persistAlarms(); renderAlarms();
+  const box = document.getElementById('followUpDone');
+  if (box) box.textContent = '✅ یادآوری تنظیم شد: ' + formatAlarmTime(time);
+}
+function esc(v){
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// قیمت دقیقاً به همان شکلی که در متن اصلی نوشته شده؛ برای فایل‌های قدیمی که متنِ قیمت ندارند همان عدد.
+function priceShown(l){ return l.priceText || ''; }
+
+// ---------------------------------------------------------------------
+// مقایسه‌ی قیمت با «بلوک»: برای هر فایل، میانه‌ی قیمتِ بقیه‌ی واحدهای هم‌زون و هم‌بلوک (فعال، بدون
+// تکرار) حساب می‌شه. هر «واحد» یه‌بار شمرده می‌شه (زون+بلوک+طبقه+جهت؛ اگه طبقه نامشخص بود خودِ
+// آگهی) و قیمتِ تازه‌ترینِ همون واحد ملاکه. با کمتر از ۳ واحدِ دیگه، مقایسه نشون داده نمی‌شه.
+// تقریبیه: متراژ و طبقه توی متن‌ها ثابت نیست، پس واحدهای بلوک کاملاً هم‌ارز نیستن.
+// ---------------------------------------------------------------------
+const CMP_MIN_UNITS = 3;      // حداقلِ واحدِ دیگه برای مقایسه
+const CMP_SHOW_PCT = 5;       // اختلافِ کمتر از این درصد «نزدیکِ میانه» حساب می‌شه و برچسب نمی‌گیره
+let _blockStatsFor = null, _blockStats = null;
+
+function unitId(l){
+  return l.floor != null ? [l.zone, l.block, l.floor, l.direction || ''].join('|') : 'd:' + dedupKey(l);
+}
+
+function getBlockStats(){
+  if (_blockStatsFor === allListings && _blockStats) return _blockStats;
+  const latest = new Map();   // unitId → {price, t, zoneBlock}
+  for (const l of allListings){
+    if (l.archived || l.block == null || !(l.price > 0)) continue;
+    const id = unitId(l); const t = String(l.createdAt || '');
+    const cur = latest.get(id);
+    if (!cur || t > cur.t) latest.set(id, { id, price: l.price, t, zb: l.zone + '|' + l.block });
+  }
+  const byBlock = new Map();
+  for (const u of latest.values()){
+    if (!byBlock.has(u.zb)) byBlock.set(u.zb, []);
+    byBlock.get(u.zb).push(u);
+  }
+  _blockStatsFor = allListings; _blockStats = byBlock;
+  return byBlock;
+}
+
+function medianOf(nums){
+  const a = [...nums].sort((x, y) => x - y); const m = a.length >> 1;
+  return a.length % 2 ? a[m] : (a[m-1] + a[m]) / 2;
+}
+
+// قیمتِ میلیونی → همون قالبی که توی آگهی‌ها نوشته می‌شه (6250 → «6/250»)
+function fmtMillions(n){
+  const r = Math.round(n);
+  return r >= 1000 ? Math.floor(r / 1000) + '/' + String(r % 1000).padStart(3, '0') : String(r);
+}
+
+function priceVsBlock(l){
+  if (l.archived || l.block == null || !(l.price > 0)) return null;
+  const units = getBlockStats().get(l.zone + '|' + l.block) || [];
+  const me = unitId(l);
+  const others = units.filter(u => u.id !== me).map(u => u.price);
+  if (others.length < CMP_MIN_UNITS) return null;
+  const median = medianOf(others);
+  const pct = Math.round((l.price - median) / median * 100);
+  return { pct, median, min: Math.min(...others), max: Math.max(...others), n: others.length };
+}
+
+function cmpBadgeHtml(l){
+  const c = priceVsBlock(l);
+  if (!c || Math.abs(c.pct) < CMP_SHOW_PCT) return '';
+  const cheap = c.pct < 0;
+  return `<div class="meta cmp ${cheap ? 'cmp-low' : 'cmp-high'}">📊 ${Math.abs(c.pct)}٪ ${cheap ? 'ارزون‌تر' : 'گران‌تر'} از میانه‌ی بلوک</div>`;
+}
+
+function cmpDetailHtml(l){
+  const c = priceVsBlock(l);
+  if (!c) return '';
+  const rel = Math.abs(c.pct) < CMP_SHOW_PCT ? 'نزدیکِ میانه' : (c.pct < 0 ? `${-c.pct}٪ ارزون‌تر از میانه` : `${c.pct}٪ گران‌تر از میانه`);
+  return `<div class="dup-note" style="border-color:var(--line);">📊 مقایسه با بلوک ${esc(l.block)}: <b>${rel}</b><br>
+    میانه ${fmtMillions(c.median)} · کمترین ${fmtMillions(c.min)} · بیشترین ${fmtMillions(c.max)} (${c.n} واحدِ دیگه)<br>
+    <span style="opacity:.7;font-size:.78em;">تقریبی است؛ متراژ توی مقایسه نیست.</span></div>`;
+}
+
+// طبقه‌ی همکف عدد صفر است؛ همه‌جا به‌جای «۰» (که با «نامشخص» قاطی می‌شه) «همکف» نشون داده می‌شه.
+// باگ قبلی: کدهایی مثل `l.floor ? ... : ''` چون 0 در جاوااسکریپت falsy است، طبقه‌ی همکف را
+// اصلاً نشون نمی‌دادند؛ همه‌جا باید از همین تابع (یا چک صریح null/undefined) استفاده شود.
+function floorLabel(floor){
+  if (floor === null || floor === undefined) return null;
+  return floor === 0 ? 'همکف' : String(floor);
+}
+
+// نمایشِ «زون X» برای زون‌های عددیِ فاز ۱۱، و اسمِ خودِ پروژه برای کوهسار/غدیر (دو پروژه‌ی جدا).
+function zoneLabel(zone){
+  if (zone === 'kuhsar') return 'کوهسار';
+  if (zone === 'ghadir') return 'غدیر';
+  return 'زون ' + zone;
+}
+
+// کلید تشخیص «فایل تکراری»: اگر زون/بلوک/طبقه/قیمت/تلفن با هم یکی باشند، همان فایل دوباره وارد شده.
+function dedupKey(l){
+  return [l.zone ?? 'x', l.block ?? 'x', l.floor ?? 'x', l.direction ?? 'x', l.price ?? 'x', l.phone ?? 'x'].join('|');
+}
+
+// آگهی‌هایی که سرویسِ خودکارِ بله نوشته، توی دیتابیسِ خودِ این صفحه (db) وجود ندارن — پس هیچ
+// دکمه‌ی ویرایش/حذف/تغییرِ وضعیتی نباید روشون کار کنه، فقط نمایشِ (read-only) دارن.
+function isBaleListing(l){
+  return !!(l && (l.source === 'bale' || l.source === 'operator'));
+}
+function isExternalListingId(id){
+  const s = String(id || '');
+  return s.startsWith('bale_') || s.startsWith('operator_');
+}
+
+// شمارشِ هر کلیدِ تکراری در یک لیست (برای هشدار موقع پیست و برای جدول مدیریت)
+function countDupKeys(listings){
+  const counts = {};
+  for (const l of listings){ const k = dedupKey(l); counts[k] = (counts[k]||0) + 1; }
+  return counts;
+}
+
+// چند رکوردِ یکسان (تکراری) را به یک «گروه» تبدیل می‌کند: نماینده‌ی گروه قدیمی‌ترین آپلود است
+// (متن اصلی و زمان ثبتش)، و تعداد دفعات آپلود و زمان هر آپلود کنارش نگه داشته می‌شود.
+// هیچ چیزی از دیتابیس حذف نمی‌شود؛ فقط برای نمایش یکی شمرده می‌شوند.
+// Archived publication records are metadata only; they never become live cards.
+// Exclude any archived ID still present in live listings to avoid double counting.
+let publicationHistory = [];
+let publicationUnsubscribe = null, publicationOwner = null, publicationGeneration = 0;
+function syncPublicationListener(){
+  const owner = db && canEdit && userId ? userId : null;
+  if (owner === publicationOwner && (publicationUnsubscribe || !owner)) return;
+  const generation = ++publicationGeneration;
+  if (publicationUnsubscribe) publicationUnsubscribe();
+  publicationUnsubscribe = null;
+  publicationOwner = owner;
+  publicationHistory = [];
+  listingViewCache = null;
+  if (!owner) { scheduleListingRender(); return; }
+  publicationUnsubscribe = db.collection('listing_publications').onSnapshot(snap => {
+    if (generation !== publicationGeneration) return;
+    publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
+    listingViewCache = null;
+    scheduleListingRender();
+  }, err => {
+    if (generation !== publicationGeneration) return;
+    publicationUnsubscribe = null;
+    publicationHistory = [];
+    listingViewCache = null;
+    scheduleListingRender();
+    console.warn('Publication history unavailable:', err);
+  });
+}
+// Build publication lookup ONCE per grouping. Former code scanned every live
+// listing and every publication record for each individual property card (O(N²)).
+function createPublicationLookup(){
+  const liveIds = new Set(allListings.map(l => String(l.id)));
+  const byKey = new Map();
+  for (const h of publicationHistory){
+    if (!byKey.has(h.identityKey)) byKey.set(h.identityKey, []);
+    byKey.get(h.identityKey).push(h);
+  }
+  return { liveIds, byKey };
+}
+function archivedPublicationsFor(docs, lookup){
+  if (!publicationHistory.length || !docs.length) return [];
+  const key = dedupKey(docs[0]);
+  const index = lookup || createPublicationLookup();
+  // Similar listing details are not proof that Bale and WhatsApp refer to
+  // the same property. Only attach historical events across sources when
+  // both sides carry the same explicit stable propertyId.
+  const sourceOf = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+  const groupSources = new Set(docs.map(sourceOf));
+  return (index.byKey.get(key) || []).filter(h => {
+    if (index.liveIds.has(String(h.originalId))) return false;
+    const sameSource = groupSources.has(sourceOf(h));
+    if (!sameSource) {
+      const id = typeof h.propertyId === 'string' ? h.propertyId.trim().toLowerCase() : '';
+      if (!id || !docs.some(d => typeof d.propertyId === 'string' && d.propertyId.trim().toLowerCase() === id)) return false;
+      if (h.zone != null && docs[0].zone != null && String(h.zone) !== String(docs[0].zone)) return false;
+      if (h.block != null && docs[0].block != null && String(h.block) !== String(docs[0].block)) return false;
+    }
+    return true; // identityKey already matched by the index
+  });
+}
+function withPublicationHistory(group, docs, lookup){
+  const history = archivedPublicationsFor(docs, lookup);
+  if (!history.length) return group;
+  const count = history.reduce((n,h) => n + Math.max(1, Number(h.uploadCount || 1)), group.uploadCount);
+  const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
+  const firstSeen = [group.createdAt, ...history.map(h => h.createdAt)].filter(Boolean).sort()[0] || group.createdAt;
+  const lastSeen = [group.lastSeen, ...history.map(h => h.lastSeen || h.createdAt)].filter(Boolean).sort().pop() || group.lastSeen;
+  return { ...group, firstPublishedAt: firstSeen, lastSeen, uploadCount: count, uploads: times };
+}
+function buildGroup(docs){
+  const sorted = [...docs].sort((a,b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const first = sorted[0];
+  const withRaw = sorted.find(d => d.raw);
+  const withPriceText = sorted.find(d => d.priceText);
+  const withPhoto = sorted.find(d => d.photoUrl);
+  const withVideo = sorted.find(d => d.videoUrl);
+  const withStatus = [...sorted].reverse().find(d => d.status);
+  const last = sorted[sorted.length - 1];
+  const sources = [...new Set(sorted.flatMap(d => Array.isArray(d.sources) ? d.sources : [d.source === 'operator' ? 'whatsapp' : d.source]).filter(Boolean))];
+  const uploadCount = sorted.reduce((n,d) => n + Math.max(1, Number(d.uploadCount || 1)), 0);
+  const seenTimes = sorted.flatMap(d => Array.isArray(d.uploads) && d.uploads.length ? d.uploads : [d.createdAt]).filter(Boolean);
+  const lastSeen = sorted.map(d => d.lastSeen || d.createdAt).filter(Boolean).sort().pop() || last.createdAt || first.createdAt;
+  return { ...first, lastSeen, raw: withRaw ? withRaw.raw : '', priceText: withPriceText ? withPriceText.priceText : null,
+           photoUrl: withPhoto ? withPhoto.photoUrl : null, videoUrl: withVideo ? withVideo.videoUrl : null,
+           status: withStatus ? withStatus.status : null, sources,
+           uploadCount, uploads: seenTimes };
+}
+function groupListings(list){
+  const map = new Map();
+  for (const l of list){
+    // A semantic match is not enough to merge independent source records.
+    // Keep source-separated cards until a trusted shared property ID exists.
+    const source = l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+    const k = source + ':' + dedupKey(l);
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push(l);
+  }
+  const lookup = publicationHistory.length ? createPublicationLookup() : null;
+  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs, lookup));
+}
+
+function repetitionBadge(count){
+  const n = Math.max(1, Number(count) || 1);
+  if(n >= 7) return '<span class="dup-badge" style="background:#b91c1c;color:#fff">پرتکرار</span>';
+  if(n >= 3) return '<span class="dup-badge" style="background:#facc15;color:#352600">تکرار</span>';
+  return '<span class="dup-badge" style="background:#16a34a;width:12px;height:12px;min-width:12px;padding:0;border-radius:50%;box-sizing:border-box" role="img" aria-label="کمتر از سه بار انتشار"></span>';
+}
+function listingCardHtml(l){
+  const n = l.uploadCount || 1;
+  const dupBadge = repetitionBadge(n);
+  const mediaBadge = (l.photoUrl || l.videoUrl)
+    ? `<span class="media-badge">${l.photoUrl ? '📷' : ''}${l.videoUrl ? '🎥' : ''}</span>` : '';
+  const srcs = new Set([...(Array.isArray(l.sources)?l.sources:[]), l.source === 'operator' ? 'whatsapp' : l.source].filter(Boolean));
+  const baleBadge = [...srcs].map(s => s === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : (s === 'whatsapp' ? `<span class="bale-badge">📱 واتساپ</span>` : '')).join('');
+  const dropBadge = l.priceDrop ? `<span class="drop-badge">📉 کاهش قیمت</span>` : '';
+  const price = priceShown(l);
+  const saved = savedListingIds.has(l.id);
+  const dial = String(l.phone || '').replace(/[^0-9+]/g, '');
+  const callable = /^\+?[0-9]{7,15}$/.test(dial);
+  return `<div class="u-card" onclick="showDetail('${esc(l.id)}')">
+      <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')" aria-label="${saved ? 'حذف از ذخیره‌ها' : 'ذخیره فایل'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
+      <div class="u-card-body">
+      <h3>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'} ${dupBadge}${mediaBadge}${baleBadge}${dropBadge}${staleBadgeHtml(l)}${statusBadgeHtml(l)}</h3>
+      <div class="meta">${floorLabel(l.floor)?('طبقه '+floorLabel(l.floor)+' · '):''}${l.area?('متراژ '+esc(l.area)+' · '):''}${l.rooms?('اتاق '+esc(l.rooms)+' · '):''}${esc(l.direction||'')}</div>
+      ${price ? `<div class="price">💰 ${esc(price)}</div>` : ''}
+      ${cmpBadgeHtml(l)}
+      ${tagsHtml(l)}
+      ${l.phone ? `<div class="phone">📞 ${esc(l.phone)}</div>` : ''}
+      <div class="listing-actions">
+        ${callable ? `<a class="listing-action listing-call" href="tel:${esc(dial)}" onclick="event.stopPropagation()">☎ تماس</a>` : ''}
+      </div>
+      ${timeLineHtml(l)}</div></div>`;
+}
+
+// Conservative, local-only evidence from the original ad text.
+// Missing or ambiguous features are omitted, never guessed.
+function detailTextFeatures(raw){
+  const text=String(raw||'').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک')
+    .replace(/[‌‍]/g,' ').replace(/[۰-۹٠-٩]/g,ch=>{
+      const fa='۰۱۲۳۴۵۶۷۸۹',ar='٠١٢٣٤٥٦٧٨٩';
+      return String(fa.includes(ch)?fa.indexOf(ch):ar.indexOf(ch));
+    });
+  const result=[];
+  const presence=[
+    ['پارکینگ',/پارکینگ|پاركينگ/i],
+    ['انباری',/انباری/i],
+    ['آسانسور',/آسانسور/i],
+    ['بالکن',/بالکن|تراس/i]
+  ];
+  for(const [label,re] of presence){
+    const hits=[...text.matchAll(new RegExp(re.source,'gi'))];
+    if(!hits.length)continue;
+    let yes=false,no=false;
+    for(const hit of hits){
+      const before=text.slice(Math.max(0,hit.index-22),hit.index);
+      const after=text.slice(hit.index+hit[0].length,hit.index+hit[0].length+18);
+      const neg=/(?:بدون|فاقد|ندارد|نداره|نیست|نمیباشد|نمی باشد)\s*$/.test(before)||
+        /^\s*(?:ندارد|نداره|نیست|نمیباشد|نمی باشد)/.test(after);
+      if(neg)no=true;else yes=true;
+    }
+    if(yes!==no)result.push([label,yes?'دارد':'ندارد']);
+  }
+  const deed=text.match(/سند\s*(?:تک\s*برگ|شش\s*دانگ|قولنامه\s*ای|قولنامه‌ای|عرصه\s*و\s*اعیان)/i);
+  if(deed)result.push(['سند',deed[0].replace(/^سند\s*/,'').trim()]);
+  const years=[...text.matchAll(/(?:سال\s*ساخت|ساخت)\s*[:：]?\s*(13\d{2}|14\d{2})\b/g)].map(m=>m[1]);
+  if(years.length && years.every(y=>y===years[0]))result.push(['سال ساخت',years[0]]);
+  if(/(?:فروش\s*فوری|فوری\s*فروش|فایل\s*فوری)/.test(text))result.push(['فروش','فوری']);
+  if(/(?:قابل\s*معاوضه|معاوضه\s*می\s*شود|معاوضه\s*دارد)/.test(text))result.push(['معاوضه','ذکر شده']);
+  if(/(?:واحد\s*تخلیه|ملک\s*تخلیه|تخلیه\s*است)/.test(text))result.push(['وضعیت','تخلیه']);
+  if(/مستاجر\s*دارد|مستأجر\s*دارد/.test(text)&&!result.some(([k])=>k==='وضعیت'))result.push(['وضعیت','مستأجر دارد']);
+  if(/کابینت\s*MDF/i.test(text))result.push(['کابینت','MDF']);
+  if(/پکیج\s*(?:دارد|نصب|فعال)/.test(text))result.push(['پکیج','دارد']);
+  return result;
+}
+function detailFeaturesHtml(raw){
+  const features=detailTextFeatures(raw);
+  if(!features.length)return '';
+  return '<section class="detail-feature-section"><h3>✧ ویژگی‌های بیشتر</h3><div class="detail-feature-grid">'+
+    features.map(([label,value])=>'<div class="detail-feature"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join('')+
+    '</div></section>';
+}
+function showDetail(id){
+  const doc = allListings.find(item => String(item.id) === String(id));
+  if (!doc) return;
+  const reviewButton=document.getElementById('propertyReviewOpenButton');
+  // Only a trusted explicit source/document identifier can select a history
+  // event. Similar address, price or phone must never select another unit.
+  const event=publicationHistory.find(h=>String(h.originalId)===String(doc.id)) ||
+    publicationHistory.find(h=>String(h.id)===String(doc.id));
+  reviewButton.classList.toggle('hidden',!canEdit || !event);
+  reviewButton.dataset.publicationId=event ? String(event.id) : '';
+
+  // Detail view must use the same source boundary as the listing cards.
+  // Similar Bale/WhatsApp attributes alone do not prove a shared property.
+  const sourceOfDetail = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+  const same = allListings.filter(d => sourceOfDetail(d) === sourceOfDetail(doc) &&
+    dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
+  const g = withPublicationHistory(buildGroup(same), same);
+  const price = priceShown(g);
+  const uploadsHtml = g.uploadCount > 1
+    ? `<div class="dup-note">🔁 این فایل ${g.uploadCount} بار آپلود شده:<ul>${g.uploads.slice(0,12).map(t => `<li>${relTime(t)}</li>`).join('')}</ul></div>` : '';
+  document.getElementById('detailBody').innerHTML = `
+    <section class="pff-detail-card">
+      <div class="pff-detail-hero">
+        ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="تصویر ملک" decoding="async">` : ''}
+        <div><span class="pff-detail-kind">فایل ملکی</span><h2>${esc(zoneLabel(g.zone))} · بلوک ${esc(g.block ?? 'نامشخص')}</h2>${statusBadgeHtml(g)}
+        ${price ? `<div class="pff-detail-price">قیمت: ${esc(price)}</div>` : ''}
+        ${doc.priceDrop ? `<div>کاهش قیمت: ${esc(doc.priceDrop.fromText)} ← ${esc(doc.priceDrop.toText)}</div>` : ''}</div>
+      </div>
+      <div class="pff-detail-specs">${[['تعداد خواب',g.rooms],['متراژ',g.area],['جهت',g.direction],['طبقه',floorLabel(g.floor)]].map(([label,value])=>`<div><small>${label}</small><b>${esc(value ?? '—') || '—'}</b></div>`).join('')}</div>
+      ${g.videoUrl ? `<video src="${esc(g.videoUrl)}" controls preload="none" style="width:100%;border-radius:12px"></video>` : ''}
+    </section>
+    <section class="pff-detail-card"><h3>توضیحات ملک</h3><pre class="raw-text" id="detailRaw"></pre></section>
+    ${g.phone ? `<section class="pff-detail-card"><h3>اطلاعات تماس</h3><div class="pff-detail-actions"><a href="tel:${esc(g.phone)}">تماس با مالک</a><b dir="ltr">${esc(g.phone)}</b><button type="button" onclick="copyDetailPhone(this)" data-phone="${esc(g.phone)}">کپی شماره</button></div></section>` : ''}
+    ${detailFeaturesHtml(g.raw || doc.raw)}
+    ${cmpDetailHtml(doc)}
+    ${isStale(g) ? `<div class="dup-note">⏳ از آخرین تأیید این فایل ${daysSince(lastSeenOf(g))} روز گذشته؛ شاید دیگه موجود نباشه.</div>` : ''}
+    <div class="detail-label">یادآوریِ پیگیری (زنگ بزن ببین هنوز هست؟)</div>
+    <div class="followup">
+      <button type="button" onclick="addFollowUp('${esc(g.id)}', 1)">فردا</button>
+      <button type="button" onclick="addFollowUp('${esc(g.id)}', 3)">۳ روز بعد</button>
+      <button type="button" onclick="addFollowUp('${esc(g.id)}', 7)">هفته‌ی بعد</button>
+    </div>
+    <div class="hint" id="followUpDone"></div>
+    ${uploadsHtml}
+    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" aria-pressed="${savedListingIds.has(g.id)}" onclick="toggleSaveListing('${esc(g.id)}');this.setAttribute('aria-pressed',String(savedListingIds.has('${esc(g.id)}')));this.textContent=savedListingIds.has('${esc(g.id)}')?'ذخیره شد':'ذخیره'">${savedListingIds.has(g.id)?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
+  // متن اصلی با textContent گذاشته می‌شود تا هر چیزی داخلش بود به‌صورت متن ساده نمایش داده شود
+  document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
+  document.getElementById('detailModal').classList.remove('hidden');
+}
+async function copyDetailPhone(button){try{await navigator.clipboard.writeText(button.dataset.phone);button.textContent='کپی شد';}catch(_){showToast('کپی شماره ممکن نشد');}}
+function openPropertyReviewFromDetail(){
+  const id=document.getElementById('propertyReviewOpenButton').dataset.publicationId;
+  openPropertyReview(id);
+}
+function closeDetail(){ document.getElementById('detailModal').classList.add('hidden'); }
+
+// Admin review is deliberately manual; the second event must be inspected.
+let propertyReviewFirstId = null, propertyReviewCandidate = null;
+// Set by deployment before the app loads; never hardcode a guessed server URL.
+// Example: window.PARDIS_ADMIN_API_ORIGIN = 'https://trusted-api.example';
+function propertyLinkApiOrigin(){
+  const raw=window.PARDIS_ADMIN_API_ORIGIN;
+  if(typeof raw!=='string' || !raw.trim())return '';
+  try{
+    const url=new URL(raw.trim());
+    if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash ||
+       url.pathname!=='/' || url.origin!==raw.trim().replace(/\/$/,''))return '';
+    return url.origin;
+  }catch(_){return '';}
+}
+function propertyReviewSummary(d){
+  return ['منبع: '+(d.source||'نامشخص'),'زون: '+(d.zone??'—'),'بلوک: '+(d.block??'—'),
+    'طبقه: '+(d.floor??'—'),'متراژ: '+(d.area??'—'),'اتاق: '+(d.rooms??'—'),
+    'جهت: '+(d.direction??'—'),'قیمت: '+(d.price??'—'),'تماس: '+(d.phone??'—')]
+    .map(x=>'<div>'+esc(x)+'</div>').join('');
+}
+function openPropertyReview(id){
+  if (!canEdit) return;
+  const first=publicationHistory.find(h=>String(h.id)===String(id));
+  if(!first){showToast('برای این آگهی سابقه انتشار قابل بررسی پیدا نشد.');return;}
+  propertyReviewFirstId=String(id);propertyReviewCandidate=null;
+  document.getElementById('propertyReviewFirst').innerHTML=propertyReviewSummary(first);
+  document.getElementById('propertyReviewSecond').textContent='';
+  document.getElementById('propertyReviewSecondId').value='';
+  document.getElementById('propertyReviewId').value='';
+  document.getElementById('propertyReviewConfirm').checked=false;
+  document.getElementById('propertyReviewSubmit').disabled=true;
+  document.getElementById('propertyReviewStatus').textContent='';
+  document.getElementById('propertyReviewModal').classList.remove('hidden');
+}
+function closePropertyReview(){document.getElementById('propertyReviewModal').classList.add('hidden');}
+function loadPropertyReviewCandidate(){
+  propertyReviewCandidate=null;
+  document.getElementById('propertyReviewSubmit').disabled=true;
+  document.getElementById('propertyReviewConfirm').checked=false;
+  const id=document.getElementById('propertyReviewSecondId').value.trim();
+  const second=publicationHistory.find(h=>String(h.id)===id);
+  const target=document.getElementById('propertyReviewSecond');
+  if(!second || id===propertyReviewFirstId){target.textContent='آگهی دوم در تاریخچه قابل دسترس نیست.';return;}
+  const first=publicationHistory.find(h=>String(h.id)===propertyReviewFirstId);
+  if(!first){target.textContent='آگهی اول دیگر در تاریخچه نیست.';return;}
+  for(const field of ['phase','zone','block','floor','area','rooms','direction']){
+    if(first[field]!=null && second[field]!=null && String(first[field])!==String(second[field])){
+      target.textContent='تعارض مشخصات: '+field+'؛ اتصال مجاز نیست.';return;
+    }
+  }
+  if(first.propertyId && second.propertyId && first.propertyId!==second.propertyId){
+    target.textContent='این دو آگهی شناسه ملک متفاوت دارند.';return;
+  }
+  propertyReviewCandidate=id;
+  target.innerHTML=propertyReviewSummary(second);
+  document.getElementById('propertyReviewSubmit').disabled=false;
+}
+async function submitPropertyReview(){
+  const status=document.getElementById('propertyReviewStatus');
+  const button=document.getElementById('propertyReviewSubmit');
+  if(!canEdit || !propertyReviewCandidate || !document.getElementById('propertyReviewConfirm').checked){
+    status.textContent='تأیید دستی و انتخاب آگهی دوم ضروری است.';return;
+  }
+  const propertyId=document.getElementById('propertyReviewId').value.trim();
+  if(!/^[a-z0-9][a-z0-9_-]{7,127}$/i.test(propertyId)){status.textContent='شناسه ملک معتبر نیست.';return;}
+  const apiOrigin=propertyLinkApiOrigin();
+  if(!apiOrigin){status.textContent='آدرس HTTPS معتبر سرور تأیید ملک هنوز تنظیم نشده؛ هیچ تغییری ثبت نشد.';return;}
+  button.disabled=true;
+  try{
+    const token=await backend.auth.getIdToken();
+    if(!token)throw Error('ورود مدیر لازم است');
+    const response=await fetch(apiOrigin+'/api/admin/property-links',{
+      method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId}),
+    });
+    if(!response.ok)throw Error('سرور اتصال را رد کرد ('+response.status+')');
+    status.textContent='اتصال ثبت شد. برای مشاهده تغییرات، تاریخچه را تازه‌سازی کنید.';
+  }catch(e){status.textContent=e.message;button.disabled=false;}
+}
+
+
+// ارسالِ مشخصاتِ فایل در واتساپ — یه پیامِ آماده می‌سازه و واتساپ رو با همون متن باز می‌کنه
+// (بدونِ گیرنده‌ی مشخص، چون این برای فرستادن برای مشتریه نه برای خودِ آگهی‌دهنده).
+function shareOnWhatsapp(id){
+  const doc = allListings.find(item => String(item.id) === String(id));
+  if (!doc) return;
+  const same = allListings.filter(d => dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
+  const g = buildGroup(same);
+  const price = priceShown(g);
+  const lines = [
+    `${zoneLabel(g.zone)} · بلوک ${g.block ?? 'نامشخص'}`,
+    floorLabel(g.floor) ? `طبقه: ${floorLabel(g.floor)}` : null,
+    g.direction ? `جهت: ${g.direction}` : null,
+    price ? `قیمت: ${price}` : null,
+    g.status ? `وضعیت: ${g.status}` : null,
+    g.phone ? `تماس: ${g.phone}` : null,
+  ].filter(Boolean);
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+// ---------------------------------------------------------------------
+// بخش «خواهان» — پیام‌هایی که extractBuyerRequests تشخیص داده و
+// ادمین ذخیره‌شان کرده؛ کاملاً جدا از کالکشن listings، پس نظم اصلی برنامه دست‌نخورده می‌ماند.
+// ---------------------------------------------------------------------
+
+function buyerSnippet(text){
+  const firstLine = (text || '').split('\n').find(l => l.trim()) || '';
+  return firstLine.length > 60 ? firstLine.slice(0, 60) + '…' : firstLine;
+}
+
+// خلاصه‌ی معیارهای خریدار (زون‌ها و سقفِ قیمت) کنارِ کارتش، اگه از متنش درآمده باشه
+function buyerCriteriaLine(b){
+  const c = buyerCriteria(b);
+  const parts = [];
+  if (c.zones.length) parts.push(c.zones.map(z => zoneLabel(z === 'kuhsar' || z === 'ghadir' ? z : +z)).join('، '));
+  if (c.maxPrice != null) parts.push('تا ' + c.maxPrice.toLocaleString('en-US'));
+  return parts.length ? `<div class="meta" style="color:var(--brass-400);">🎯 ${esc(parts.join(' · '))}</div>` : '';
+}
+
+function buyerCardHtml(b){
+  const saved = savedBuyerIds.has(b.id);
+  return `<div class="u-card" onclick="showBuyerDetail('${esc(b.id)}')">
+      <button type="button" class="save-btn${saved?' saved':''}" aria-label="${saved ? 'حذف خواهان از ذخیره‌ها' : 'ذخیره خواهان'}" aria-pressed="${saved}" onclick="event.stopPropagation(); toggleSaveBuyer('${esc(b.id)}')">${saved ? '♥' : '♡'}</button>
+      <div class="u-card-body">
+      <h3>${b.phone ? esc(b.phone) : 'بدون شماره تماس'}</h3>
+      <div class="meta">${esc(buyerSnippet(b.text))}</div>
+      ${buyerCriteriaLine(b)}
+      <div class="time">${relTime(b.createdAt)}</div></div></div>`;
+}
+
+const BUYERS_PAGE_SIZE = 30;
+let buyersVisibleCount = BUYERS_PAGE_SIZE;
+function showMoreBuyers(){
+  buyersVisibleCount += BUYERS_PAGE_SIZE;
+  renderBuyers();
+}
+function renderBuyers(){
+  if (userTab !== 'buyers') return;
+  const list = document.getElementById('buyersList');
+  if (!list) return;
+  const sorted = [...allBuyers].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+  document.getElementById('buyersCount').textContent=sorted.length.toLocaleString('fa-IR');
+  list.innerHTML = sorted.length ? sorted.slice(0, buyersVisibleCount).map(buyerCardHtml).join('')
+    + (sorted.length > buyersVisibleCount
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreBuyers()">نمایش بیشتر (${Math.min(BUYERS_PAGE_SIZE, sorted.length - buyersVisibleCount)} خواهان دیگر)</button></div>`
+      : '')
+    : '<div class="empty">هنوز درخواستی ثبت نشده.</div>';
+}
+
+function showBuyerDetail(id){
+  const b = allBuyers.find(item => String(item.id) === String(id));
+  if (!b) return;
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-info buyer-detail-head">
+      <div class="buyer-detail-title"><span aria-hidden="true">♧</span><b>جزئیات خواهان</b></div>
+      ${b.phone ? `<div class="phone"><a href="tel:${esc(String(b.phone).replace(/[^0-9+]/g,''))}">☎ ${esc(b.phone)}</a></div>` : ''}
+      ${buyerCriteriaLine(b)}
+    </div>
+    <div class="detail-label">متن اصلی پیام (عین آنچه پیست شده)</div>
+    <pre class="raw-text" id="detailRaw"></pre>`;
+  document.getElementById('detailRaw').textContent = b.text || '';
+  document.getElementById('detailModal').classList.remove('hidden');
+}
+
+const TABLE_PAGE_SIZE = 50;
+let adminPage = 1;
+
+
+
+// ---------------------------------------------------------------------
+// بخش «تکراری‌ها»: پرونده‌های فعالی که بیش از یک‌بار آپلود شده‌اند را گروه‌بندی
+// نشون می‌ده تا با انتخاب دستی، راحت به آرشیو منتقل شن — چیزی حذف نمی‌شه، فقط آرشیو.
+// ---------------------------------------------------------------------
+let dupSelectMode = false;
+let dupSelected = new Set();
+let currentDupIds = [];   // هر بار renderDuplicates پر می‌شه؛ «انتخاب همه» دقیقاً همین‌ها رو انتخاب می‌کنه
+
+function toggleDupSelectMode(){
+  dupSelectMode = !dupSelectMode;
+  if (!dupSelectMode) dupSelected.clear();
+  render();
+}
+
+function toggleDupItem(id){
+  if (savedListingIds.has(id)) return; // ذخیره‌شده‌ها قابل انتخاب برای آرشیو نیستن
+  if (isExternalListingId(id)) return; // آگهی‌های خودکارِ بله از این صفحه آرشیو نمی‌شن
+  if (dupSelected.has(id)) dupSelected.delete(id); else dupSelected.add(id);
+  render();
+}
+
+function toggleDupSelectAll(){
+  // ذخیره‌شده‌ها و آگهی‌های خودکارِ بله از «انتخاب همه» کنار گذاشته می‌شن
+  const selectable = currentDupIds.filter(id => !savedListingIds.has(id) && !isExternalListingId(id));
+  if (selectable.length > 0 && selectable.every(id => dupSelected.has(id)) && dupSelected.size === selectable.length){
+    dupSelected.clear();
+  } else {
+    dupSelected = new Set(selectable);
+  }
+  render();
+}
+
+
+
+
+
+// ---------------------------------------------------------------------
+// بخش «آرشیو»: پرونده‌های آرشیوشده را نشون می‌ده تا با انتخاب دستی، برای همیشه
+// حذفشون کنیم و حجم دیتابیس خلوت بمونه — این یکی برگشت‌ناپذیره.
+// ---------------------------------------------------------------------
+let archiveSelected = new Set();
+
+
+
+
+
+
+
+
+
+const EXPLORE_PAGE_SIZE = 30;
+let exploreVisibleCount = EXPLORE_PAGE_SIZE;
+function showMoreExplore(){
+  exploreVisibleCount += EXPLORE_PAGE_SIZE;
+  render();
+}
+
+// Cache grouped property records until a data-source merge changes the list.
+// Search, sorting, and pagination should not rebuild every duplicate group.
+let listingViewCache = null;
+function getListingView(){
+  if (listingViewCache && listingViewCache.source === allListings) return listingViewCache;
+  const active = allListings.filter(l => !l.archived);
+  listingViewCache = { source: allListings, active, grouped: groupListings(active) };
+  return listingViewCache;
+}
+function render(){
+  // Avoid rebuilding large hidden lists during polling and filter changes.
+  if (userTab !== 'explore') return;
+  const { active, grouped } = getListingView();
+  // اکسپلور فقط مالِ ۵ زونِ فاز ۱۱ است؛ کوهسار و غدیر هرکدوم بخشِ مخصوصِ خودشون رو دارن (renderGhadir).
+  const visible = grouped.filter(l => l.zone !== 'ghadir' && l.zone !== 'kuhsar' && (!zoneFilter || String(l.zone) === zoneFilter) && matchesSearch(l) && inPriceRange(l) && matchesTags(l) && matchesFresh(l));
+  // ترتیب اکسپلور طبق دکمه‌ی فعال: بلوک (پیش‌فرض، زون سپس شماره بلوک)، قیمت (ارزان به گران) یا زمان (جدیدترین اول)
+  let sorted;
+  if (sortMode === 'price'){
+    sorted = [...visible].sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+  } else if (sortMode === 'time'){
+    sorted = [...visible].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+  } else {
+    sorted = [...visible].sort((a,b) => a.zone - b.zone || (a.block ?? Infinity) - (b.block ?? Infinity));
+  }
+
+  // Update four lightweight counters from the already-loaded records.
+  // Never claim a property is urgent or matched without verified evidence.
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  document.getElementById('statTotal').textContent = grouped.length.toLocaleString('fa-IR');
+  document.getElementById('statNew').textContent = grouped.filter(l => {
+    const time = Date.parse(l.createdAt || '');
+    return Number.isFinite(time) && time >= dayAgo;
+  }).length.toLocaleString('fa-IR');
+  document.getElementById('statDrops').textContent = grouped.filter(l => !!l.priceDrop).length.toLocaleString('fa-IR');
+  document.getElementById('statSaved').textContent = savedListingIds.size.toLocaleString('fa-IR');
+
+  const uList = document.getElementById('uList');
+  const pageItems = sorted.slice(0, exploreVisibleCount);
+  uList.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
+    + (sorted.length > exploreVisibleCount
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreExplore()">نمایش بیشتر (${Math.min(EXPLORE_PAGE_SIZE, sorted.length - exploreVisibleCount)} فایل دیگر)</button></div>`
+      : '')
+    : '<div class="empty">فایلی برای این فیلتر ثبت نشده.</div>';
+
+}
+
+// جستجوی مخصوصِ بخشِ «کوهسار و غدیر» — مستقل از جستجوی اکسپلور، چون پنلِ جداییه.
+function matchesGhadirSearch(l){
+  if (!ghadirSearchQuery) return true;
+  const haystack = [l.block, floorLabel(l.floor) || '', l.direction || '', l.phone || '', l.priceText || '', l.price || '']
+    .join(' ');
+  return haystack.includes(ghadirSearchQuery);
+}
+
+const GHADIR_PAGE_SIZE = 30;
+let ghadirVisibleCount = GHADIR_PAGE_SIZE;
+function showMoreGhadir(){
+  ghadirVisibleCount += GHADIR_PAGE_SIZE;
+  renderGhadir();
+}
+let ghadirSearchTimer = null;
+function onGhadirSearchInput(value){
+  ghadirSearchQuery = normalizeNumbers(value || '').trim();
+  ghadirVisibleCount = GHADIR_PAGE_SIZE;
+  clearTimeout(ghadirSearchTimer);
+  ghadirSearchTimer = setTimeout(renderGhadir, 180);
+}
+
+// همون رفتارِ اکسپلور، فقط محدود به آگهی‌هایی که zone با پروژه‌ی انتخاب‌شده (ghadirAreaFilter)
+// یکی باشه (قوانینِ تکراری/ذخیره/حذفِ خودکار و... چون روی خودِ l.archived و l.createdAt کار
+// می‌کنن، عیناً این‌جا هم حفظ می‌شن). کوهسار و غدیر همیشه جدا از هم نشون داده می‌شن، هیچ‌وقت قاطی.
+function renderGhadir(){
+  if (userTab !== 'ghadir') return;
+  const listEl = document.getElementById('ghadirList');
+  if (!listEl) return;
+  const visible = getListingView().grouped.filter(l => l.zone === ghadirAreaFilter && matchesGhadirSearch(l) && inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l));
+  let sorted;
+  if (ghadirSortMode === 'price'){
+    sorted = [...visible].sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+  } else if (ghadirSortMode === 'time'){
+    sorted = [...visible].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+  } else {
+    sorted = [...visible].sort((a,b) => (a.block ?? Infinity) - (b.block ?? Infinity));
+  }
+  const pageItems = sorted.slice(0, ghadirVisibleCount);
+  listEl.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
+    + (sorted.length > ghadirVisibleCount
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreGhadir()">نمایش بیشتر (${Math.min(GHADIR_PAGE_SIZE, sorted.length - ghadirVisibleCount)} فایل دیگر)</button></div>`
+      : '')
+    : `<div class="empty">فایلی در ${zoneLabel(ghadirAreaFilter)} ثبت نشده.</div>`;
+}
+
+
+// =======================================================================
+// «نقشه»: نمایشِ عمومی (پنلِ کاربر) — انتخابِ مدلِ نقشه + زوم/جابه‌جاییِ تصویر
+// =======================================================================
+
+// اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
+// یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
+let atlasLiveRequested=false,atlasLivePending=false,atlasLiveSignature=null;
+let atlasOnline=navigator.onLine!==false;
+const atlasSourceState={own:'pending',operator:'pending',bale:'pending'};
+let atlasBaleConfirmedAt=0;
+function snapshotLiveState(snap){return snap.metadata?.fromCache===false&&!snap.metadata?.hasPendingWrites?'server':'cache';}
+function getAtlasLiveStatus(now=Date.now()){
+ if(!atlasOnline)return 'offline';
+ if(Object.values(atlasSourceState).every(state=>state==='server')&&atlasBaleConfirmedAt>0&&now-atlasBaleConfirmedAt<=180000)return 'received';
+ if(Object.values(atlasSourceState).some(state=>state==='error'||state==='cache')||(atlasBaleConfirmedAt>0&&now-atlasBaleConfirmedAt>180000))return 'unconfirmed';
+ return 'checking';
+}
+function markAtlasSource(source,state){
+ if(!Object.hasOwn(atlasSourceState,source))return;
+ atlasSourceState[source]=!atlasOnline&&state==='server'?'cache':state;
+ if(source==='bale'&&atlasOnline&&state==='server')atlasBaleConfirmedAt=Date.now();
+ if(atlasLiveRequested)sendAtlasLiveCounts();
+}
+function setAtlasOnline(online){
+ atlasOnline=online;
+ if(!online){for(const source of Object.keys(atlasSourceState))atlasSourceState[source]='pending';atlasBaleConfirmedAt=0;}
+ if(atlasLiveRequested)sendAtlasLiveCounts();
+}
+function sendAtlasLiveCounts(force=false){
+ if(force)atlasLiveSignature=null;
+ if(!atlasLiveRequested||atlasLivePending)return;
+ atlasLivePending=true;
+ requestAnimationFrame(()=>{atlasLivePending=false;flushAtlasLiveCounts();});
+}
+function flushAtlasLiveCounts(){
+ const frame=document.getElementById('phase11MapFrame');
+ if(!atlasLiveRequested||!frame||!document.body.classList.contains('pff-orbit-full'))return;
+ const counts=new Map(),rows=[];
+ for(const l of getListingView().grouped){
+ const z=String(l.zone??''),b=String(l.block??'');
+ if(!/^[1-5]$/.test(z)||!/^\d{1,3}$/.test(b)||Number(b)<1)continue;
+ const id=z+'B'+Number(b);counts.set(id,(counts.get(id)||0)+1);
+ const f=l.floor==null?'':String(l.floor).trim();const floor=/^(?:[0-9]|1[0-4])$/.test(f)?Number(f):null;
+ rows.push({id:String(l.id),block:id,floor,price:String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'});
+ }
+ const payload={type:'pff-live-counts',counts:[...counts],rows,status:getAtlasLiveStatus()};
+ const signature=JSON.stringify(payload);
+ if(signature===atlasLiveSignature||!frame.contentWindow)return;
+ frame.contentWindow.postMessage(payload,'*');atlasLiveSignature=signature;
+}
+window.addEventListener('message',e=>{
+ const frame=document.getElementById('phase11MapFrame');
+ if(!frame||e.source!==frame.contentWindow)return;
+ if(e.data?.type==='pff-live-detail'){if(atlasLiveRequested&&typeof e.data.id==='string'&&getListingView().grouped.some(l=>String(l.id)===e.data.id)){showDetail(e.data.id);document.getElementById('detailModal').style.zIndex='2147483647';}return;}
+ if(e.data?.type==='pff-live-request'){atlasLiveRequested=true;sendAtlasLiveCounts(true);return;}
+ if(e.data?.type==='pff-live-stop'){atlasLiveRequested=false;atlasLiveSignature=null;return;}
+ if(e.data?.type==='pff-atlas-close'){atlasLiveRequested=false;atlasLiveSignature=null;document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
+ else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden'))document.body.classList.add('pff-orbit-full');
+ else if(e.data?.type==='pff-orbit'&&e.data.active===true)document.body.classList.add('pff-orbit-full');
+});
+function renderMapPanel(){
+  const frame = document.getElementById("phase11MapFrame");
+  if (frame && !frame.hasAttribute("src")) frame.src = "./pardis-map-vector-v3.html";
+  if(frame){document.body.classList.add("pff-orbit-full");frame.contentWindow?.postMessage({type:"pff-atlas-open"},"*");}
+  const chipsEl = document.getElementById('mapTypeChips');
+  const emptyEl = document.getElementById('mapEmpty');
+  const wrapEl = document.getElementById('mapViewerWrap');
+  if (!chipsEl) return;
+
+  if (!maps.length){
+    chipsEl.classList.add('hidden'); chipsEl.innerHTML = '';
+    wrapEl.classList.add('hidden');
+    emptyEl.classList.remove('hidden');
+    return;
+  }
+  emptyEl.classList.add('hidden');
+  wrapEl.classList.remove('hidden');
+
+  if (!selectedMapId || !maps.some(m => m.id === selectedMapId)) selectedMapId = maps[0].id;
+
+  if (maps.length > 1){
+    chipsEl.classList.remove('hidden');
+    chipsEl.innerHTML = maps.map(m => `<div class="chip${m.id===selectedMapId?' on':''}" data-map="${esc(m.id)}">${esc(m.name)}</div>`).join('');
+  } else {
+    chipsEl.classList.add('hidden'); chipsEl.innerHTML = '';
+  }
+
+  const m = maps.find(x => x.id === selectedMapId);
+  const img = document.getElementById('mapImage');
+  if (m && img.dataset.mapId !== m.id){
+    img.src = m.url; img.dataset.mapId = m.id;
+    mapResetView();
+  }
+}
+
+document.getElementById('mapTypeChips').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  selectedMapId = chip.dataset.map;
+  renderMapPanel();
+});
+
+// ---------- زوم/جابه‌جاییِ نقشه: ماوس (چرخ+درگ)، لمس (درگِ تک‌انگشتی + پینچِ دوانگشتی)، دابل‌کلیک ----------
+function mapApplyTransform(){
+  const img = document.getElementById('mapImage');
+  if (!img) return;
+  img.style.transform = `translate(-50%,-50%) translate(${mapView.x}px, ${mapView.y}px) scale(${mapView.scale})`;
+}
+function mapResetView(){
+  mapView = { scale: 1, x: 0, y: 0 };
+  mapApplyTransform();
+}
+// زوم حولِ یه نقطه‌ی مشخص از ویوپورت (مثلاً زیرِ نشانگرِ ماوس یا وسطِ دو انگشت)، نه صرفاً وسطِ تصویر —
+// همون رفتاری که کاربر از یه نقشه‌ی آنلاینِ معمولی انتظار داره.
+function mapZoomAt(factor, px, py){
+  const viewport = document.getElementById('mapViewport');
+  if (!viewport) return;
+  const rect = viewport.getBoundingClientRect();
+  const cx = (px ?? (rect.left + rect.width/2)) - rect.left - rect.width/2;
+  const cy = (py ?? (rect.top + rect.height/2)) - rect.top - rect.height/2;
+  const newScale = Math.min(MAP_MAX_SCALE, Math.max(MAP_MIN_SCALE, mapView.scale * factor));
+  const actualFactor = newScale / mapView.scale;
+  mapView.x = cx - (cx - mapView.x) * actualFactor;
+  mapView.y = cy - (cy - mapView.y) * actualFactor;
+  mapView.scale = newScale;
+  if (mapView.scale <= MAP_MIN_SCALE){ mapView.x = 0; mapView.y = 0; }
+  mapApplyTransform();
+}
+function mapZoomBy(factor){ mapZoomAt(factor); }
+
+(function setupMapGestures(){
+  const viewport = document.getElementById('mapViewport');
+  if (!viewport) return;
+  const pointers = new Map();
+  let dragging = false, lastX = 0, lastY = 0;
+  let pinchStartDist = 0, pinchStartScale = 1;
+
+  function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
+  function mid(a, b){ return { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }; }
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+    mapZoomAt(factor, e.clientX, e.clientY);
+  }, { passive: false });
+
+  viewport.addEventListener('pointerdown', (e) => {
+    viewport.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1){
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+      viewport.classList.add('dragging');
+    } else if (pointers.size === 2){
+      dragging = false;
+      const [a, b] = [...pointers.values()];
+      pinchStartDist = dist(a, b) || 1;
+      pinchStartScale = mapView.scale;
+    }
+  });
+
+  viewport.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2){
+      const [a, b] = [...pointers.values()];
+      const d = dist(a, b) || 1;
+      const targetScale = Math.min(MAP_MAX_SCALE, Math.max(MAP_MIN_SCALE, pinchStartScale * (d / pinchStartDist)));
+      const factor = targetScale / mapView.scale;
+      const m = mid(a, b);
+      mapZoomAt(factor, m.x, m.y);
+    } else if (dragging && mapView.scale > MAP_MIN_SCALE){
+      mapView.x += e.clientX - lastX;
+      mapView.y += e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      mapApplyTransform();
+    } else if (dragging){
+      lastX = e.clientX; lastY = e.clientY;
+    }
+  });
+
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2){ pinchStartDist = 0; }
+    if (pointers.size === 0){ dragging = false; viewport.classList.remove('dragging'); }
+  }
+  viewport.addEventListener('pointerup', endPointer);
+  viewport.addEventListener('pointercancel', endPointer);
+  viewport.addEventListener('pointerleave', endPointer);
+
+  viewport.addEventListener('dblclick', (e) => {
+    mapZoomAt(mapView.scale > MAP_MIN_SCALE + 0.2 ? (MAP_MIN_SCALE/mapView.scale) : 2.4, e.clientX, e.clientY);
+  });
+})();
+
+function mapToggleFullscreen(){
+  const wrap = document.getElementById('mapViewerWrap');
+  if (!wrap) return;
+  if (document.fullscreenElement){
+    document.exitFullscreen().catch(() => {});
+  } else if (wrap.requestFullscreen){
+    wrap.requestFullscreen().catch(() => {});
+  }
+}
+
+// =======================================================================
+// «نقشه»: مدیریت (پنلِ ادمین) — آپلود و حذفِ مدل‌های نقشه
+// =======================================================================
+
+
+
+
+async function deleteMapEntry(id){
+  const m = maps.find(x => x.id === id);
+  if (!m) return;
+  if (!confirm(`نقشه‌ی «${m.name}» حذف بشه؟`)) return;
+  try { if (assetsApi) await assetsApi.delete(m.assetId); } catch (e) {}
+  await db.doc('maps/' + id).delete().catch(() => {});
+}
+
+// =======================================================================
+// عکس/ویدیوی فایل: ضمیمه‌ی اختیاریه که مستقیم روی خودِ رکوردِ listings می‌شینه
+// (نه مجموعه‌ی جدا) — از طریقِ assets (دقیقاً مثلِ نقشه) آپلود می‌شه. اگه فایلی
+// انتخاب نشده باشه، هیچ‌چی عوض نمی‌شه و رفتارِ سابقِ فایل‌های بدونِ عکس دست‌نخورده می‌مونه.
+// =======================================================================
+async function uploadListingMedia(photoFile, videoFile){
+  const extra = {};
+  if (photoFile){
+    if (!assetsApi) throw new Error('no-assets');
+    const r = await assetsApi.upload(photoFile);
+    extra.photoAssetId = r.id; extra.photoUrl = r.url;
+  }
+  if (videoFile){
+    if (!assetsApi) throw new Error('no-assets');
+    const r = await assetsApi.upload(videoFile);
+    extra.videoAssetId = r.id; extra.videoUrl = r.url;
+  }
+  return extra;
+}
+
+renderTagFilters();
+
+document.getElementById('filters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  document.querySelectorAll('#filters .chip').forEach(c => {
+    const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on));
+  });
+  zoneFilter = chip.dataset.zone; exploreVisibleCount = EXPLORE_PAGE_SIZE; render();
+});
+
+document.getElementById('sortFilters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  document.querySelectorAll('#sortFilters .chip').forEach(c => {
+    const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on));
+  });
+  sortMode = chip.dataset.sort; exploreVisibleCount = EXPLORE_PAGE_SIZE; render();
+});
+
+document.getElementById('ghadirAreaFilters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  document.querySelectorAll('#ghadirAreaFilters .chip').forEach(c=>{c.classList.remove('on');c.setAttribute('aria-pressed','false');});
+  chip.setAttribute('aria-pressed','true');
+  chip.classList.add('on'); ghadirAreaFilter = chip.dataset.area; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
+});
+
+document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip'); if (!chip) return;
+  document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>{c.classList.remove('on');c.setAttribute('aria-pressed','false');});
+  chip.setAttribute('aria-pressed','true');
+  chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
+});
+
+// علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
+// همین باعث می‌شه حتی اگه هیچ فایل جدیدی هم ثبت نشه، درست سرِ نیمه‌شب پاک‌سازی انجام بشه.
+let lastCleanupCheckMinute = null;
+// Construct expensive locale formatters once, not 2x every second on a phone.
+const PFF_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone:'Asia/Tehran', hourCycle:'h23', hour:'2-digit', minute:'2-digit'
+});
+const PFF_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone:'Asia/Tehran', weekday:'long', day:'numeric', month:'long'
+});
+let pffClockDateMinute = -1;
+function tickClock(){
+  const now = new Date(), minuteKey = Math.floor(now.getTime() / 60000);
+  if (!document.hidden){
+    const time = document.getElementById('clockTime');
+    if (time){ const next = PFF_TIME_FORMATTER.format(now); if (time.textContent !== next) time.textContent = next; }
+    // The date changes only on midnight; refreshing per minute is sufficient.
+    if (minuteKey !== pffClockDateMinute){
+      const date = document.getElementById('clockDate');
+      if (date) date.textContent = PFF_DATE_FORMATTER.format(now);
+      pffClockDateMinute = minuteKey;
+    }
+  }
+  checkAlarms(); // must keep running every second for reminders
+  if (minuteKey !== lastCleanupCheckMinute){
+    lastCleanupCheckMinute = minuteKey;
+    runAutoCleanup();
+  }
+}
+
+// --------------------------------------------------------------------
+// آگهی‌های خودکارِ «بله»: سرویسِ جداگانه (بیرونِ Claude) هر چند دقیقه پیام‌های گروه‌های بله رو
+// می‌خونه و توی یه Firestoreِ جداگانه (پروژه‌ی pardis-b) ذخیره می‌کنه. اینجا فقط آدرسِ عمومی
+// (project id) لازمه، چون قانونِ Firestore اجازه‌ی خوندنِ عمومی داده (رمز/کلیدی لازم نیست).
+// --------------------------------------------------------------------
+const BALE_FIRESTORE_PROJECT = 'pardis-b';
+
+function fsValueToJs(v){
+  if (!v) return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return parseInt(v.integerValue, 10);
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('nullValue' in v) return null;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('mapValue' in v) return fsFieldsToObj(v.mapValue.fields || {});
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fsValueToJs);
+  return null;
+}
+function fsFieldsToObj(fields){
+  const obj = {};
+  for (const k in fields) obj[k] = fsValueToJs(fields[k]);
+  return obj;
+}
+
+// ---------------------------------------------------------------------
+// خواندنِ آگهی‌های ربات با کمترین «خواندنِ Firestore». سقفِ پلنِ رایگان روزی ۵۰ هزار خواندنه و هر
+// سند یک خواندن حساب می‌شه؛ قبلاً هر دقیقه همه‌ی آگهی‌ها (تا ۳۰۰۰ تا) دوباره خونده می‌شد. حالا:
+//  ۱) فقط آگهی‌های BALE_KEEP_DAYS روز اخیر (قدیمی‌تر که «احتمالاً قدیمی»ه اصلاً خونده نمی‌شه)،
+//  ۲) هر بار فقط آگهی‌های «جدیدتر از آخرین چیزی که داریم» (runQuery با createdAt)،
+//  ۳) نتیجه توی localStorage کش می‌شه تا باز کردنِ دوباره‌ی صفحه همه‌چی رو از اول نخونه،
+//  ۴) وقتی تب پنهانه هیچ درخواستی زده نمی‌شه.
+// ---------------------------------------------------------------------
+const BALE_KEEP_DAYS = 30;
+const BALE_QUERY_LIMIT = 500;
+const BALE_CACHE_KEY = 'pardis_bale_cache_v1';
+const baleDocs = new Map();     // id → آگهی (به‌شکلِ آماده‌ی برنامه)
+let baleLastCreated = null;     // تازه‌ترین createdAt که دیده‌ایم (ISO)
+
+function baleQueryBody(sinceIso, limit){
+  return { structuredQuery: {
+    from: [{ collectionId: 'bale_listings' }],
+    where: { fieldFilter: { field: { fieldPath: 'createdAt' }, op: 'GREATER_THAN_OR_EQUAL', value: { timestampValue: sinceIso } } },
+    orderBy: [{ field: { fieldPath: 'createdAt' }, direction: 'ASCENDING' }],
+    limit,
+  } };
+}
+
+// پاسخِ runQuery آرایه‌ای از {document?, readTime} است؛ ردیفِ بدونِ document (نتیجه‌ی خالی) نادیده گرفته می‌شه
+function parseRunQuery(arr){
+  return (Array.isArray(arr) ? arr : []).filter(r => r && r.document).map(r => r.document);
+}
+
+// Read-time correction for historical Bale records; never rewrite Firestore.
+function repairLegacyBaleContactPrice(l){
+  if(!l.raw||l.phone||l.price==null)return l;
+  const raw=normalizeNumbers(normalizeChars(String(l.raw)));
+  // Require a uniquely identifiable *spaced* mobile and evidence that a
+  // four/five-digit phone fragment was stored as the listing price.
+  const matches=[...raw.matchAll(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g)];
+  const numbers=new Set(matches.map(m=>m[1].replace(/\D/g,'')));
+  if(numbers.size!==1)return l;
+  const fragments=matches.flatMap(m=>m[1].split(/[ \t\u00a0-]+/)).filter(x=>/^\d{4,5}$/.test(x));
+  const priceText=String(l.priceText??'').trim();
+  if(!fragments.some(x=>Number(x)===Number(l.price)&&(priceText===''||priceText===x||priceText===String(Number(x)))))return l;
+  // Only an explicit total (safi) authorizes recovery here. Otherwise unknown,
+  // never turn a per-meter quote or an unrelated number into a sale price.
+  const explicit=raw.replace(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g,' ').match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return {...l,phone:[...numbers][0],price:explicit?Number(explicit[1])*1000:null,priceText:explicit?sourcePriceText(l.raw,explicit[0]):null,priceDrop:null};
+}
+function mapBaleDoc(d){
+  const f = fsFieldsToObj(d.fields || {});
+  return repairLegacyBaleContactPrice({
+    id: 'bale_' + d.name.split('/').pop(),
+    zone: f.zone, block: f.block, floor: f.floor, area: f.area, rooms: f.rooms, price: f.price, priceText: f.priceText,
+    phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
+    createdAt: f.createdAt || new Date().toISOString(),
+    source: 'bale', sources: Array.isArray(f.sources) ? f.sources : ['bale'], sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
+    uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen || f.createdAt || null,
+    tags: Array.isArray(f.tags) ? f.tags : null,
+  });
+}
+
+// Compare Bale records without serializing every full message on each poll.
+// Nested Firestore values retain JSON comparison semantics; arrays are compared in order.
+function sameBaleListing(a, b){
+  const keys = Object.keys(b);
+  if (Object.keys(a).length !== keys.length) return false;
+  for (const key of keys){
+    const x = a[key], y = b[key];
+    if (x === y) continue;
+    if (Array.isArray(x) && Array.isArray(y)){
+      if (x.length !== y.length) return false;
+      for (let i = 0; i < x.length; i++){
+        if (x[i] !== y[i] && JSON.stringify(x[i]) !== JSON.stringify(y[i])) return false;
+      }
+    } else if (x && y && typeof x === 'object' && typeof y === 'object'){
+      if (JSON.stringify(x) !== JSON.stringify(y)) return false;
+    } else return false;
+  }
+  return true;
+}
+
+// آگهی‌های جدید رو توی map می‌ریزه (با id یکتا، پس هم‌پوشانیِ دو درخواست مشکلی نیست)، قدیمی‌ترها رو
+// پاک می‌کنه، و تازه‌ترین createdAt رو برمی‌گردونه.
+function mergeBale(map, listings, nowMs){
+  for (const l of listings) map.set(l.id, l);
+  const floorMs = nowMs - BALE_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  let newest = null;
+  for (const [id, l] of map){
+    const t = new Date(l.createdAt).getTime();
+    if (!isNaN(t) && t < floorMs){ map.delete(id); continue; }
+    if (newest === null || l.createdAt > newest) newest = l.createdAt;
+  }
+  return newest;
+}
+
+function loadBaleCache(){
+  try {
+    const c = JSON.parse(localStorage.getItem(BALE_CACHE_KEY) || 'null');
+    if (!c || !Array.isArray(c.items)) return;
+    baleLastCreated = mergeBale(baleDocs, c.items.map(repairLegacyBaleContactPrice), Date.now());
+  } catch (e) {}
+}
+function saveBaleCache(){
+  try { localStorage.setItem(BALE_CACHE_KEY, JSON.stringify({ items: [...baleDocs.values()] })); } catch (e) {}
+}
+
+// راهِ پشتیبان: اگه کوئریِ جدید (runQuery) خطا بده (مثلاً قوانین/ایندکس)، به روشِ قدیمی (خواندنِ کل
+// فهرست) برمی‌گردیم تا برنامه خالی نشه، ولی حداکثر هر ۵ دقیقه یک‌بار چون پرخواندنه.
+let baleQueryBroken = false, baleLegacyAt = 0, baleRetryAt = 0;
+async function fetchBaleListingsLegacy(){
+  try {
+    const token = await backend?.auth?.getIdToken();
+    if (!token){markAtlasSource('bale','error');return;}
+    let docs = []; let pageToken = '';
+    for (let i = 0; i < 10; i++){ // حداکثر ۱۰ صفحه (۳۰۰۰ آگهی) — بیشتر از این لازم نمی‌شه
+      const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents/bale_listings?pageSize=300`
+        + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      docs = docs.concat(data.documents || []);
+      if (!data.nextPageToken) break;
+      pageToken = data.nextPageToken;
+    }
+    baleListings = docs.map(mapBaleDoc);
+    markAtlasSource('bale','server');
+    mergeListingSources();
+  } catch (e) {
+    markAtlasSource('bale','error');
+    console.error('خطا در خواندنِ آگهی‌های خودکارِ بله:', e);
+  }
+}
+
+let baleFetchInFlight = false;
+async function fetchBaleListings(){
+  if (baleFetchInFlight || Date.now() < baleRetryAt) return;
+  baleFetchInFlight = true;
+  try {
+  if (baleQueryBroken){
+    if (Date.now() - baleLegacyAt < 60 * 60 * 1000) return;
+    baleLegacyAt = Date.now();
+    baleQueryBroken = false;
+    return await fetchBaleListingsLegacy();
+  }
+  try {
+    const token = await backend?.auth?.getIdToken();
+    if (!token){markAtlasSource('bale','error');return;}
+    const nowMs = Date.now();
+    const floorIso = new Date(nowMs - BALE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    let since = (baleLastCreated && baleLastCreated > floorIso) ? baleLastCreated : floorIso;
+    const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents:runQuery`;
+    let changed = false;
+    for (let i = 0; i < 20; i++){
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(baleQueryBody(since, BALE_QUERY_LIMIT)) });
+      if (!res.ok){
+        if (res.status === 429 || res.status >= 500) baleRetryAt = Date.now() + 15 * 60 * 1000;
+        else if (res.status === 400) baleQueryBroken = true;
+        else baleRetryAt = Date.now() + 5 * 60 * 1000;
+        throw new Error('runQuery HTTP ' + res.status);
+      }
+      const docs = parseRunQuery(await res.json()).map(mapBaleDoc);
+      const beforeSize = baleDocs.size;
+      for (let j = 0; j < docs.length; j++){
+        const doc = docs[j];
+        const previous = baleDocs.get(doc.id);
+        if (previous && sameBaleListing(previous, doc)){
+          // Keep the existing object and avoid rebuilding unchanged listing data.
+          docs[j] = previous;
+        } else {
+          changed = true;
+        }
+      }
+      baleLastCreated = mergeBale(baleDocs, docs, Date.now()) || baleLastCreated;
+      if (baleDocs.size !== beforeSize) changed = true;
+      if (docs.length < BALE_QUERY_LIMIT) break;
+      const next = docs[docs.length - 1].createdAt;
+      if (!next || next <= since) break;     // همه‌ی صفحه هم‌زمان‌اند؛ بیشتر پیش نمی‌ریم
+      since = next;
+    }
+    markAtlasSource('bale','server');
+    if (changed){
+      baleListings = [...baleDocs.values()];
+      saveBaleCache();
+      mergeListingSources();
+    }
+  } catch (e) {
+    markAtlasSource('bale','error');
+    console.error('خطا در خواندنِ آگهی‌های خودکارِ بله:', e);
+  }
+  } finally {
+    baleFetchInFlight = false;
+  }
+}
+
+// Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
+// کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
+let operatorUnsubscribe = null, operatorRetryAt = 0, operatorRetryDelay = 60000;
+// Compare mapped records without allocating one giant JSON string for every poll.
+function sameOperatorListings(previous, incoming){
+  if (previous.length !== incoming.length) return false;
+  for (let i = 0; i < incoming.length; i++){
+    const a = previous[i], b = incoming[i];
+    const keys = Object.keys(b);
+    if (Object.keys(a).length !== keys.length) return false;
+    for (const key of keys){
+      const x = a[key], y = b[key];
+      if (Array.isArray(x) || Array.isArray(y)){
+        if (!Array.isArray(x) || !Array.isArray(y) || x.length !== y.length) return false;
+        for (let j = 0; j < x.length; j++) if (x[j] !== y[j]) return false;
+      } else if (x !== y) return false;
+    }
+  }
+  return true;
+}
+// Keep malformed/missing operator timestamps from aborting the entire batch.
+// A stable fallback also prevents unchanged legacy documents from repainting
+// the UI on every poll.
+function operatorTimestamp(value, fallback = null){
+  if (value !== null && value !== undefined && value !== ''){
+    const numeric = Number(value);
+    const ms = Number.isFinite(numeric) ? numeric : NaN;
+    const date = new Date(ms);
+    if (!Number.isNaN(date.getTime())) return date.toISOString();
+  }
+  return fallback;
+}
+function fetchOperatorListings(){
+  if (!db || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
+  operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    const sourceState=snapshotLiveState(snap);markAtlasSource('operator',sourceState);
+    if(sourceState!=='server'&&!snap.docs?.length&&operatorListings.length)return;
+    if(sourceState==='server'){operatorRetryDelay=60000;operatorRetryAt=0;}
+    const incomingOperatorListings = (snap.docs || []).map(d => {
+      const f = d.data() || {};
+      return {
+        id: 'operator_' + d.id,
+        zone: f.zone, block: f.block, area: f.area, rooms: f.rooms, floor: f.floor,
+        price: f.price, priceText: f.priceText || null,
+        phone: f.phone, direction: f.direction, raw: f.rawText || null, archived: false,
+        createdAt: operatorTimestamp(f.createdAt, operatorTimestamp(f.lastSeen, '1970-01-01T00:00:00.000Z')),
+        source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: operatorTimestamp(f.lastSeen), tags: Array.isArray(f.tags) ? f.tags : null,
+      };
+    });
+    if (!sameOperatorListings(operatorListings, incomingOperatorListings)){
+      operatorListings = incomingOperatorListings;
+      mergeListingSources();
+    }
+  }, e => {
+    markAtlasSource('operator','error');
+    operatorUnsubscribe = null;
+    operatorRetryAt = Date.now() + listingRetryWait(e,operatorRetryDelay);
+    operatorRetryDelay = Math.min(15 * 60000, operatorRetryDelay * 2);
+    console.error('خطا در خواندن فایل‌های Operator:', e);
+  }, {includeMetadataChanges:true});
+}
+
+// Coalesce bursts from Firebase, Bale and Argus into one paint per frame.
+let listingRenderPending = false;
+function scheduleListingRender(){
+  if (listingRenderPending) return;
+  listingRenderPending = true;
+  requestAnimationFrame(() => {
+    listingRenderPending = false;
+    // A just-tapped tab has an already-scheduled render after the paint.
+    // Avoid a competing Firebase render that blocks the navigation feedback.
+    if (navRenderPending) return;
+    if (userTab === 'explore') render();
+    else if (userTab === 'manual') renderManual();
+    else if (userTab === 'saved') renderSaved();
+    else if (userTab === 'today') renderToday();
+    else if (userTab === 'ghadir') renderGhadir();
+  });
+}
+// Exact text evidence, not merely similar unit attributes, permits cross-source suppression.
+function externalContentKey(l){
+  if (!l.raw || !l.phone || l.price == null) return null;
+  const raw = String(l.raw).normalize('NFKC').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)))
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/(?<=\d)[,٬](?=\d)/g,'')
+    .replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d\ufe0f]/gu,'');
+  return raw ? JSON.stringify([String(l.zone),String(l.block??''),String(l.price),String(l.phone),raw]) : null;
+}
+function suppressExternalDuplicates(bale, operator){
+  const keys = new Set(bale.map(externalContentKey).filter(Boolean));
+  return bale.concat(operator.filter(l=>{const key=externalContentKey(l);return !key || !keys.has(key);}));
+}
+function mergeListingSources(){
+  // Update the data immediately; only defer the expensive DOM rebuild.
+  allListings = ownListings.concat(suppressExternalDuplicates(baleListings, operatorListings));
+  listingViewCache = null;
+  if(atlasLiveRequested)sendAtlasLiveCounts();
+  scheduleListingRender();
+}
+
+// A terminated Firestore listener must be recreated; a healthy listener handles
+// ordinary network reconnects itself. Reuse the existing 60-second refresh cycle.
+function listingRetryWait(error,delay){
+ const code=String(error?.code||'');
+ return /(?:^|\/)(resource-exhausted|permission-denied|unauthenticated|failed-precondition)$/.test(code)?900000:Math.min(900000,Math.max(60000,delay));
+}
+let ownListener=null,ownRetryAt=0,ownRetryDelay=60000;
+function fetchOwnListings(){
+ if(!db||!atlasOnline||ownListener||Date.now()<ownRetryAt)return;
+ const token={unsubscribe:null};
+ ownListener=token;
+ let loaded=false;
+ function fail(error){
+  if(ownListener!==token)return;
+  ownListener=null;
+  ownRetryAt=Date.now()+listingRetryWait(error,ownRetryDelay);
+  ownRetryDelay=Math.min(900000,ownRetryDelay*2);
+  if(typeof token.unsubscribe==='function'){try{token.unsubscribe();}catch(_){}}
+  markAtlasSource('own','error');setHeaderConnection(false);
+  console.warn('Manual listing listener will retry:',error?.code||'unknown');
+ }
+ try{
+  token.unsubscribe=db.collection('listings').orderBy('createdAt','desc').onSnapshot(snap=>{
+   if(ownListener!==token)return;
+   const sourceState=snapshotLiveState(snap);markAtlasSource('own',sourceState);
+   if(sourceState==='server'){ownRetryAt=0;ownRetryDelay=60000;}
+   if(sourceState!=='server'&&!snap.docs?.length&&ownListings.length){loaded=false;return;}
+   setHeaderConnection(sourceState==='server'?true:null);
+   const unchanged=loaded&&typeof snap.docChanges==='function'&&snap.docChanges().length===0;
+   loaded=true;
+   if(unchanged)return;
+   ownListings=snap.docs.map(d=>({id:d.id,...d.data()}));
+   mergeListingSources();
+   if(savedIdsLoaded)runAutoCleanup();
+  },fail,{includeMetadataChanges:true});
+  if(ownListener!==token&&typeof token.unsubscribe==='function')token.unsubscribe();
+ }catch(error){fail(error);}
+}
+async function init(){
+  // منتظرِ backend (Firebase: شاملِ ورودِ ناشناسِ خودکار) می‌مونیم؛ null یعنی اتصال برقرار نشد.
+  backend = await window.__backendReady;
+  db = backend ? (backend.db || null) : null;
+  if (!db) setHeaderConnection(false);
+  await refreshAuth();
+
+  document.getElementById('notReady').classList.add('hidden');
+  document.getElementById('userView').classList.remove('hidden');
+
+  if (!db){
+    document.getElementById('uList').innerHTML = '<div class="empty">اتصال به دیتابیس برقرار نشد.</div>';
+    return;
+  }
+
+  // باگ: اگه پاک‌سازیِ خودکار همزمان با بارگذاریِ اولیه‌ی صفحه اجرا بشه، ممکنه زودتر از اینکه
+  // لیستِ «ذخیره‌ها» از دیتابیس برسه صدا زده بشه — یعنی savedListingIds هنوز خالیه و یه فایلِ
+  // واقعاً ذخیره‌شده (اما قدیمی) به‌اشتباه پاک می‌شه. برای جلوگیری، تا وقتی لیستِ ذخیره‌ها
+  // (برای کاربرهای لاگین‌کرده) حداقل یک بار از دیتابیس نرسیده، پاک‌سازیِ خودکار اجرا نمی‌شه.
+  // (savedIdsLoaded حالا متغیرِ سراسری است و attachSavedListener مدیریتش می‌کنه.)
+
+  // Read only: a missing collection or restrictive rules must never break listings.
+  // Subscribe only for editors; no archive documents are ever shown as active listings.
+  syncPublicationListener();
+
+  fetchOwnListings();
+
+  // آگهی‌هایی که سرویسِ خودکارِ بله توی Firestoreِ جدا ذخیره می‌کنه، جدا از دیتابیسِ خودِ این
+  // صفحه خونده می‌شن (چون «db» اینجا شیمِ Firestoreِ پروژه‌ی خودِ برنامه است و این کالکشن باید بدونِ ورود هم خونده بشه) و بعد کنارِ
+  // فایل‌های خودِ ادمین قاطی می‌شن تا توی اکسپلور/کوهسار/غدیر عادی دیده بشن.
+  loadBaleCache();
+  if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
+  fetchBaleListings();
+  fetchOperatorListings();
+  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchOwnListings();fetchBaleListings();fetchOperatorListings();}}}
+  setInterval(refreshExistingSources,60000);
+  document.addEventListener('visibilitychange',refreshExistingSources);
+  window.addEventListener('offline',()=>setAtlasOnline(false));
+  window.addEventListener('online',()=>{setAtlasOnline(true);refreshExistingSources();});
+
+  db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
+    snap => {
+      allBuyers = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      // Do not rebuild hidden panels on incoming buyer updates.
+      if (userTab === 'buyers') renderBuyers();
+      else if (userTab === 'saved') renderSaved();
+      else if (userTab === 'today') renderToday();
+    },
+    err => { document.getElementById('buyersList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
+  );
+
+  attachSavedListener();
+
+
+
+  db.doc('events/alert_rules').onSnapshot(
+    doc => { alertRules = (doc.exists && doc.data().items) || []; alertRulesLoaded = true; if (userTab === 'today') renderToday(); },
+    err => {}
+  );
+
+  db.doc('events/alarms').onSnapshot(
+    doc => {
+      alarms = (doc.exists && doc.data().items) || [];
+      alarmsLoaded = true;
+      if (userTab === 'today') renderToday();
+    },
+    err => {}
+  );
+
+
+
+
+
+
+
+
+
+  db.collection('maps').orderBy('createdAt','asc').onSnapshot(
+    snap => {
+      maps = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      if (userTab === 'map') renderMapPanel();
+
+    },
+    err => {}
+  );
+
+  authInitDone = true;
+  if (backend && backend.auth && backend.auth.onChange){
+    backend.auth.onChange(() => { refreshAuth().catch(() => {}); });
+  }
+
+  tickClock(); setInterval(tickClock, 1000);
+}
+// ---------------------------------------------------------------------
+// اعلان‌های گوشی (Web Push با Firebase Cloud Messaging)
+// - کاربر دو کلید داره: «آگهی جدید» و «یادآوری». توکنِ دستگاه توی push_tokens/<token> ذخیره می‌شه.
+// - ارسال سمتِ سرور (poll-once.js توی GitHub Actions) انجام می‌شه؛ اعلان رو firebase-messaging-sw.js
+//   نشون می‌ده، حتی وقتی برنامه بسته است.
+// - VAPID_KEY: کلیدِ عمومیِ Web Push (Firebase Console ← Project settings ← Cloud Messaging ←
+//   Web Push certificates ← Generate key pair). تا پر نشه، کلیدها غیرفعال می‌مونن.
+// ---------------------------------------------------------------------
+let alertRules = [], alertRulesLoaded = false;
+
+// برمی‌گردونه: null (خالی)، NaN (نامعتبر) یا عددِ میلیونی
+function parsePriceToMillions(str){
+  const t = normalizeNumbers(String(str || '')).trim();
+  if (!t) return null;
+  let m = t.match(/^(\d{1,2})\s*[\/.,]\s*(\d{1,3})$/);
+  if (m) return parseInt(m[1]) * 1000 + parseInt(m[2].padEnd(3, '0'));
+  if (/^\d{1,2}$/.test(t)) return parseInt(t) * 1000;
+  if (/^\d{3,6}$/.test(t)) return parseInt(t);
+  return NaN;
+}
+
+function adMatchesRule(ad, rule){
+  if (!rule) return false;
+  const zones = (rule.zones || []).map(String);
+  const tags = rule.tags || [];
+  const hasMin = rule.minPrice != null, hasMax = rule.maxPrice != null;
+  if (!zones.length && !hasMin && !hasMax && !tags.length) return false;
+  if (zones.length && !zones.includes(String(ad.zone))) return false;
+  if ((hasMin || hasMax) && ad.price == null) return false;
+  if (hasMin && ad.price < rule.minPrice) return false;
+  if (hasMax && ad.price > rule.maxPrice) return false;
+  const have = new Set(ad.tags || []);
+  return tags.every(t => have.has(t));
+}
+
+function describeRule(rule){
+  if (rule.name) return rule.name;
+  const parts = [];
+  const zones = (rule.zones || []).map(String);
+  if (zones.length) parts.push(zones.map(z => z === 'kuhsar' ? 'کوهسار' : z === 'ghadir' ? 'غدیر' : 'زون ' + z).join('، '));
+  if (rule.minPrice != null && rule.maxPrice != null) parts.push(`${fmtMillions(rule.minPrice)} تا ${fmtMillions(rule.maxPrice)}`);
+  else if (rule.maxPrice != null) parts.push('تا ' + fmtMillions(rule.maxPrice));
+  else if (rule.minPrice != null) parts.push('از ' + fmtMillions(rule.minPrice));
+  for (const t of rule.tags || []){ const d = TAG_DEFS.find(x => x.id === t); if (d) parts.push(d.label); }
+  return parts.join(' · ') || 'فیلتر';
+}
+
+// فایل‌های فعلی‌ای که با یه فیلتر می‌خونن (برای نشون‌دادنِ «الان N فایل داره»)
+function countRuleMatches(rule){
+  return groupListings(allListings.filter(l => !l.archived)).filter(l => adMatchesRule({ zone: l.zone, price: l.price, tags: listingTags(l) }, rule)).length;
+}
+
+// ---------------------------------------------------------------------
+// داشبوردِ «امروز»: خلاصه‌ی ۲۴ ساعتِ اخیر. «جدید» یعنی اولین‌بارِ دیده‌شدنِ فایل توی ۲۴ ساعتِ اخیر
+// (فایلِ قدیمیِ دوباره‌پست‌شده جدید حساب نمی‌شه). بخش‌ها: جدیدها به‌تفکیکِ زون، کاهش قیمت، فایلِ
+// ارزون‌تر از میانه‌ی بلوک (≥۱۰٪)، خریدارِ مناسبِ فایل‌های جدید، فیلترهای من، پیگیری‌های سررسید.
+// ---------------------------------------------------------------------
+const TODAY_WINDOW_MS = 24 * 60 * 60 * 1000;
+const TODAY_SECTION_LIMIT = 5;
+const TODAY_CHEAP_PCT = -10;
+const TODAY_LATE_KEEP_DAYS = 7;   // یادآوریِ زنگ‌نخوره‌ی قدیمی‌تر از این دیگه «پیگیریِ امروز» نیست (وگرنه همیشه بالای لیست می‌موند)
+
+function buildTodaySummary({ listings, grouped, rules, alarms, nowMs, buyersFor, cmpFor, tagsFor }){
+  const since = nowMs - TODAY_WINDOW_MS;
+  // Reuse cached live groups when called from the UI; keep standalone callers intact.
+  const groups = grouped || groupListings((listings || []).filter(l => !l.archived));
+  const fresh = groups.filter(l => { const t = new Date(l.createdAt).getTime(); return !isNaN(t) && t >= since; })
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const byZone = {};
+  for (const l of fresh) byZone[l.zone] = (byZone[l.zone] || 0) + 1;
+  const drops = fresh.filter(l => l.priceDrop);
+  const cheap = fresh.filter(l => { const c = cmpFor(l); return c && c.pct <= TODAY_CHEAP_PCT; });
+  const matches = [];
+  for (const l of fresh){ const bs = buyersFor(l); if (bs.length) matches.push({ listing: l, buyers: bs }); }
+  const ruleHits = (rules || []).map(rule => ({ rule, listings: fresh.filter(l => adMatchesRule({ zone: l.zone, price: l.price, tags: tagsFor(l) }, rule)) }))
+    .filter(x => x.listings.length);
+  // پیگیری‌ها: زنگ‌نخورده‌هایی که زمانشون تا آخرِ امروزِ تهران رسیده (گذشته‌ها هم شاملن)
+  const endOfToday = tehranMidnightTimestamp(-1, nowMs);
+  const lateFloor = nowMs - TODAY_LATE_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  const followUps = (alarms || []).filter(a => a && a.time && !a.firedAt && new Date(a.time).getTime() < endOfToday && new Date(a.time).getTime() >= lateFloor)
+    .sort((a, b) => new Date(a.time) - new Date(b.time))
+    .map(a => ({ ...a, late: new Date(a.time).getTime() < nowMs }));
+  const stale = groups.filter(l => isStale(l, nowMs)).length;
+  return { fresh, byZone, drops, cheap, matches, ruleHits, followUps, stale };
+}
+
+function todaySectionHtml(title, items, renderItem, total){
+  const shown = items.slice(0, TODAY_SECTION_LIMIT).map(renderItem).join('');
+  const more = total > TODAY_SECTION_LIMIT ? `<div class="today-note">و ${total - TODAY_SECTION_LIMIT} مورد دیگه — توی اکسپلور (مرتب بر اساس زمان) ببین.</div>` : '';
+  return `<div class="today-h">${title} (${total})</div><div class="u-list">${shown}</div>${more}`;
+}
+
+function goExploreNewest(){
+  sortMode = 'time';
+  document.querySelectorAll('#sortFilters .chip').forEach(c => { const on = c.dataset.sort === 'time'; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on)); });
+  setUserTab('explore');
+}
+
+function renderToday(){
+  if (userTab !== 'today') return;
+  const box = document.getElementById('todayBody');
+  if (!box) return;
+  const S = buildTodaySummary({ listings: allListings, grouped: getListingView().grouped, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
+  let html = `<div class="today-hero">
+    <span class="today-hero-icon" aria-hidden="true">▦</span>
+    <div><strong>امروز در پردیس فایل</strong><small>خلاصه زنده فایل‌ها و پیگیری‌ها</small></div>
+  </div>
+  <div class="today-tiles">
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">✧</span><b>${S.fresh.length.toLocaleString('fa-IR')}</b><span>فایل جدید</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">↘</span><b>${S.drops.length.toLocaleString('fa-IR')}</b><span>کاهش قیمت</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">✓</span><b>${S.matches.length.toLocaleString('fa-IR')}</b><span>فایل با خواهان مناسب</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">◇</span><b>${S.cheap.length.toLocaleString('fa-IR')}</b><span>قیمت کمتر از بلوک</span></div>
+  </div>`;
+
+  if (S.followUps.length){
+    html += `<div class="today-h">⏰ پیگیری‌های امروز (${S.followUps.length})</div>` + S.followUps.slice(0, 8).map(a =>
+      `<div class="today-row">${a.late ? '<span class="today-late">گذشته · </span>' : ''}${esc(formatAlarmTime(a.time))} — ${esc(a.label || 'یادآوری')}</div>`).join('')
+      + `<div class="today-note"><a href="#" onclick="selectNavTab('events'); selectEvSubTab('alarms'); return false;">همه‌ی یادآوری‌ها ←</a></div>`;
+  }
+  if (S.drops.length) html += todaySectionHtml('📉 کاهش قیمت', S.drops, listingCardHtml, S.drops.length);
+  if (S.matches.length) html += todaySectionHtml('🙋 خریدارِ مناسب', S.matches, m => listingCardHtml(m.listing)
+      + `<div class="today-row">${m.buyers.slice(0, 3).map(b => esc(b.phone || 'بدون شماره') + ' — ' + esc(buyerSnippet(b.text))).join('<br>')}${m.buyers.length > 3 ? '<br>…' : ''}</div>`, S.matches.length);
+  for (const h of S.ruleHits) html += todaySectionHtml('🎯 ' + esc(describeRule(h.rule)), h.listings, listingCardHtml, h.listings.length);
+  if (S.cheap.length) html += todaySectionHtml('📊 ارزون‌تر از میانه‌ی بلوک', S.cheap, listingCardHtml, S.cheap.length);
+  if (S.stale) html += `<div class="today-note" style="margin-top:12px;">⏳ ${S.stale} فایل بیش از ${STALE_DAYS} روز تأیید نشده‌اند (احتمالاً قدیمی).</div>`;
+  box.innerHTML = html;
+}
+
+// «تقویم گوشی»: فایلِ .ics با یه VALARM می‌سازه که برنامه‌ی تقویمِ گوشی دقیقاً سرِ وقت اعلان
+// (آلارمِ سیستمی) می‌ده؛ به باز بودنِ برنامه یا سرورِ ما وابسته نیست.
+// ---------------------------------------------------------------------
+function icsEscape(s){ return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsDate(d){ return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+function buildAlarmIcs(a){
+  const start = new Date(a.time), end = new Date(start.getTime() + 15 * 60000);
+  const title = '⏰ ' + (a.label || 'یادآوری پردیس');
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pardis//Reminder//FA', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:' + a.id + '@pardis-ff',
+    'DTSTAMP:' + icsDate(new Date()),
+    'DTSTART:' + icsDate(start),
+    'DTEND:' + icsDate(end),
+    'SUMMARY:' + icsEscape(title),
+    'DESCRIPTION:' + icsEscape('یادآوری پردیس فاز ۱۱'),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape(title), 'TRIGGER:PT0S', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n') + '\r\n';
+}
+function downloadAlarmIcs(id){
+  const a = alarms.find(x => x.id === id);
+  if (!a) return;
+  const blob = new Blob([buildAlarmIcs(a)], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'pardis-reminder.ics';
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  showToast('فایلِ تقویم دانلود شد؛ بازش کن تا به تقویمِ گوشی اضافه شه.');
+}
+
+init();
+</script>
+</body>
+</html>
+,'gm'):new RegExp(base,'g');
+    const plain=[...masked.matchAll(re)];
+    if(plain.length!==1)return token;
+    m=plain[0];
+  }
+  return original.slice(offsets[m.index],offsets[m.index+m[0].length-1]+1).trim();
+}
 function parseExplicitSafi(text){
   const m=text.match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
   return m?{price:Number(m[1])*1000,priceText:m[1]}:{price:null,priceText:null};
