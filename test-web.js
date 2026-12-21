@@ -804,6 +804,52 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(sent.at(-1).status==='unconfirmed'&&sent.at(-1).rows.length===1,'Source error marks cached data without deleting it');
 
 }
+// LIVE V2.6: manual listener recovery is bounded and retains loaded listings.
+{
+  let now=600000,opened=0,closed=0,merges=0;
+  const callbacks=[],states=[],headers=[];
+  const collection={orderBy:()=>collection,onSnapshot:(next,error,options)=>{
+    opened++;callbacks.push({next,error,options});
+    return ()=>{closed++;};
+  }};
+  const c={db:{collection:()=>collection},atlasOnline:true,ownListener:null,
+    ownRetryAt:0,ownRetryDelay:60000,ownListings:[],savedIdsLoaded:false,
+    Date:{now:()=>now},console:{warn(){}},
+    markAtlasSource:(source,state)=>states.push([source,state]),
+    setHeaderConnection:state=>headers.push(state),mergeListingSources:()=>merges++};
+  vm.createContext(c);
+  vm.runInContext(['listingRetryWait','snapshotLiveState','fetchOwnListings'].map(grab).join('\n'),c);
+  const snapshot=(ids,fromCache=false,changes=true)=>({metadata:{fromCache,hasPendingWrites:false},
+    docs:ids.map(id=>({id,data:()=>({price:5000})})),docChanges:()=>changes?[{}]:[]});
+  c.fetchOwnListings();c.fetchOwnListings();
+  assert(opened===1&&callbacks[0].options.includeMetadataChanges,'Only one active listener; receives server/cache metadata');
+  callbacks[0].next(snapshot(['a']));
+  assert(c.ownListings[0].id==='a'&&merges===1,'Confirmed listing delivered');
+  callbacks[0].error({code:'unavailable'});
+  assert(closed===1&&c.ownListener===null&&c.ownListings[0].id==='a'&&c.ownRetryAt===now+60000,'Terminal transient error preserves data and schedules bounded recovery');
+  c.fetchOwnListings();assert(opened===1,'Retry blocked during cooldown');
+  now+=60000;c.atlasOnline=false;c.fetchOwnListings();
+  assert(opened===1,'Offline state prevents new subscription');
+  c.atlasOnline=true;c.fetchOwnListings();c.fetchOwnListings();
+  assert(opened===2,'Reconnect after cooldown opens only one subscription');
+  callbacks[0].next(snapshot(['obsolete']));callbacks[0].error({code:'unavailable'});
+  assert(c.ownListings[0].id==='a'&&closed===1,'Obsolete callbacks cannot overwrite current data or close the new listener');
+  callbacks[1].next(snapshot([],true,false));
+  assert(c.ownListings[0].id==='a'&&c.ownRetryDelay===120000,'Empty unconfirmed cache preserves data and does not reset backoff');
+  callbacks[1].next(snapshot([],false,false));
+  assert(c.ownListings.length===0&&c.ownRetryDelay===60000&&c.ownRetryAt===0,'Confirmed empty server response clears data and resets backoff');
+  callbacks[1].error({code:'resource-exhausted'});
+  assert(c.ownRetryAt===now+900000,'Quota failures wait at least 15 minutes');
+  assert(c.listingRetryWait({code:'permission-denied'},60000)===900000&&c.listingRetryWait({code:'firestore/unauthenticated'},60000)===900000&&c.listingRetryWait({code:'unavailable'},1800000)===900000,'Permission/auth and excessive retries are rate-limited');
+  now+=900000;
+  for(let i=0;i<100;i++){
+    c.fetchOwnListings();c.fetchOwnListings();
+    callbacks.at(-1).next(snapshot(['current']));
+    callbacks.at(-1).error({code:'unavailable'});
+    now+=60000;
+  }
+  assert(opened===102&&closed===102&&c.ownListener===null&&c.ownListings[0].id==='current','100 simulated reconnect cycles leave no orphan manual subscriptions and preserve last data');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
 
