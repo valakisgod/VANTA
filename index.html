@@ -1832,32 +1832,52 @@ let maps = [], selectedMapId = null;
 let mapView = { scale: 1, x: 0, y: 0 };
 const MAP_MIN_SCALE = 1, MAP_MAX_SCALE = 6;
 
-function selectNavTab(tab){ setUserTab(tab); }
-
-function setUserTab(tab){
+// Mobile navigation: change visible panels and selected tab immediately, then
+// render the expensive destinations AFTER the browser can paint the new tab.
+// Rapid taps cancel stale work, so an old screen cannot steal the next tap.
+let navRenderGeneration = 0;
+let navRenderPending = false;
+function selectNavTab(tab){ setUserTab(tab, true); }
+function renderActiveTab(tab){
+  if (tab === 'explore') render();
+  else if (tab === 'today') renderToday();
+  else if (tab === 'manual') renderManual();
+  else if (tab === 'buyers') renderBuyers();
+  else if (tab === 'ghadir') renderGhadir();
+  else if (tab === 'saved') renderSaved();
+  else if (tab === 'map') renderMapPanel();
+}
+function setUserTab(tab, deferHeavyRender = false){
   if (tab === 'events') tab = 'explore';
   userTab = tab;
-  // The five approved dock items remain; extra routes live in Today shortcuts.
+  const generation = ++navRenderGeneration;
   document.querySelectorAll('#neonDock .dock-item').forEach(button => {
-    const active=button.dataset.tab===tab;
+    const active = button.dataset.tab === tab;
     button.classList.toggle('on',active);
-    button.setAttribute('aria-current',active?'page':'false');
+    button.setAttribute('aria-current',active ? 'page' : 'false');
   });
-  document.getElementById('todayPanel').classList.toggle('hidden', tab!=='today');
-  document.getElementById('explorePanel').classList.toggle('hidden', tab!=='explore');
-  document.getElementById('manualPanel').classList.toggle('hidden', tab!=='manual');
-  document.getElementById('buyersPanel').classList.toggle('hidden', tab!=='buyers');
-  document.getElementById('ghadirPanel').classList.toggle('hidden', tab!=='ghadir');
-  document.getElementById('savedPanel').classList.toggle('hidden', tab!=='saved');
-  document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
-  if (tab === 'explore'){ render(); }
-  if (tab === 'today'){ renderToday(); }
-  if (tab === 'manual'){ renderManual(); }
-  if (tab === 'buyers'){ renderBuyers(); }
-  if (tab === 'ghadir'){ renderGhadir(); }
-  if (tab === 'saved'){ renderSaved(); }
-  if (tab === 'map'){ renderMapPanel(); }
+  document.getElementById('todayPanel').classList.toggle('hidden', tab !== 'today');
+  document.getElementById('explorePanel').classList.toggle('hidden', tab !== 'explore');
+  document.getElementById('manualPanel').classList.toggle('hidden', tab !== 'manual');
+  document.getElementById('buyersPanel').classList.toggle('hidden', tab !== 'buyers');
+  document.getElementById('ghadirPanel').classList.toggle('hidden', tab !== 'ghadir');
+  document.getElementById('savedPanel').classList.toggle('hidden', tab !== 'saved');
+  document.getElementById('mapPanel').classList.toggle('hidden', tab !== 'map');
 
+  navRenderPending = false;
+  // Explorer was responsive already. Keep its rendering behavior unchanged.
+  if (!deferHeavyRender || tab === 'explore'){
+    renderActiveTab(tab);
+    return;
+  }
+  navRenderPending = true;
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      if (generation !== navRenderGeneration || tab !== userTab) return;
+      navRenderPending = false;
+      renderActiveTab(tab);
+    }, 0);
+  });
 }
 
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
@@ -4301,7 +4321,9 @@ function scheduleListingRender(){
   listingRenderPending = true;
   requestAnimationFrame(() => {
     listingRenderPending = false;
-    // Render whichever panel is active NOW, not when the update arrived.
+    // A just-tapped tab has an already-scheduled render after the paint.
+    // Avoid a competing Firebase render that blocks the navigation feedback.
+    if (navRenderPending) return;
     if (userTab === 'explore') render();
     else if (userTab === 'manual') renderManual();
     else if (userTab === 'saved') renderSaved();
@@ -4525,7 +4547,7 @@ function todaySectionHtml(title, items, renderItem, total){
 function goExploreNewest(){
   sortMode = 'time';
   document.querySelectorAll('#sortFilters .chip').forEach(c => { const on = c.dataset.sort === 'time'; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on)); });
-  setUserTab('explore'); render();
+  setUserTab('explore');
 }
 
 function renderToday(){
