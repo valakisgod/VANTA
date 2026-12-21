@@ -340,7 +340,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     html.includes("onclick=\"selectNavTab('saved')\"") &&
     html.includes("onclick=\"selectNavTab('map')\""),
     'منوهای ذخیره‌ها و نقشه از خانه قابل استفاده باشند');
-  assert(html.includes("saved ? '♥' : '♡'") && html.includes('aria-pressed='),
+  assert(grab('listingCardHtml').includes('savedHeartSvg()') &&
+    grab('listingCardHtml').includes('aria-pressed=') && grab('listingCardHtml').includes('toggleSaveListing(this.dataset.saveListing)'),
     'ذخیره با قلب و وضعیت قابل دسترس نمایش داده شود');
 }
 // Detail features are extracted from original text without inventing missing fields.
@@ -488,8 +489,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 {
   assert(html.includes('id="buyersCount"') && html.includes('class="buyers-intro"'),
     'خواهان‌ها سربرگ و شمارنده واقعی داشته باشند');
-  assert(html.includes("saved ? '♥' : '♡'") &&
-    html.includes('aria-pressed=') && html.includes('toggleSaveBuyer('),
+  assert(grab('buyerCardHtml').includes('savedHeartSvg()') &&
+    grab('buyerCardHtml').includes('aria-pressed=') && grab('buyerCardHtml').includes('toggleSaveBuyer(this.dataset.saveBuyer)'),
     'قلب ذخیره خواهان همان رفتار قبلی را حفظ کند');
   assert(html.includes('class="detail-info buyer-detail-head"'),
     'جزئیات خواهان با طراحی مشترک نمایش داده شود');
@@ -917,6 +918,82 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(c.priceShown({price:9000})==='','No invented display amount when source text is missing');
   assert(grab('flushAtlasLiveCounts').includes("price:String(priceShown(l)||'')")&&html.includes('قیمت: ${esc(price)}'),'Map and detail use price label instead of numeric conversion');
 }
-console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
-process.exit(failures ? 1 : 0);
-
+// Saved listing flow: actual save state, cloud reconciliation, hearts and saved panel.
+async function testSavedFlow(){
+  const local=new Map(),callbacks=[],writes=[],remote={listingIds:new Set(['existing']),buyerIds:new Set(['buyer-old'])};
+  const storage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,v)};
+  const node=(dataset={},detail=false)=>({
+    dataset,hidden:false,textContent:'',innerHTML:'',attrs:{},classes:new Set(detail?['detail-save-btn']:[]),
+    hasAttribute(k){return k==='data-save-buyer'&&this.dataset.saveBuyer!==undefined;},
+    classList:null,setAttribute(k,v){this.attrs[k]=String(v);}
+  });
+  const button=node({saveListing:'123'}),detail=node({saveListing:'123'},true),buyer=node({saveBuyer:'buyer-new'});
+  for(const n of [button,detail,buyer])n.classList={toggle:(k,on)=>on?n.classes.add(k):n.classes.delete(k),contains:k=>n.classes.has(k)};
+  const elements={statSaved:node(),savedSyncStatus:node(),savedList:node()};
+  let cleanup=0,now=1000000,failWrites=false;
+  const snapshot=(fromCache=false,hasPendingWrites=false)=>({exists:true,metadata:{fromCache,hasPendingWrites},data:()=>({listingIds:[...remote.listingIds],buyerIds:[...remote.buyerIds]})});
+  const db={doc:path=>({
+    onSnapshot:(next,error,opts)=>{const entry={path,next,error,opts,closed:false};callbacks.push(entry);return ()=>{entry.closed=true;};},
+    changeSaved:(field,id,add)=>new Promise((resolve,reject)=>writes.push({path,field,id,add,resolve,reject}))
+  })};
+  const c={localStorage:storage,db,userId:'user-a',savedSync:null,unsubSaved:null,savedIdsLoaded:false,
+    savedListingIds:new Set(),savedBuyerIds:new Set(),atlasOnline:true,Date:{now:()=>now},userTab:'explore',
+    allListings:[{id:123},{id:'existing'},{id:'other'}],allBuyers:[{id:'buyer-old'},{id:'buyer-new'}],savedVisibleCount:30,SAVED_PAGE_SIZE:30,
+    document:{querySelectorAll:()=>[button,detail,buyer],getElementById:id=>elements[id]},
+    listingCardHtml:l=>'[listing:'+l.id+']',buyerCardHtml:b=>'[buyer:'+b.id+']',runAutoCleanup:()=>cleanup++};
+  vm.createContext(c);
+  const names=['savedCacheKey','loadSavedCache','writeSavedCache','applySavedOperations','publishSavedState','attachSavedListener','ensureSavedListener','refreshSavedUI','toggleSavedItem','toggleSaveListing','toggleSaveBuyer','renderSaved','listingRetryWait','savedHeartSvg'];
+  vm.runInContext(names.map(grab).join('\n')+'\nasync '+grab('flushSaved'),c);
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const ack=async()=>{
+    const w=writes.shift();if(!w)throw Error('Missing pending cloud write');
+    if(w.add)remote[w.field].add(w.id);else remote[w.field].delete(w.id);
+    // SDK listener can report its confirmed snapshot before the promise resolves.
+    callbacks.at(-1).next(snapshot());
+    w.resolve();await settle();
+  };
+  c.attachSavedListener();
+  assert(callbacks.length===1&&callbacks[0].opts.includeMetadataChanges,'Saved listener observes confirmed snapshots');
+  callbacks[0].next(snapshot());
+  assert(c.savedListingIds.has('existing')&&c.savedBuyerIds.has('buyer-old')&&c.savedIdsLoaded,'Cloud listing and buyer IDs loaded before cleanup');
+  c.toggleSaveListing(123);
+  assert(button.classes.has('saved')&&button.attrs['aria-pressed']==='true'&&detail.textContent==='ذخیره شد'&&c.savedListingIds.has('123'),'Tap immediately fills heart and updates detail across numeric/string IDs');
+  c.userTab='saved';c.renderSaved();
+  assert(elements.savedList.innerHTML.includes('[listing:123]'),'Saved listing is actually present in saved panel');
+  callbacks[0].next(snapshot(true));
+  callbacks[0].next(snapshot());
+  assert(c.savedListingIds.has('123')&&!c.savedIdsLoaded,'Cache and older server snapshots cannot undo pending tap');
+  assert(writes.length===1&&writes[0].field==='listingIds'&&writes[0].id==='123'&&writes[0].add,'Only the tapped ID is written atomically');
+  await ack();
+  assert(c.savedIdsLoaded&&c.savedListingIds.has('existing')&&c.savedBuyerIds.has('buyer-old'),'Successful write preserves unrelated cloud saves');
+  c.toggleSaveListing(123);c.toggleSaveListing(123);
+  assert(button.classes.has('saved')&&writes.length===1&&!writes[0].add,'Rapid taps are immediate and serialize cloud writes');
+  await ack();assert(writes.length===1&&writes[0].add&&c.savedListingIds.has('123'),'Earlier write cannot override newer tap');
+  await ack();
+  c.toggleSaveListing('123');
+  assert(!button.classes.has('saved')&&button.attrs['aria-pressed']==='false'&&!elements.savedList.innerHTML.includes('[listing:123]'),'Unsave clears heart and removes card immediately');
+  await ack();
+  c.atlasOnline=false;c.toggleSaveListing('123');
+  assert(c.savedListingIds.has('123')&&writes.length===0&&!elements.savedSyncStatus.hidden,'Offline save remains local without sending writes');
+  c.attachSavedListener();
+  assert(c.savedListingIds.has('123')&&c.savedSync.pending.size===1&&callbacks.length===1,'Reload while offline restores cached save and pending operation');
+  c.atlasOnline=true;c.ensureSavedListener();c.flushSaved();
+  assert(callbacks.length===2&&writes.length===1,'Reconnect starts one listener and pending write');
+  writes.shift().reject({code:'permission-denied'});await settle();
+  assert(c.savedListingIds.has('123')&&c.savedSync.pending.size===1&&c.savedSync.failed&&!c.savedIdsLoaded,'Failed write keeps local heart and blocks destructive cleanup');
+  c.flushSaved();assert(writes.length===0,'Failed write respects retry cooldown');
+  now+=900000;c.flushSaved();await ack();
+  assert(c.savedListingIds.has('123')&&c.savedSync.pending.size===0,'Later successful retry clears pending operation');
+  const previous=callbacks.at(-1);
+  c.userId='user-b';c.attachSavedListener();
+  assert(!c.savedListingIds.has('123')&&previous.closed,'Switching accounts isolates local saved IDs');
+  previous.next(snapshot());
+  assert(!c.savedListingIds.has('123'),'Previous account callback cannot modify new account');
+  c.userId='user-a';c.attachSavedListener();
+  assert(c.savedListingIds.has('123'),'Returning to same account restores its cached selection');
+  assert(c.savedHeartSvg().includes('<svg')&&html.includes('data-save-listing=')&&html.includes('fill:currentColor')&&html.includes('selectNavTab(\'saved\')'),'SVG hearts have a red filled state and existing saved tile opens the saved panel');
+}
+testSavedFlow().then(()=>{
+  console.log(failures ? '\n'+failures+' خطا از '+n : 'همه‌ی '+n+' بررسیِ منطقِ وب درسته ✅');
+  process.exit(failures ? 1 : 0);
+}).catch(error=>{console.error(error);process.exit(1);});
