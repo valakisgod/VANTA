@@ -9,4 +9,6 @@ assert(html.includes("if(!canEdit || !propertyReviewCandidate || !document.getEl
 assert(html.includes("const PROPERTY_LINK_API_BASE = '';"),'endpoint must not be guessed');
 assert(html.includes("body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId})"));
 assert(html.includes("reviewButton.classList.toggle('hidden',!canEdit || !event)"));
+assert(html.includes("publicationHistory.find(h=>String(h.id)===String(doc.id))"));
+assert(!html.includes("publicationHistory.find(h=>dedupKey(h)===dedupKey(doc))"),'never infer property identity from listing similarity');
 console.log('Manual property review UI checks passed');
