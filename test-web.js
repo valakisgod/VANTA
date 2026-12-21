@@ -249,11 +249,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const vmRender = require('vm');
   const pending = [];
   const calls = [];
+  let liveUpdates = 0;
   const renderCtx = {
     requestAnimationFrame: cb => { pending.push(cb); return pending.length; },
     ownListings: [{ id: 'own' }], baleListings: [], operatorListings: [],
     allListings: [], listingViewCache: {},
     userTab: 'explore',navRenderPending:false,
+    atlasLiveRequested: false,
+    sendAtlasLiveCounts: () => { liveUpdates++; },
     render: () => calls.push('explore'),
     renderManual: () => calls.push('manual'),
     renderSaved: () => calls.push('saved'),
@@ -274,6 +277,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   renderCtx.mergeListingSources();
   pending.shift()();
   assert(calls.join(',') === 'saved,saved', 'پس از اجرای رندر، نوبت جدید مجاز باشد');
+  assert(liveUpdates === 0, 'LIVE خاموش نباید به‌روزرسانی نقشه بفرستد');
+  renderCtx.atlasLiveRequested = true;
+  renderCtx.mergeListingSources();
+  assert(liveUpdates === 1, 'LIVE فعال باید با دریافت فایل به‌روزرسانی شود');
+  pending.shift()();
+  renderCtx.atlasLiveRequested = false;
+  renderCtx.mergeListingSources();
+  assert(liveUpdates === 1, 'بعد از بستن LIVE ارسال دوباره انجام نشود');
+  pending.shift()();
 }
 
 // Argus ingestion: invalid timestamps must not crash a whole fetch,
