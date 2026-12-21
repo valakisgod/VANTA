@@ -409,5 +409,18 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('id="navSaved"') && html.includes('id="navMap"'),
     'ذخیره‌ها و نقشه همچنان در منوی بیشتر در دسترس باشند');
 }
+// User-approved single header control and muted lavender light palette.
+{
+  assert(html.includes('id="headerThemeToggle"') && html.includes('onclick="toggleLamp()"'),
+    'فقط کلید شب/روز در سربرگ باشد');
+  assert(!html.includes('class="nav-burger" onclick='),
+    'دکمه همبرگری از سربرگ حذف شود');
+  assert(html.includes('--bg:#eee5f5') && html.includes('data-theme="light"'),
+    'تم روشن یاسی ملایم باشد');
+  assert(html.includes("localStorage.setItem('pardis-theme'"),
+    'انتخاب تم ذخیره شود');
+  assert(html.includes('class="today-extra-links"'),
+    'مسیر ذخیره‌ها و نقشه حذف نشود');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);

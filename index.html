@@ -694,6 +694,45 @@
   .neon-dock .dock-item:focus-visible{outline:2px solid #efb4ff;outline-offset:1px}
   @media(max-width:350px){.neon-dock{width:calc(100% - 10px);padding-inline:2px}
     .neon-dock .dock-item span{font-size:.55rem}.neon-dock .dock-item svg{width:22px;height:22px}}
+  /* Purple night stays the default; daytime is soft lavender, never stark white. */
+  :root[data-theme="light"]{
+    --ink:#30213f;--walnut-900:#e1d3ee;--walnut-800:#e9def3;--walnut-700:#d6c3e7;
+    --oak-500:#8f4bc0;--oak-400:#ab70d1;--brass-400:#9045c3;--brass-300:#b47bdc;--brass-600:#6c3099;
+    --parchment-50:#f5ecfa;--parchment-100:#fffaff;--parchment-200:#eadcf4;
+    --panel-tint:#e8dbf2;--bg:#eee5f5;--surface:#f6effa;--text:#30213f;
+    --sub:#6d5b7d;--line:rgba(95,55,125,.18);--shadow:rgba(68,31,95,.15);
+    --accent-ink:#fff;
+  }
+  :root[data-theme="light"] .u-top{background:linear-gradient(130deg,#d9c5e9,#efe1f5);color:#372448}
+  :root[data-theme="light"] .u-top h1{color:#402751}
+  :root[data-theme="light"] .skyline-caption{color:#6e328d}
+  :root[data-theme="light"] .neon-dock{background:linear-gradient(180deg,#e6d5f1,#d6c0e8);
+    border-color:#a66ac9;box-shadow:0 0 12px #9a53be44}
+  :root[data-theme="light"] .neon-dock .dock-item{color:#503565}
+  :root[data-theme="light"] .neon-dock .dock-item.on{color:#7923a8;text-shadow:none}
+  :root[data-theme="light"] #manualPanel .manual-grid button,
+  :root[data-theme="light"] #buyersPanel .u-card{background:linear-gradient(130deg,#f6effb,#e8d9f3);
+    color:#3e2852;border-color:#bb8bd8}
+  :root[data-theme="light"] #buyersPanel .u-card h3,
+  :root[data-theme="light"] #buyersPanel .u-card .meta{color:#3e2852}
+  :root[data-theme="light"] .manual-intro,
+  :root[data-theme="light"] .buyers-intro{background:linear-gradient(125deg,#dfc9ed,#f2e7fa);
+    color:#432b57;border-color:#ba88d8}
+  :root[data-theme="light"] .manual-intro small,
+  :root[data-theme="light"] .buyers-intro small{color:#685076}
+  :root[data-theme="light"] .manual-steps span{background:#eee1f6;color:#604775}
+  :root[data-theme="light"] .manual-steps .active{background:#9955c5;color:#fff}
+  .header-theme-toggle{margin-inline-start:auto;display:inline-flex;align-items:center;justify-content:center;
+    width:40px;height:40px;border-radius:50%;border:1px solid #aa66db;
+    background:#2b183d;color:#e8c1ff;font-size:1.55rem;cursor:pointer}
+  .header-theme-toggle .theme-sun{display:none}
+  :root[data-theme="light"] .header-theme-toggle{background:#e8d7f3;color:#713d94}
+  :root[data-theme="light"] .header-theme-toggle .theme-moon{display:none}
+  :root[data-theme="light"] .header-theme-toggle .theme-sun{display:inline}
+  .u-top .nav-menu{display:none!important}
+  .today-extra-links{display:flex;justify-content:center;gap:12px;padding:12px}
+  .today-extra-links button{border:1px solid #a95ed3;border-radius:14px;background:var(--surface);
+    color:var(--text);padding:10px 18px;font-family:inherit}
 </style>
 </head>
 <body class="show-user">
@@ -731,7 +770,7 @@
     </div>
     <div class="u-top-row">
       <h1>فاز ۱۱ پردیس</h1>
-      <button class="nav-burger" onclick="toggleNavMenu()">☰</button>
+      <button type="button" class="header-theme-toggle" id="headerThemeToggle" onclick="toggleLamp()" aria-label="تغییر حالت شب و روز" title="تغییر حالت شب و روز"><span class="theme-moon" aria-hidden="true">☾</span><span class="theme-sun" aria-hidden="true">☀</span></button>
       <div class="nav-menu hidden" id="navMenu" role="navigation" aria-label="بخش‌های برنامه">
         <button id="navExplore" onclick="selectNavTab('explore')">⌕ اکسپلور</button>
         <button id="navToday" onclick="selectNavTab('today')">◷ امروز</button>
@@ -756,7 +795,7 @@
     <button type="button" class="dock-item" data-tab="today" aria-label="خانه" aria-current="false" onclick="selectNavTab('today')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>خانه</span></button>
   </nav>
 
-  <div id="todayPanel" class="hidden"><div id="todayBody"></div></div>
+  <div id="todayPanel" class="hidden"><div id="todayBody"></div><div class="today-extra-links"><button type="button" onclick="selectNavTab('saved')">♡ ذخیره‌ها</button><button type="button" onclick="selectNavTab('map')">⌖ نقشه</button></div></div>
 
   <div id="explorePanel">
     <div class="u-search"><input id="searchInput" placeholder="جستجو: بلوک، طبقه، جهت، قیمت، شماره تماس…" oninput="onSearchInput(this.value)"></div>
@@ -1119,7 +1158,8 @@ buildBookshelf();
 // پنجره هم با همین data-theme کنترل می‌شه (بالا، در CSS)، خودکار از صبح
 // به شب (یا برعکس) عوض می‌شه.
 // ---------------------------------------------------------------------
-let lampOn = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+let lampOn = false; // Purple night is the app default, independent of OS setting.
+try { lampOn = localStorage.getItem('pardis-theme') === 'light'; } catch (e) {}
 function applyLampVisual(){
   const lampGroup = document.getElementById('lampGroup');
   if (lampGroup) lampGroup.classList.toggle('lamp-on', lampOn);
@@ -1127,6 +1167,7 @@ function applyLampVisual(){
 function toggleLamp(){
   lampOn = !lampOn;
   document.documentElement.setAttribute('data-theme', lampOn ? 'light' : 'dark');
+  try { localStorage.setItem('pardis-theme', lampOn ? 'light' : 'dark'); } catch (e) {}
   applyLampVisual();
   const lampGroup = document.getElementById('lampGroup');
   if (lampGroup){
