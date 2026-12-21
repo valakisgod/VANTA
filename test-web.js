@@ -672,6 +672,23 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 {
   const mapHtml=fs.readFileSync(__dirname+'/pardis-map-vector-v3.html','utf8');
   for(const [,source] of mapHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)) new vm.Script(source);
+  // Cosmetic polish: keep both card actions in the same physical left column.
+  const cssRule=(source,selector)=>{
+    const start=source.indexOf(selector+'{');
+    if(start<0)throw Error('Missing style: '+selector);
+    return source.slice(start+selector.length+1,source.indexOf('}',start));
+  };
+  const heart=cssRule(html,'body.show-user .u-card .save-btn,body.show-user #explorePanel #uList .u-card .save-btn');
+  const pin=cssRule(html,'body.show-user .u-card .listing-map-pin');
+  assert(['left:8px','width:36px','height:36px','padding:7px','position:absolute'].every(v=>heart.includes(v)&&pin.includes(v))&&heart.includes('top:8px')&&pin.includes('bottom:8px'),'Heart and location pin share size and physical left inset');
+  assert(['width:20px','height:20px'].every(v=>cssRule(html,'body.show-user .u-card .save-btn svg').includes(v)&&cssRule(html,'body.show-user .u-card .listing-map-pin svg').includes(v))&&cssRule(html,'body.show-user .listing-card-footer').includes('padding-left:44px'),'Equal icon glyph sizes and reserved footer space prevent overlap');
+  assert(!mapHtml.includes('id="clear"')&&!mapHtml.includes("getElementById('clear')")&&mapHtml.includes('function clearSelect()'),'Remove only visible clear button; preserve reset and zone selection logic');
+  const homeTheme=html.match(/<button[^>]*id="themeToggle"[^>]*>([\s\S]*?)<\/button>/)?.[1].replace(/\s+/g,'');
+  const mapTheme=mapHtml.match(/<button[^>]*id="theme"[^>]*>([\s\S]*?)<\/button>/)?.[1].replace(/\s+/g,'');
+  assert(homeTheme&&homeTheme===mapTheme,'ATLAS and home use identical moon and sun SVGs');
+  assert(['width:37px','height:37px','padding:7px','border-radius:50%','background:linear-gradient(150deg,#241333,#100b20)'].every(v=>cssRule(html,'  .theme-toggle').includes(v)&&cssRule(mapHtml,'.top #theme.theme-toggle').includes(v)),'Theme control matches home visual styling');
+  assert(cssRule(mapHtml,'.app button,#orbit button').includes('color:#fff8ff')&&cssRule(mapHtml,'body.light .app button,body.light #orbit button').includes('color:#291b3a'),'Button lettering has contrast in both modes');
+
   const take=name=>{
     const i=mapHtml.indexOf('function '+name+'(');
     if(i<0)throw new Error('Missing map helper: '+name);
@@ -683,6 +700,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     }
     throw new Error('Unclosed map helper: '+name);
   };
+  const themeAttrs={};let mapLight=false;
+  const themeNode={setAttribute:(k,v)=>themeAttrs[k]=v,title:''};
+  const themeCtx={document:{body:{classList:{contains:()=>mapLight}},getElementById:()=>themeNode}};
+  vm.createContext(themeCtx);vm.runInContext(take('applyAtlasThemeVisual'),themeCtx);
+  themeCtx.applyAtlasThemeVisual();
+  assert(themeAttrs['aria-pressed']==='true'&&themeNode.title==='حالت روز','Dark map theme offers day mode');
+  mapLight=true;themeCtx.applyAtlasThemeVisual();
+  assert(themeAttrs['aria-pressed']==='false'&&themeNode.title==='حالت شب','Light map theme offers night mode without replacing SVGs');
   const makeEl=()=>({hidden:true,children:[],textContent:'',scrollTop:0,scrollLeft:0,classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},removeChild(node){const i=this.children.indexOf(node);if(i<0)throw Error('Missing child');this.children.splice(i,1);},insertBefore(node,before){const i=this.children.indexOf(node);if(i>=0)this.children.splice(i,1);const j=before?this.children.indexOf(before):this.children.length;if(j<0)throw Error('Missing anchor');this.children.splice(j,0,node);}});
   const els={atlasCards:makeEl(),orbitCards:makeEl(),orbitUnknown:makeEl()};
   const selectedFloors=[],messages=[];
