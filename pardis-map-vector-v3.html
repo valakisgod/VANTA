@@ -416,7 +416,7 @@ function refreshLiveCards(){
  const atlasRows=focused?[focused]:rows;
  const floorRows=focused&&focused.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)?[focused]:rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor));
  syncLiveCardList(atlas,orbit.hidden&&atlasCardsOpen?atlasRows:[],true,selected+(focused?':focus:'+focused.id:''));
- syncLiveCardList(panel,!orbit.hidden&&orbitLiveFloor!==null?floorRows:[],false,selected+':'+orbitLiveFloor+(focused?':focus:'+focused.id:''));
+ syncLiveCardList(panel,!orbit.hidden&&orbitLiveFloor!==null?floorRows:[],!!(focused&&focused.floor===null&&orbitLiveFloor==='unknown'),selected+':'+orbitLiveFloor+(focused?':focus:'+focused.id:''));
  if(changed)orbitDraw();
 }
 document.getElementById('orbitUnknown').onclick=()=>{orbitLiveFloor='unknown';refreshLiveCards();};
