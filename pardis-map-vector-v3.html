@@ -44,6 +44,8 @@ button{cursor:pointer;flex:none}button:active{transform:scale(.97)}button.active
 #orbitUnits{flex-shrink:0}
 .orbit-head,.orbit-foot{flex-shrink:0}
 #orbitOpen{background:var(--accent);color:white}
+#orbit.flight-enter{animation:orbitReveal .24s ease-out both}@keyframes orbitReveal{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#orbit.flight-enter{animation:none}}
 </style>
 </head><body><div class="app"><header class="head"><div class="top"><strong>نقشه فاز ۱۱ · نسخه برداری</strong><button id="theme" aria-label="تغییر رنگ نقشه">☼ روشن</button></div><div class="caption">شکل ساختمان‌ها و خطوط مسیرها مستقیماً از لایه‌های اتوکد استخراج شده‌اند.</div><div class="controls" id="zones"><button type="button" class="active" data-zone="0">همه</button><button type="button" data-zone="1">زون ۱</button><button type="button" data-zone="2">زون ۲</button><button type="button" data-zone="3">زون ۳</button><button type="button" data-zone="4">زون ۴</button><button type="button" data-zone="5">زون ۵</button></div><div class="controls"><input id="query" placeholder="مثلاً 2B46" aria-label="شناسه بلوک" inputmode="text"><button id="find">پیدا کن</button><button id="reset">نمای کلی</button><button id="depthMode" aria-pressed="false" title="ارتفاع نمایشی و تقریبی">3D</button><span id="stat">۵۶۶ بلوک</span></div></header>
 <main class="map" id="map"><canvas id="gestureCanvas" aria-hidden="true"></canvas><svg id="drawing" xmlns="http://www.w3.org/2000/svg" width="1684" height="1191" viewBox="0 0 1684 1191" aria-label="نقشه برداری فاز یازده">
@@ -148,9 +150,9 @@ document.getElementById('theme').onclick=()=>{stopFast();document.body.classList
 map.addEventListener('click',e=>{if(wasDragging||pinchUsed||e.target.closest('button'))return;const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left-tx)/scale,y=(e.clientY-rect.top-ty)/scale;let best=null,dist=Infinity;for(const {b,path} of paths){if(zone&&zone!==b.zone)continue;const lift=depthMode?depthOffset():0;const d=Math.min(Math.hypot(x-b.x,y-b.y),Math.hypot(x-b.x-lift*.28,y-b.y+lift));if(d<=7&&d<dist){best=b;dist=d;}}if(best)choose(best);});
 buildingGroup.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const id=e.target.closest('.building')?.getAttribute('data-id');if(id){e.preventDefault();choose(byId.get(id),true);}}});
 map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(e.deltaY<0?1.18:1/1.18,e.clientX-r.left,e.clientY-r.top)},{passive:false});
-map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(e.target.setPointerCapture)e.target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});if(pointers.size===1){wasDragging=false;pinchUsed=false;}else{gesture=null;pinchUsed=true;}map.classList.add('dragging')});
+map.addEventListener('pointerdown',e=>{if(flightBusy||e.target.closest('button'))return;if(e.target.setPointerCapture)e.target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});if(pointers.size===1){wasDragging=false;pinchUsed=false;}else{gesture=null;pinchUsed=true;}map.classList.add('dragging')});
 map.addEventListener('pointermove',e=>{
- if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
+ if(flightBusy||!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{...old,x:e.clientX,y:e.clientY});
  if(pointers.size===1){const dx=e.clientX-old.x,dy=e.clientY-old.y;if(Math.hypot(e.clientX-old.startX,e.clientY-old.startY)>6)wasDragging=true;if(wasDragging){startFast();tx+=dx;ty+=dy;apply();}}
  else if(pointers.size===2){startFast();let v=[...pointers.values()];let r=map.getBoundingClientRect();let dx=v[0].x-v[1].x,dy=v[0].y-v[1].y,dist=Math.max(1,Math.hypot(dx,dy));let mx=(v[0].x+v[1].x)/2-r.left,my=(v[0].y+v[1].y)/2-r.top;
  if(gesture){zoomAt(dist/gesture.dist,mx,my);tx+=mx-gesture.mx;ty+=my-gesture.my;apply();}
@@ -238,8 +240,28 @@ function openOrbit(){
  const signed=outline.reduce((sum,p,i)=>{const q=outline[(i+1)%outline.length];return sum+p[0]*q[1]-q[0]*p[1]},0);if(signed<0)outline.reverse();
  angle=.65;tilt=.42;oz=1;op.clear();orbit.hidden=false;document.getElementById('orbitId').textContent=ob.id+' · ارتفاع و نما تقریبی';orbitSelect(0);
 }
-document.getElementById('orbitOpen').onclick=openOrbit;
-document.getElementById('orbitClose').onclick=()=>{orbit.hidden=true;op.clear();ob=null;};
+let flightBusy=false,returnCamera=null;
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flyCamera(target,done){
+ const from={scale,tx,ty},duration=reducedMotion()?0:360;
+ flightBusy=true;document.getElementById('orbitOpen').disabled=true;
+ const started=performance.now();
+ function step(now){const t=duration?Math.min(1,(now-started)/duration):1,e=t*t*(3-2*t);
+ scale=from.scale+(target.scale-from.scale)*e;tx=from.tx+(target.tx-from.tx)*e;ty=from.ty+(target.ty-from.ty)*e;apply();
+ if(t<1)requestAnimationFrame(step);else{flightBusy=false;document.getElementById('orbitOpen').disabled=false;done();}}
+ requestAnimationFrame(step);
+}
+document.getElementById('orbitOpen').onclick=()=>{
+ if(flightBusy||!orbit.hidden)return;const b=byId.get(selected);if(!b)return;
+ const rect=map.getBoundingClientRect();returnCamera={scale,tx,ty};
+ const next=Math.min(15,Math.max(8,scale*1.65));
+ flyCamera({scale:next,tx:rect.width/2-b.x*next,ty:rect.height/2-b.y*next},()=>{
+ if(selected!==b.id){returnCamera=null;return;}
+ openOrbit();if(orbit.hidden){const back=returnCamera;returnCamera=null;if(back)flyCamera(back,()=>{});return;}
+ orbit.classList.remove('flight-enter');void orbit.offsetWidth;orbit.classList.add('flight-enter');
+ });
+};
+document.getElementById('orbitClose').onclick=()=>{orbit.hidden=true;orbit.classList.remove('flight-enter');op.clear();ob=null;const back=returnCamera;returnCamera=null;if(back)flyCamera(back,()=>{});};
 document.getElementById('orbitTop').onclick=()=>{tilt=Math.PI/2;orbitDraw();};
 document.getElementById('orbitReset').onclick=()=>{angle=.65;tilt=.42;oz=1;orbitDraw();};
 oc.addEventListener('pointerdown',e=>{oc.setPointerCapture(e.pointerId);if(!op.size){moved=false;origin=[e.clientX,e.clientY];}else moved=true;op.set(e.pointerId,[e.clientX,e.clientY]);});
