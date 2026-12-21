@@ -4464,9 +4464,26 @@ function parseRunQuery(arr){
   return (Array.isArray(arr) ? arr : []).filter(r => r && r.document).map(r => r.document);
 }
 
+// Read-time correction for historical Bale records; never rewrite Firestore.
+function repairLegacyBaleContactPrice(l){
+  if(!l.raw||l.phone||l.price==null)return l;
+  const raw=normalizeNumbers(normalizeChars(String(l.raw)));
+  // Require a uniquely identifiable *spaced* mobile and evidence that a
+  // four/five-digit phone fragment was stored as the listing price.
+  const matches=[...raw.matchAll(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g)];
+  const numbers=new Set(matches.map(m=>m[1].replace(/\D/g,'')));
+  if(numbers.size!==1)return l;
+  const fragments=matches.flatMap(m=>m[1].split(/[ \t\u00a0-]+/)).filter(x=>/^\d{4,5}$/.test(x));
+  const priceText=String(l.priceText??'').trim();
+  if(!fragments.some(x=>Number(x)===Number(l.price)&&(priceText===''||priceText===x||priceText===String(Number(x)))))return l;
+  // Only an explicit total (safi) authorizes recovery here. Otherwise unknown,
+  // never turn a per-meter quote or an unrelated number into a sale price.
+  const explicit=raw.replace(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g,' ').match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return {...l,phone:[...numbers][0],price:explicit?Number(explicit[1])*1000:null,priceText:explicit?explicit[1]:null,priceDrop:null};
+}
 function mapBaleDoc(d){
   const f = fsFieldsToObj(d.fields || {});
-  return {
+  return repairLegacyBaleContactPrice({
     id: 'bale_' + d.name.split('/').pop(),
     zone: f.zone, block: f.block, floor: f.floor, area: f.area, rooms: f.rooms, price: f.price, priceText: f.priceText,
     phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
@@ -4474,7 +4491,7 @@ function mapBaleDoc(d){
     source: 'bale', sources: Array.isArray(f.sources) ? f.sources : ['bale'], sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
     uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen || f.createdAt || null,
     tags: Array.isArray(f.tags) ? f.tags : null,
-  };
+  });
 }
 
 // Compare Bale records without serializing every full message on each poll.
@@ -4515,7 +4532,7 @@ function loadBaleCache(){
   try {
     const c = JSON.parse(localStorage.getItem(BALE_CACHE_KEY) || 'null');
     if (!c || !Array.isArray(c.items)) return;
-    baleLastCreated = mergeBale(baleDocs, c.items, Date.now());
+    baleLastCreated = mergeBale(baleDocs, c.items.map(repairLegacyBaleContactPrice), Date.now());
   } catch (e) {}
 }
 function saveBaleCache(){
@@ -4540,16 +4557,7 @@ async function fetchBaleListingsLegacy(){
       if (!data.nextPageToken) break;
       pageToken = data.nextPageToken;
     }
-    baleListings = docs.map(d => {
-      const f = fsFieldsToObj(d.fields || {});
-      return {
-        id: 'bale_' + d.name.split('/').pop(),
-        zone: f.zone, block: f.block, floor: f.floor, price: f.price, priceText: f.priceText,
-        phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
-        createdAt: f.createdAt || new Date().toISOString(),
-        source: 'bale', sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null, tags: Array.isArray(f.tags) ? f.tags : null,
-      };
-    });
+    baleListings = docs.map(mapBaleDoc);
     markAtlasSource('bale','server');
     mergeListingSources();
   } catch (e) {
