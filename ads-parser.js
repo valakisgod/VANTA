@@ -29,8 +29,15 @@ const priceSlashRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*(\d{3})(?!\d)/;
 // شکلِ خیلی فشرده‌ای که در فایل‌های واقعی دیده می‌شود: «9,0ص» یعنی 9/000.
 // عمداً فقط صفرِ تک‌رقمی + «ص/صافی» را می‌پذیریم تا هر اعشار مبهمی را قیمت فرض نکنیم.
 const priceShortZeroRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*0\s*(?:ص|صافی)(?![آ-ی])/;
-const priceFlatRe = /(?<!\d)(\d{4,5})(?!\d)/;
-const phoneRe = /(0?9\d{9})/;
+const priceFlatRe = /(?<!\d)([1-9]\d{3,4})(?!\d)/;
+const phoneRe = /(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/;
+function stripPhoneNumbers(text){
+  return text.replace(new RegExp(phoneRe.source,'g'),' ');
+}
+function parseExplicitSafi(text){
+  const m=text.match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return m?{price:Number(m[1])*1000,priceText:m[1]}:{price:null,priceText:null};
+}
 const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
 const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![آ-ی])\s*[:\-]?\s*11(?!\d)/i;
 const phaseAnyRe = /(?:فاز|(?<![آ-ی])ف(?![آ-ی]))\s*[:\-]?\s*(\d{1,2}|یازده)(?!\d)/gi;
@@ -158,7 +165,10 @@ function splitIntoRecords(rawText) {
   return records;
 }
 
-function parsePrice(text) {
+function parsePrice(text){
+  text=stripPhoneNumbers(text);
+  const explicit=parseExplicitSafi(text);
+  if(explicit.price!==null)return explicit;
   const slash = text.match(priceSlashRe);
   if (slash) return { price: parseInt(slash[1]) * 1000 + parseInt(slash[2].padEnd(3, '0')), priceText: slash[0].replace(/\s+/g, '') };
 
@@ -186,6 +196,7 @@ function parseSharedMessagePrice(rawText) {
 // هیچ قیمتِ دیگه‌ای (x/xxx یا ۴-۵ رقمی) توی آگهی پیدا نشده باشه، و آخرین خطِ تک‌عددی انتخاب می‌شه.
 function normalizePhone(phone) {
   if (!phone) return null;
+  phone=phone.replace(/[ \t\u00a0-]/g,'');
   return /^9\d{9}$/.test(phone) ? '0' + phone : phone;
 }
 
@@ -227,9 +238,9 @@ function extractAds(rawText, opts = {}) {
     if (!isGhadir && !zm) continue;
     const bm = joined.match(blockRe);
 
-    const fm = joined.match(floorRe); const phm = joined.match(phoneRe);
+    const fm = joined.match(floorRe); const phm = rec.lines.join('\n').match(phoneRe);
     const floor = fm ? +fm[1] : (groundFloorRe.test(joined) ? 0 : null);
-    let { price, priceText } = parsePrice(joined);
+    let { price, priceText } = parsePrice(rec.lines.join('\n'));
     if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
     let direction = null;
     for (const [re, label] of dirMap) { if (re.test(joined)) { direction = label; break; } }
@@ -245,7 +256,7 @@ function extractAds(rawText, opts = {}) {
   // Context never crosses the rawText/message boundary.
   if (opts.sharedPhone) {
     const normAll = normalizeNumbers(normalizeChars(rawText || ''));
-    const allPhones = normAll.match(/0?9\d{9}/g) || [];
+    const allPhones = normAll.match(new RegExp(phoneRe.source,'g')) || [];
     const normalizedPhones = allPhones.map(normalizePhone);
     const templatePhone = normalizedPhones.length ? normalizedPhones[normalizedPhones.length - 1] : null;
     if (templatePhone) for (const ad of ads) if (!ad.phone) ad.phone = templatePhone;
@@ -359,8 +370,8 @@ function extractBuyerRequests(rawText) {
   for (const rec of splitIntoRecords(rawText)) {
     const joined = rec.lines.join(' ');
     if (!buyerRe.test(joined)) continue;
-    const phm = joined.match(phoneRe);
-    requests.push({ text: rec.raw, phone: phm ? phm[1] : null, criteria: buyerCriteria(rec.raw) });
+    const phm = rec.lines.join('\n').match(phoneRe);
+    requests.push({ text: rec.raw, phone: phm ? normalizePhone(phm[1]) : null, criteria: buyerCriteria(rec.raw) });
   }
   return requests;
 }
