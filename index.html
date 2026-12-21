@@ -3594,9 +3594,9 @@ function groupListings(list){
 
 function repetitionBadge(count){
   const n = Math.max(1, Number(count) || 1);
-  if(n >= 7) return '<span class="dup-badge" style="color:#ef4444">پرتکرار</span>';
-  if(n >= 3) return '<span class="dup-badge" style="color:#eab308">تکرار</span>';
-  return '<span class="dup-badge" style="color:#22c55e" aria-label="تأیید">✓</span>';
+  if(n >= 7) return '<span class="dup-badge" style="background:#b91c1c;color:#fff">پرتکرار</span>';
+  if(n >= 3) return '<span class="dup-badge" style="background:#facc15;color:#352600">تکرار</span>';
+  return '<span class="dup-badge" style="background:#16a34a;min-width:42px;min-height:14px" role="img" aria-label="کمتر از سه بار انتشار"></span>';
 }
 function listingCardHtml(l){
   const n = l.uploadCount || 1;
