@@ -8,13 +8,6 @@ function key(d){
 }
 async function main(){
  const saved=new Set();
- for(const user of await db.doc('data/users').listCollections()){
-  const snap=await user.doc('saved').get();
-  if(!snap.exists)continue;
-  const ids=snap.data().listingIds;
-  if(!Array.isArray(ids)||ids.some(x=>typeof x!=='string'))throw Error('Invalid saved data');
-  for(const id of ids)saved.add(id);
- }
  const day=86400000,offset=12600000,cutoff=Math.floor((Date.now()+offset)/day)*day-offset-3*day;
  const counts={savedIds:saved.size,protected:0,oldUnsaved:0,duplicateUnsaved:0,unknownDate:0,retained:0};
  const groups=new Map();
