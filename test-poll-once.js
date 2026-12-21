@@ -61,6 +61,11 @@ const AD2 = 'زون 4\nبلوک 7\nطبقه 7 ش ش\nقیمت 7800\n09194101244'
       event.price === 5200 && event.phone === '09121234567' && event.source === 'bale',
       'مشخصات قابل بررسی در تاریخچه انتشار بله نگهداری شوند');
     assert(event && !Object.hasOwn(event, 'propertyId'), 'شناسه ملک بدون مدرک ساخته نشود');
+    const live = store['bale_listings/-100_1_0'];
+    assert(live && Object.hasOwn(live, 'area') && Object.hasOwn(live, 'rooms'),
+      'متراژ و تعداد اتاق آگهی بله در سند زنده هم ذخیره شوند');
+    assert(live.area === event.area && live.rooms === event.rooms,
+      'مشخصات سند زنده و تاریخچه انتشار یکسان باشند');
   }
   // ۲) همان آگهی دوباره از گروهِ دیگر (هم‌کلید) → ذخیره می‌شود ولی اعلانِ تکراری نمی‌رود
   {

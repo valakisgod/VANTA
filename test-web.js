@@ -285,5 +285,20 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(timeCtx.operatorTimestamp(999999999999999999, null) === null, 'زمان خارج از بازه امن باشد');
 }
 
+// Bale live Firestore fields must survive mapping to the listing UI.
+{
+  const baleCtx = load(['mapBaleDoc'], { fsFieldsToObj: fields => Object.fromEntries(
+    Object.entries(fields).map(([k,v])=>[k,v.integerValue != null ? Number(v.integerValue) : v.stringValue])
+  ) });
+  const doc = baleCtx.mapBaleDoc({
+    name:'projects/p/databases/(default)/documents/bale_listings/-100_1_0',
+    fields:{zone:{integerValue:'3'},block:{integerValue:'12'},floor:{integerValue:'2'},
+      area:{integerValue:'85'},rooms:{integerValue:'2'},price:{integerValue:'5200'},
+      phone:{stringValue:'09121234567'}}
+  });
+  assert(doc.area===85 && doc.rooms===2 && doc.price===5200 && doc.phone==='09121234567',
+    'متراژ و اتاق و قیمت و تلفن بله تا نمایش حفظ شوند');
+}
+
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
