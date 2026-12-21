@@ -141,7 +141,10 @@ function prepareBackground(){
  }
  background=c;themeKey=key;
 }
-function apply(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;renderCanvas();});}
+let atlasRenderPaused=false;
+function apply(){if(frame||atlasRenderPaused)return;frame=requestAnimationFrame(()=>{frame=0;if(!atlasRenderPaused)renderCanvas();});}
+function pauseAtlasForOrbit(){atlasRenderPaused=true;if(frame){cancelAnimationFrame(frame);frame=0;}}
+function resumeAtlasAfterOrbit(){atlasRenderPaused=false;apply();}
 function renderCanvas(){
  if(!gc)return;prepareBackground();
  const d=Math.min(devicePixelRatio||1,2),w=map.clientWidth,h=map.clientHeight;
@@ -223,7 +226,10 @@ function dismissOrbitLiveCards(){if(document.getElementById('orbitCards').hidden
 function orbitSelect(f,u=-1){of=f;ou=u;document.getElementById('orbitFloorLabel').textContent=f===0?'همکف':'طبقه '+f;for(const b of floorBox.children)b.classList.toggle('active',Number(b.dataset.floor)===f);for(const b of unitBox.children)b.classList.toggle('active',Number(b.dataset.unit)===u);orbitDraw();}
 for(let i=0;i<15;i++){const b=document.createElement('button');b.textContent=i===0?'G':i;b.dataset.floor=i;b.onclick=()=>orbitSelectLiveFloor(i);floorBox.append(b);}
 for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='واحد '+['A','B','C','D'][i];b.dataset.unit=i;b.onclick=()=>orbitSelect(of,i);unitBox.append(b);}
-function orbitDraw(){if(oframe||orbit.hidden)return;oframe=requestAnimationFrame(()=>{oframe=0;paintOrbit();});}
+function orbitDraw(){if(oframe||orbit.hidden)return;oframe=requestAnimationFrame(()=>{oframe=0;if(!orbit.hidden)paintOrbit();});}
+function orbitFullDetail(){return !moved||op.size===0;}
+function orbitEndPointer(id){const had=op.delete(id);if(had&&!op.size&&moved)orbitDraw();}
+function releaseOrbitRender(){if(oframe){cancelAnimationFrame(oframe);oframe=0;}faces=[];outline=[];orbitLiveBadges=[];origin=null;op.clear();moved=false;oc.width=1;oc.height=1;}
 // At most one count badge per numbered floor, anchored to the visible left edge.
 function layoutOrbitLiveBadges(faces,counts,w,h,selectedFloor){
  const anchors=new Map();
@@ -263,8 +269,9 @@ function paintOrbit(){
  if(!ob||orbit.hidden||!og)return;const w=oc.clientWidth,h=oc.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;
  if(oc.width!==Math.round(w*d)||oc.height!==Math.round(h*d)){oc.width=Math.round(w*d);oc.height=Math.round(h*d);}
  og.setTransform(d,0,0,d,0,0);og.clearRect(0,0,w,h);
- const ca=Math.cos(angle),sa=Math.sin(angle),k=Math.min(w/27,h/54)*oz,fh=2.7;
- function project(p,z){const x=p[0]*ca-p[1]*sa,y=p[0]*sa+p[1]*ca;return [w/2+x*k,h*.50+(y*Math.sin(tilt)-(z-20.25)*Math.cos(tilt))*k,y*Math.cos(tilt)+z*Math.sin(tilt)];}
+ const ca=Math.cos(angle),sa=Math.sin(angle),ct=Math.cos(tilt),st=Math.sin(tilt),k=Math.min(w/27,h/54)*oz,fh=2.7;
+ const fullDetail=orbitFullDetail();
+ function project(p,z){const x=p[0]*ca-p[1]*sa,y=p[0]*sa+p[1]*ca;return [w/2+x*k,h*.50+(y*st-(z-20.25)*ct)*k,y*ct+z*st];}
  function poly(points,fill,stroke){og.beginPath();points.forEach((p,i)=>i?og.lineTo(p[0],p[1]):og.moveTo(p[0],p[1]));og.closePath();og.fillStyle=fill;og.fill();if(stroke){og.strokeStyle=stroke;og.lineWidth=.6;og.stroke();}}
  og.beginPath();og.ellipse(w/2,h*.50+20.25*Math.cos(tilt)*k,Math.min(w*.38,12*k),Math.min(h*.08,3*k),0,0,Math.PI*2);og.strokeStyle='#a66bd9';og.stroke();
  faces=[];
@@ -307,7 +314,7 @@ function paintOrbit(){
  const entrance=f===0&&len>2.8&&j===Math.floor(count/2);
  poly(rect(u,v,entrance?.08:.58,2.18),active?'#e6c6ff':hasLive?'#d8b0fb':(lite?'#d8c2ed':'#9475b6'));
  poly(rect(u+.045/count,v-.045/count,entrance?.12:.69,2.08),active?'#f3d9ff':hasLive?'#ecd4ff':shade((lite?[102,76,137]:[185,162,223]),(light-.5)*22));
- if(k>2.5){
+ if(fullDetail&&k>2.5){
  poly(rect(m-.018/count,m+.018/count,entrance?.12:.69,2.08),'#77558f');
  poly(rect(u+.045/count,v-.045/count,1.35,1.40),'#77558f');
  }
@@ -315,7 +322,7 @@ function paintOrbit(){
  const lo=.42,hi=1.05,out=.28;
  poly([project(q(u),z+lo),project(q(v),z+lo),project(q(v,out),z+lo),project(q(u,out),z+lo)],'#9271b5');
  poly(rect(u,v,lo,hi,out),active?'#b988e3':(lite?'#ac8bc9':'#674587'),'#b99bd6');
- poly(rect(u,v,hi-.07,hi,out),'#c8ade4');
+ if(fullDetail)poly(rect(u,v,hi-.07,hi,out),'#c8ade4');
  }
  }
  }
@@ -327,7 +334,7 @@ function openOrbit(){
  if(pairs.length<3){document.getElementById('desc').textContent='هندسه این برج برای مدل اولیه آماده نیست.';return;}
  const extent=Math.max(...pairs.map(p=>Math.hypot(...p)),1);outline=pairs.map(p=>p.map(v=>v*7/extent));
  const signed=outline.reduce((sum,p,i)=>{const q=outline[(i+1)%outline.length];return sum+p[0]*q[1]-q[0]*p[1]},0);if(signed<0)outline.reverse();
- angle=.65;tilt=.42;oz=1;op.clear();orbit.hidden=false;orbit.classList.remove('clean','units-open');parent.postMessage({type:'pff-orbit',active:true},'*');document.getElementById('orbitId').textContent=ob.id+' · ارتفاع و نما تقریبی';orbitSelect(0);orbitLiveFloor=null;refreshLiveCards();
+ angle=.65;tilt=.42;oz=1;op.clear();moved=false;orbit.hidden=false;pauseAtlasForOrbit();orbit.classList.remove('clean','units-open');parent.postMessage({type:'pff-orbit',active:true},'*');document.getElementById('orbitId').textContent=ob.id+' · ارتفاع و نما تقریبی';orbitSelect(0);orbitLiveFloor=null;refreshLiveCards();
 }
 let flightBusy=false,returnCamera=null;
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -350,14 +357,14 @@ document.getElementById('orbitOpen').onclick=()=>{
  orbit.classList.remove('flight-enter');void orbit.offsetWidth;orbit.classList.add('flight-enter');
  });
 };
-document.getElementById('orbitClose').onclick=()=>{orbit.hidden=true;orbitLiveFloor=null;refreshLiveCards();orbit.classList.remove('flight-enter','clean','units-open');op.clear();ob=null;const back=returnCamera;returnCamera=null;if(back)flyCamera(back,()=>{});};
+document.getElementById('orbitClose').onclick=()=>{orbit.hidden=true;orbitLiveFloor=null;refreshLiveCards();orbit.classList.remove('flight-enter','clean','units-open');releaseOrbitRender();ob=null;resumeAtlasAfterOrbit();const back=returnCamera;returnCamera=null;if(back)flyCamera(back,()=>{});};
 document.getElementById('orbitTop').onclick=()=>{tilt=Math.PI/2;orbitDraw();};
 document.getElementById('orbitReset').onclick=()=>{angle=.65;tilt=.42;oz=1;orbitDraw();};
 oc.addEventListener('pointerdown',e=>{oc.setPointerCapture(e.pointerId);if(!op.size){moved=false;origin=[e.clientX,e.clientY];}else moved=true;op.set(e.pointerId,[e.clientX,e.clientY]);});
-oc.addEventListener('pointermove',e=>{const prev=op.get(e.pointerId);if(!prev)return;const other=[...op.entries()].find(([id])=>id!==e.pointerId)?.[1];op.set(e.pointerId,[e.clientX,e.clientY]);if(other){oz=Math.max(.65,Math.min(2.2,oz*Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(1,Math.hypot(prev[0]-other[0],prev[1]-other[1]))));moved=true;}else{if(Math.hypot(e.clientX-origin[0],e.clientY-origin[1])>5)moved=true;if(moved){angle+=(e.clientX-prev[0])*.012;tilt=Math.max(0,Math.min(Math.PI/2,tilt+(e.clientY-prev[1])*.012));}}orbitDraw();});
+oc.addEventListener('pointermove',e=>{const prev=op.get(e.pointerId);if(!prev)return;const other=[...op.entries()].find(([id])=>id!==e.pointerId)?.[1];op.set(e.pointerId,[e.clientX,e.clientY]);if(other){oz=Math.max(.65,Math.min(2.2,oz*Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(1,Math.hypot(prev[0]-other[0],prev[1]-other[1]))));moved=true;}else{if(Math.hypot(e.clientX-origin[0],e.clientY-origin[1])>5)moved=true;if(moved){angle+=(e.clientX-prev[0])*.012;tilt=Math.max(0,Math.min(Math.PI/2,tilt+(e.clientY-prev[1])*.012));}}if(moved)orbitDraw();});
 function inside(x,y,p){let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])hit=!hit;}return hit;}
-oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const badge=liveEnabled?hitOrbitLiveBadge(x,y,orbitLiveBadges):null;const face=badge?null:[...faces].reverse().find(f=>inside(x,y,f.p));if(orbit.classList.contains('clean')){orbit.classList.remove('clean');orbitDraw();}else if(badge)orbitSelectLiveFloor(badge.f);else if(face)orbitSelectLiveFloor(face.f);else if(!dismissOrbitLiveCards()){orbit.classList.toggle('clean');orbitDraw();}}op.delete(e.pointerId);});
-for(const ev of ['pointercancel','lostpointercapture'])oc.addEventListener(ev,e=>op.delete(e.pointerId));
+oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const badge=liveEnabled?hitOrbitLiveBadge(x,y,orbitLiveBadges):null;const face=badge?null:[...faces].reverse().find(f=>inside(x,y,f.p));if(orbit.classList.contains('clean')){orbit.classList.remove('clean');orbitDraw();}else if(badge)orbitSelectLiveFloor(badge.f);else if(face)orbitSelectLiveFloor(face.f);else if(!dismissOrbitLiveCards()){orbit.classList.toggle('clean');orbitDraw();}}orbitEndPointer(e.pointerId);});
+for(const ev of ['pointercancel','lostpointercapture'])oc.addEventListener(ev,e=>orbitEndPointer(e.pointerId));
 document.getElementById('orbitFloorLabel').parentElement.addEventListener('click',()=>orbit.classList.toggle('units-open'));
 document.getElementById('orbitFloorLabel').parentElement.setAttribute('role','button');
 document.getElementById('orbitFloorLabel').parentElement.tabIndex=0;
