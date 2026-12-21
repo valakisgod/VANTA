@@ -224,6 +224,41 @@ function orbitSelect(f,u=-1){of=f;ou=u;document.getElementById('orbitFloorLabel'
 for(let i=0;i<15;i++){const b=document.createElement('button');b.textContent=i===0?'G':i;b.dataset.floor=i;b.onclick=()=>orbitSelectLiveFloor(i);floorBox.append(b);}
 for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='واحد '+['A','B','C','D'][i];b.dataset.unit=i;b.onclick=()=>orbitSelect(of,i);unitBox.append(b);}
 function orbitDraw(){if(oframe||orbit.hidden)return;oframe=requestAnimationFrame(()=>{oframe=0;paintOrbit();});}
+// At most one count badge per numbered floor, anchored to the visible left edge.
+function layoutOrbitLiveBadges(faces,counts,w,h,selectedFloor){
+ const anchors=new Map();
+ for(const face of faces){
+  if(face.roof||!(counts.get(face.f)>0))continue;
+  for(const [a,b] of [[face.p[0],face.p[3]],[face.p[1],face.p[2]]]){
+   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+   if(!anchors.has(face.f)||x<anchors.get(face.f).edge)anchors.set(face.f,{f:face.f,edge:x,y,count:counts.get(face.f)});
+  }
+ }
+ const candidates=[...anchors.values()].sort((a,b)=>Number(b.f===selectedFloor)-Number(a.f===selectedFloor)||a.y-b.y);
+ const badges=[];
+ for(const a of candidates){
+  const label=a.count>99?'99+':String(a.count),radius=label.length>2?14:11,x=a.edge-radius-5;
+  if(x-radius<4||x+radius>w-4||a.y-radius<58||a.y+radius>h-65)continue;
+  if(badges.some(b=>Math.hypot(b.x-x,b.y-a.y)<b.radius+radius+3))continue;
+  badges.push({...a,x,radius,label});
+ }
+ return badges;
+}
+let orbitLiveBadges=[];
+function paintOrbitLiveBadges(w,h,lite){
+ orbitLiveBadges=liveEnabled&&!orbit.classList.contains('clean')&&Math.cos(tilt)>.22?layoutOrbitLiveBadges(faces,orbitFloorCounts,w,h,of):[];
+ og.save();og.font='bold 11px Arial';og.textAlign='center';og.textBaseline='middle';
+ for(const b of orbitLiveBadges){
+  og.beginPath();og.moveTo(b.x+b.radius,b.y);og.lineTo(b.edge,b.y);og.strokeStyle=lite?'#8041ae':'#c89af1';og.lineWidth=1;og.stroke();
+  og.beginPath();og.arc(b.x,b.y,b.radius,0,Math.PI*2);og.fillStyle=lite?'#f0e2fb':'#3e2357';og.fill();
+  og.strokeStyle=b.f===of?'#e7b5ff':(lite?'#8041ae':'#bc82f1');og.lineWidth=1;og.stroke();
+  og.fillStyle=lite?'#482363':'#fff';og.fillText(b.label,b.x,b.y);
+ }
+ og.restore();
+}
+function hitOrbitLiveBadge(x,y,badges){
+ return badges.find(b=>Math.hypot(x-b.x,y-b.y)<=b.radius+3);
+}
 function paintOrbit(){
  if(!ob||orbit.hidden||!og)return;const w=oc.clientWidth,h=oc.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;
  if(oc.width!==Math.round(w*d)||oc.height!==Math.round(h*d)){oc.width=Math.round(w*d);oc.height=Math.round(h*d);}
@@ -284,7 +319,7 @@ function paintOrbit(){
  }
  }
  }
-
+ paintOrbitLiveBadges(w,h,lite);
 }
 function openOrbit(){
  ob=byId.get(selected);if(!ob)return;
@@ -321,7 +356,7 @@ document.getElementById('orbitReset').onclick=()=>{angle=.65;tilt=.42;oz=1;orbit
 oc.addEventListener('pointerdown',e=>{oc.setPointerCapture(e.pointerId);if(!op.size){moved=false;origin=[e.clientX,e.clientY];}else moved=true;op.set(e.pointerId,[e.clientX,e.clientY]);});
 oc.addEventListener('pointermove',e=>{const prev=op.get(e.pointerId);if(!prev)return;const other=[...op.entries()].find(([id])=>id!==e.pointerId)?.[1];op.set(e.pointerId,[e.clientX,e.clientY]);if(other){oz=Math.max(.65,Math.min(2.2,oz*Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(1,Math.hypot(prev[0]-other[0],prev[1]-other[1]))));moved=true;}else{if(Math.hypot(e.clientX-origin[0],e.clientY-origin[1])>5)moved=true;if(moved){angle+=(e.clientX-prev[0])*.012;tilt=Math.max(0,Math.min(Math.PI/2,tilt+(e.clientY-prev[1])*.012));}}orbitDraw();});
 function inside(x,y,p){let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])hit=!hit;}return hit;}
-oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const face=[...faces].reverse().find(f=>inside(e.clientX-r.left,e.clientY-r.top,f.p));if(orbit.classList.contains('clean'))orbit.classList.remove('clean');else if(face)orbitSelectLiveFloor(face.f);else if(!dismissOrbitLiveCards())orbit.classList.toggle('clean');}op.delete(e.pointerId);});
+oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;const badge=liveEnabled?hitOrbitLiveBadge(x,y,orbitLiveBadges):null;const face=badge?null:[...faces].reverse().find(f=>inside(x,y,f.p));if(orbit.classList.contains('clean')){orbit.classList.remove('clean');orbitDraw();}else if(badge)orbitSelectLiveFloor(badge.f);else if(face)orbitSelectLiveFloor(face.f);else if(!dismissOrbitLiveCards()){orbit.classList.toggle('clean');orbitDraw();}}op.delete(e.pointerId);});
 for(const ev of ['pointercancel','lostpointercapture'])oc.addEventListener(ev,e=>op.delete(e.pointerId));
 document.getElementById('orbitFloorLabel').parentElement.addEventListener('click',()=>orbit.classList.toggle('units-open'));
 document.getElementById('orbitFloorLabel').parentElement.setAttribute('role','button');

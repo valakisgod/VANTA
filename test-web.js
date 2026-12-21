@@ -705,6 +705,20 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(m.orbitFloorCounts.size===0&&els.orbitCards.hidden&&els.orbitUnknown.hidden,'LIVE off clears markers and cards');
   m.liveEnabled=true;m.orbit.hidden=true;m.refreshLiveCards();
   assert(els.atlasCards.children.length===4&&els.orbitCards.hidden,'ATLAS still shows all selected block files');
+  // Count badges use projected floor positions, never the number of wall faces.
+  vm.runInContext(['layoutOrbitLiveBadges','hitOrbitLiveBadge'].map(take).join('\n'),m);
+  const wall=(f,x,y)=>({f,roof:false,p:[[x,y+8],[x+40,y+8],[x+40,y-8],[x,y-8]]});
+  const visible=[wall(0,100,270),wall(0,150,270),wall(1,100,230),wall(2,100,223),
+    wall(3,100,180),wall(4,8,140),wall(5,100,20),wall(6,100,330),{...wall(7,100,120),roof:true}];
+  const counts=new Map([[0,2],[1,1],[2,4],[4,2],[5,1],[6,120],[7,1],[null,2]]);
+  const badges=m.layoutOrbitLiveBadges(visible,counts,360,600,2);
+  assert(badges.map(b=>b.f).sort().join(',')==='0,2,6','Badges avoid collisions, empty floors, clipped positions and roof');
+  assert(badges.find(b=>b.f===0).edge===100&&badges.find(b=>b.f===0).label==='2','Only one badge per floor, anchored to visible outer edge');
+  assert(badges.find(b=>b.f===6).label==='99+','Large counts fit the compact badge');
+  const chosen=badges.find(b=>b.f===2);
+  assert(m.hitOrbitLiveBadge(chosen.x,chosen.y,badges).f===2&&!m.hitOrbitLiveBadge(350,400,badges),'Badge taps target the corresponding floor');
+  assert(m.layoutOrbitLiveBadges(visible,new Map(),360,600,2).length===0,'No badges without live counts');
+
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
