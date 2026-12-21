@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('assert').strict;
+const { reviewPropertyCandidate } = require('./property-identity-review');
+const a = { phase:11,zone:1,block:23,floor:2,area:87,rooms:2,direction:'north',price:3000,phone:'09121234567' };
+assert.equal(reviewPropertyCandidate(a,{...a,price:3200}).status,'review','price changes alone do not rule out review');
+assert.equal(reviewPropertyCandidate(a,{...a,area:90}).status,'conflict','different area cannot be auto-linked');
+assert.equal(reviewPropertyCandidate(a,{...a,rooms:3}).status,'conflict');
+assert.equal(reviewPropertyCandidate(a,{...a,zone:2}).status,'conflict');
+assert.equal(reviewPropertyCandidate(a,{...a,floor:null}).status,'insufficient');
+assert.equal(reviewPropertyCandidate(a,{...a}).status,'review','same phone and attributes are not proof');
+assert.equal(reviewPropertyCandidate({...a,propertyId:'unit_12345678'},{...a,propertyId:'unit_12345678'}).status,'verified');
+assert.equal(reviewPropertyCandidate({...a,propertyId:'unit_12345678'},{...a,propertyId:'unit_87654321'}).status,'conflict');
+console.log('Property identity review classification tests passed');
