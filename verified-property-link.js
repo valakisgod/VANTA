@@ -16,6 +16,14 @@ function planVerifiedPropertyLink(a, b, propertyId) {
   // Existing shared IDs and conflicting phase/zone/block must be checked.
   const result = propertyMatch({...a, propertyId:id}, {...b, propertyId:id});
   if (!result.match) return { ok:false, reason:result.reason };
+  // A shared identifier is not permission to override contradictory physical
+  // attributes. Price and contact may change; unit layout must be reviewed.
+  for (const field of ['floor','area','rooms','direction']) {
+    if (a[field] != null && b[field] != null &&
+        String(a[field]).trim() !== String(b[field]).trim()) {
+      return { ok:false, reason:field+'-conflict' };
+    }
+  }
   if (!a.id || !b.id || String(a.id) === String(b.id)) {
     return { ok:false, reason:'distinct-record-ids-required' };
   }
