@@ -41,6 +41,8 @@ async function main(){
   assert(source.includes('withPublicationHistory(buildGroup(docs), docs)'));
   assert(source.includes('!liveIds.has(String(h.originalId))'));
   assert(source.includes("db.collection('listing_publications').onSnapshot"));
+  assert(source.includes('const sameSource = groupSources.has(historySource)'), 'History must check source before matching');
+  assert(source.includes('d.propertyId.trim().toLowerCase() === id'), 'Cross-source matching requires shared property ID');
   console.log('Publication history cleanup safety tests passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
