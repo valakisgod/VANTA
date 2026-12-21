@@ -227,7 +227,7 @@ assert(parity, 'منطقِ فیلترِ وب و ربات باید دقیقاً �
     findMatchingBuyers: () => [{ phone: '0999', text: 'خریدار زون 3' }], priceVsBlock: () => null, listingTags: () => [],
     listingCardHtml: (l) => `<card ${l.id}>`, buyerSnippet: (t) => t, formatAlarmTime: () => 'ساعت',
     document: { getElementById: (id) => (id === 'todayBody' ? box : null), querySelectorAll: () => [] },
-    sortMode: 'block', setUserTab() {}, render() {},
+    userTab: 'today', sortMode: 'block', setUserTab() {}, render() {},
   };
   const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
   c2.renderToday();
@@ -389,6 +389,13 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'جغد متحرک از DOM حذف شود');
   assert(html.includes('id="clockTime"') && html.includes('id="navMenu"'),
     'ساعت و منوی اصلی حفظ شوند');
+}
+// Avoid rebuilding large DOM trees for hidden panels.
+{
+  for(const name of ['renderManual','renderToday','renderGhadir','renderBuyers','renderSaved']){
+    assert(html.includes("function "+name+"(){\\n  if (userTab !== '") || html.includes("function "+name+"(){\n  if (userTab !== '"),
+      'پنل پنهان بدون رندر اضافی: '+name);
+  }
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
