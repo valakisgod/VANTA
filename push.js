@@ -220,8 +220,6 @@ async function notifyMatches(messaging, db, newAds, nowMs) {
   if (!newAds.length) return { ok: 0, dead: 0, skipped: 'no-ads' };
   const docs = await getTokenDocs(db, 'ads');
   if (!docs.length) return { ok: 0, dead: 0, skipped: 'no-tokens' };
-  const docs = await getTokenDocs(db, 'ads');
-  if (!docs.length) return { ok: 0, dead: 0, skipped: 'no-tokens' };
   const { buyerCriteria, adMatchesBuyer } = require('./ads-parser');
   // فقط خریدارهای ۳۰ روزِ اخیر خونده می‌شن (نه کلِ مجموعه) تا هر اجرا خواندنِ کمی داشته باشه
   const since = new Date(nowMs - BUYER_MAX_AGE_MS).toISOString();
