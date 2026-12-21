@@ -1599,7 +1599,7 @@ window.__createFirebaseBackend = async function(sdk){
   }
   function wrapQuerySnap(snap){
     const docs = snap.docs.map(wrapDocSnap);
-    return { docs, size: docs.length, empty: docs.length === 0, forEach: (fn) => docs.forEach(fn), docChanges: () => (snap.docChanges ? snap.docChanges() : []) };
+    return { docs, size: docs.length, empty: docs.length === 0, metadata: snap.metadata, forEach: (fn) => docs.forEach(fn), docChanges: () => (snap.docChanges ? snap.docChanges() : []) };
   }
   // هر orderBy/where/limit یک آبجکتِ جدید برمی‌گردونه (immutable) تا کوئری‌ها قاطی نشن.
   function collectionApi(path, constraints){
@@ -1615,7 +1615,7 @@ window.__createFirebaseBackend = async function(sdk){
       orderBy: (field, dir) => next(() => sdk.orderBy(field, dir || 'asc')),
       where: (field, op, val) => next(() => sdk.where(field, op, val)),
       limit: (n) => next(() => sdk.limit(n)),
-      onSnapshot: (onNext, onError) => sdk.onSnapshot(build(), snap => onNext(wrapQuerySnap(snap)), onError),
+      onSnapshot: (onNext, onError, options) => options ? sdk.onSnapshot(build(), options, snap => onNext(wrapQuerySnap(snap)), onError) : sdk.onSnapshot(build(), snap => onNext(wrapQuerySnap(snap)), onError),
     };
   }
   const db = { doc: docRefApi, collection: (p) => collectionApi(p) };
@@ -4107,6 +4107,27 @@ function renderGhadir(){
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
 let atlasLiveRequested=false,atlasLivePending=false,atlasLiveSignature=null;
+let atlasOnline=navigator.onLine!==false;
+const atlasSourceState={own:'pending',operator:'pending',bale:'pending'};
+let atlasBaleConfirmedAt=0;
+function snapshotLiveState(snap){return snap.metadata?.fromCache===false&&!snap.metadata?.hasPendingWrites?'server':'cache';}
+function getAtlasLiveStatus(now=Date.now()){
+ if(!atlasOnline)return 'offline';
+ if(Object.values(atlasSourceState).every(state=>state==='server')&&atlasBaleConfirmedAt>0&&now-atlasBaleConfirmedAt<=180000)return 'received';
+ if(Object.values(atlasSourceState).some(state=>state==='error'||state==='cache')||(atlasBaleConfirmedAt>0&&now-atlasBaleConfirmedAt>180000))return 'unconfirmed';
+ return 'checking';
+}
+function markAtlasSource(source,state){
+ if(!Object.hasOwn(atlasSourceState,source))return;
+ atlasSourceState[source]=!atlasOnline&&state==='server'?'cache':state;
+ if(source==='bale'&&atlasOnline&&state==='server')atlasBaleConfirmedAt=Date.now();
+ if(atlasLiveRequested)sendAtlasLiveCounts();
+}
+function setAtlasOnline(online){
+ atlasOnline=online;
+ if(!online){for(const source of Object.keys(atlasSourceState))atlasSourceState[source]='pending';atlasBaleConfirmedAt=0;}
+ if(atlasLiveRequested)sendAtlasLiveCounts();
+}
 function sendAtlasLiveCounts(force=false){
  if(force)atlasLiveSignature=null;
  if(!atlasLiveRequested||atlasLivePending)return;
@@ -4124,7 +4145,7 @@ function flushAtlasLiveCounts(){
  const f=l.floor==null?'':String(l.floor).trim();const floor=/^(?:[0-9]|1[0-4])$/.test(f)?Number(f):null;
  rows.push({id:String(l.id),block:id,floor,price:l.price>0?(l.price*1000000).toLocaleString('fa-IR')+' تومان':String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'});
  }
- const payload={type:'pff-live-counts',counts:[...counts],rows};
+ const payload={type:'pff-live-counts',counts:[...counts],rows,status:getAtlasLiveStatus()};
  const signature=JSON.stringify(payload);
  if(signature===atlasLiveSignature||!frame.contentWindow)return;
  frame.contentWindow.postMessage(payload,'*');atlasLiveSignature=signature;
@@ -4496,7 +4517,7 @@ let baleQueryBroken = false, baleLegacyAt = 0, baleRetryAt = 0;
 async function fetchBaleListingsLegacy(){
   try {
     const token = await backend?.auth?.getIdToken();
-    if (!token) return;
+    if (!token){markAtlasSource('bale','error');return;}
     let docs = []; let pageToken = '';
     for (let i = 0; i < 10; i++){ // حداکثر ۱۰ صفحه (۳۰۰۰ آگهی) — بیشتر از این لازم نمی‌شه
       const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents/bale_listings?pageSize=300`
@@ -4518,8 +4539,10 @@ async function fetchBaleListingsLegacy(){
         source: 'bale', sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null, tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
+    markAtlasSource('bale','server');
     mergeListingSources();
   } catch (e) {
+    markAtlasSource('bale','error');
     console.error('خطا در خواندنِ آگهی‌های خودکارِ بله:', e);
   }
 }
@@ -4537,7 +4560,7 @@ async function fetchBaleListings(){
   }
   try {
     const token = await backend?.auth?.getIdToken();
-    if (!token) return;
+    if (!token){markAtlasSource('bale','error');return;}
     const nowMs = Date.now();
     const floorIso = new Date(nowMs - BALE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
     let since = (baleLastCreated && baleLastCreated > floorIso) ? baleLastCreated : floorIso;
@@ -4570,12 +4593,14 @@ async function fetchBaleListings(){
       if (!next || next <= since) break;     // همه‌ی صفحه هم‌زمان‌اند؛ بیشتر پیش نمی‌ریم
       since = next;
     }
+    markAtlasSource('bale','server');
     if (changed){
       baleListings = [...baleDocs.values()];
       saveBaleCache();
       mergeListingSources();
     }
   } catch (e) {
+    markAtlasSource('bale','error');
     console.error('خطا در خواندنِ آگهی‌های خودکارِ بله:', e);
   }
   } finally {
@@ -4618,6 +4643,8 @@ function operatorTimestamp(value, fallback = null){
 function fetchOperatorListings(){
   if (!db || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    const sourceState=snapshotLiveState(snap);markAtlasSource('operator',sourceState);
+    if(sourceState!=='server'&&!snap.docs?.length&&operatorListings.length)return;
     operatorRetryDelay = 60000;
     operatorRetryAt = 0;
     const incomingOperatorListings = (snap.docs || []).map(d => {
@@ -4636,12 +4663,13 @@ function fetchOperatorListings(){
       mergeListingSources();
     }
   }, e => {
+    markAtlasSource('operator','error');
     operatorUnsubscribe = null;
     const quota = e && e.code === 'resource-exhausted';
     operatorRetryAt = Date.now() + Math.max(operatorRetryDelay, quota ? 15 * 60000 : 0);
     operatorRetryDelay = Math.min(15 * 60000, operatorRetryDelay * 2);
     console.error('خطا در خواندن فایل‌های Operator:', e);
-  });
+  }, {includeMetadataChanges:true});
 }
 
 // Coalesce bursts from Firebase, Bale and Argus into one paint per frame.
@@ -4711,16 +4739,19 @@ async function init(){
     snap => {
       // Ignore metadata-only snapshots after the first load, when supported.
       // Custom backend shims without docChanges keep their existing behavior.
+      const sourceState=snapshotLiveState(snap);markAtlasSource('own',sourceState);
+      if(sourceState!=='server'&&!snap.docs?.length&&ownListings.length){listingsSnapshotLoaded=false;return;}
+      setHeaderConnection(sourceState==='server'?true:null);
       const unchanged = listingsSnapshotLoaded && typeof snap.docChanges === 'function'
         && snap.docChanges().length === 0;
       listingsSnapshotLoaded = true;
       if (unchanged) return;
-      setHeaderConnection(true);
       ownListings = snap.docs.map(d => ({ id:d.id, ...d.data() }));
       mergeListingSources();
       if (savedIdsLoaded) runAutoCleanup();
     },
-    err => { setHeaderConnection(false); document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
+    err => { markAtlasSource('own','error');setHeaderConnection(false); document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; },
+    {includeMetadataChanges:true}
   );
 
   // آگهی‌هایی که سرویسِ خودکارِ بله توی Firestoreِ جدا ذخیره می‌کنه، جدا از دیتابیسِ خودِ این
@@ -4730,8 +4761,11 @@ async function init(){
   if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
   fetchBaleListings();
   fetchOperatorListings();
-  setInterval(() => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchBaleListings(); fetchOperatorListings(); } });
+  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchBaleListings();fetchOperatorListings();}}}
+  setInterval(refreshExistingSources,60000);
+  document.addEventListener('visibilitychange',refreshExistingSources);
+  window.addEventListener('offline',()=>setAtlasOnline(false));
+  window.addEventListener('online',()=>{setAtlasOnline(true);refreshExistingSources();});
 
   db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
     snap => {
