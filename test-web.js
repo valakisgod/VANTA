@@ -428,5 +428,43 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes("onclick=\"selectNavTab('saved')\"") && html.includes("onclick=\"selectNavTab('map')\""),
     'ذخیره‌ها و نقشه همچنان از میانبرهای خانه در دسترس باشند');
 }
+// Approved two-state Explore filters match the provided reference and keep their behavior.
+{
+  const open = html.indexOf('<div id="explorePanel">');
+  const end = html.indexOf('<div class="neon-stats" id="exploreStats"', open);
+  const controls = html.slice(open,end);
+  assert(controls.includes('id="exploreAdvancedFilters"') && controls.includes('<summary class="pff-more-trigger"'),
+    'فیلترهای بیشتر به صورت آکاردئون با حالت باز و بسته باشد');
+  assert(controls.indexOf('id="sortFilters"') < controls.indexOf('id="exploreAdvancedFilters"'),
+    'مرتب‌سازی مانند طرح مرجع همیشه بالای فیلترهای بیشتر باشد');
+  assert(controls.includes('id="priceMinInput"') && controls.includes('id="priceMaxInput"') &&
+    controls.includes('محدوده قیمت (قیمت صافی)') && controls.includes('تومان'),
+    'بازه‌ی قیمت در پنل بازشونده با واحد تومان نمایش داده شود');
+  assert(controls.includes('id="tagFilters"') && controls.includes('id="extraTagFilters"') &&
+    controls.includes('سایر ویژگی‌ها'),
+    'فیلترهای پرکاربرد و سایر ویژگی‌ها همگی قابل انتخاب باشند');
+  assert(controls.includes('id="exploreActiveBadge"') &&
+    html.includes('function updateExploreFilterCount()'),
+    'تعداد واقعی فیلترهای فعال در حالت بسته نشان داده شود');
+  assert(controls.includes('onclick="closeExploreFilters()"') &&
+    html.includes('function closeExploreFilters()'),
+    'دکمه بستن پنل فعال باشد');
+  assert(html.includes('function onPriceRangeInput()') &&
+    html.includes('parseTomanToMillion(') && html.includes('formatTomanField(this)'),
+    'مقدار تومان بدون تغییر معنای قیمت دیتابیس به فیلتر منتقل شود');
+  const ctx = {normalizeNumbers: raw => String(raw)
+    .replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))};
+  vm.createContext(ctx);
+  vm.runInContext(grab('parseTomanToMillion'),ctx);
+  assert(ctx.parseTomanToMillion('۷,۸۰۰,۰۰۰,۰۰۰') === 7800,
+    'تبدیل هفت میلیارد و هشتصد میلیون تومان به قیمت داخلی ۷۸۰۰');
+  assert(ctx.parseTomanToMillion('۱۰٬۰۰۰٬۰۰۰٬۰۰۰') === 10000,
+    'تبدیل ده میلیارد تومان به قیمت داخلی ۱۰۰۰۰');
+  assert(ctx.parseTomanToMillion('') === null && ctx.parseTomanToMillion('۰') === 0,
+    'ورودی خالی بازه را اعمال نکند و صفر درست تشخیص داده شود');
+  assert(controls.includes('data-zone="5"') && controls.includes('data-sort="time"'),
+    'تمام پنج زون و سه نوع مرتب‌سازی حفظ شده باشند');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);

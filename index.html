@@ -721,6 +721,150 @@ try {
     .pardis-header-status{font-size:.6rem;gap:4px}
     .theme-toggle{width:34px;height:34px;top:8px;right:8px}
   }
+
+  /* Approved Explore filters: compact summary + full neon accordion; no JS animation. */
+  #explorePanel{
+    --pff-control-bg:#21132f; --pff-control-border:#513166;
+    --pff-control-text:#eee0f6; --pff-control-muted:#b8a2ca;
+    --pff-filter-gradient:linear-gradient(155deg,#2c1247,#160a2a);
+    --pff-panel-gradient:linear-gradient(145deg,#27123d,#120920);
+    --pff-active-gradient:linear-gradient(130deg,#a529f3,#7717c7);
+    --pff-filter-glow:rgba(177,43,246,.23);
+  }
+  :root[data-theme="light"] #explorePanel{
+    --pff-control-bg:#f5eef9; --pff-control-border:#c4a4dc;
+    --pff-control-text:#3e2852; --pff-control-muted:#755f87;
+    --pff-filter-gradient:linear-gradient(155deg,#e9d8f6,#f3e8fa);
+    --pff-panel-gradient:linear-gradient(145deg,#f6effb,#eaddf4);
+    --pff-active-gradient:linear-gradient(130deg,#a64de0,#7d31bd);
+    --pff-filter-glow:rgba(126,46,184,.13);
+  }
+  body.show-user #explorePanel .pff-search{position:relative;margin:0;padding:0 12px 4px}
+  body.show-user #explorePanel .pff-search input{
+    display:block;width:100%;height:39px;min-height:39px;padding:8px 14px 8px 39px;
+    background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    border-radius:999px;color:var(--pff-control-text);font-size:.77rem;line-height:1.2;
+    direction:rtl;text-align:right;box-shadow:inset 0 1px 5px rgba(0,0,0,.13);appearance:none;
+  }
+  body.show-user #explorePanel .pff-search input::placeholder{color:var(--pff-control-muted);opacity:1}
+  .pff-search-icon{position:absolute;left:25px;top:8px;width:23px;height:23px;pointer-events:none;color:var(--pff-control-text)}
+  .pff-search-icon svg{display:block;width:100%;height:100%}
+  body.show-user #explorePanel #filters.pff-zone-row{
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
+    margin:6px 12px 0;padding:0;overflow:visible;
+  }
+  body.show-user #explorePanel #filters .chip{
+    display:grid;place-items:center;min-width:0;min-height:35px;padding:5px 1px;
+    font:600 .71rem 'Vazirmatn',Tahoma,sans-serif;white-space:nowrap;
+    background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    border-radius:24px;color:var(--pff-control-text);box-shadow:0 2px 6px rgba(0,0,0,.13);
+  }
+  body.show-user #explorePanel #filters .chip.on,
+  body.show-user #explorePanel #sortFilters .chip.on{
+    color:#fff;background:var(--pff-active-gradient);border-color:#b14af4;
+    box-shadow:inset 0 1px rgba(255,255,255,.17),0 0 13px var(--pff-filter-glow);
+  }
+  body.show-user #explorePanel #sortFilters.pff-sort-row{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+    overflow:visible;margin:9px 12px 13px;padding:0;border:0;
+  }
+  body.show-user #explorePanel #sortFilters .chip{
+    display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+    min-height:36px;margin:0;padding:6px 5px;white-space:nowrap;
+    font:600 .71rem 'Vazirmatn',Tahoma,sans-serif;color:var(--pff-control-text);
+    border-radius:25px;background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    box-shadow:0 3px 8px rgba(0,0,0,.16);
+  }
+  body.show-user #explorePanel #sortFilters .chip svg{flex:none;width:18px;height:18px}
+  #explorePanel .pff-more-filters{margin:0 12px 9px;color:var(--pff-control-text)}
+  #explorePanel .pff-more-trigger{
+    display:flex;align-items:center;gap:8px;min-height:43px;padding:8px 12px;
+    border-radius:22px;border:1px solid #a043e4;background:var(--pff-filter-gradient);
+    box-shadow:inset 0 0 8px var(--pff-filter-glow),0 0 9px var(--pff-filter-glow);
+    cursor:pointer;list-style:none;user-select:none;
+  }
+  #explorePanel .pff-more-trigger::-webkit-details-marker{display:none}
+  #explorePanel .pff-more-trigger::marker{content:''}
+  .pff-more-trigger-title{display:flex;align-items:center;gap:7px;margin-left:auto}
+  .pff-more-trigger-title strong{font-size:.89rem;white-space:nowrap}
+  .pff-more-trigger-title svg{width:20px;height:20px}
+  .pff-more-active{display:grid;place-items:center;min-width:23px;height:23px;padding:0 4px;
+    border-radius:50%;background:#922be7;color:#fff;font-size:.73rem;font-weight:800}
+  .pff-more-chevron{display:flex;align-items:center;justify-content:center;margin-right:auto}
+  .pff-more-chevron svg{width:20px;height:20px;transition:transform .12s}
+  .pff-more-filters[open] .pff-more-chevron svg{transform:rotate(180deg)}
+  #explorePanel .pff-more-card{
+    overflow:hidden;margin-top:10px;padding:13px 12px 14px;border:1px solid #a041d5;
+    border-radius:20px;background:var(--pff-panel-gradient);
+    box-shadow:inset 0 0 10px var(--pff-filter-glow),0 0 13px var(--pff-filter-glow);
+  }
+  .pff-more-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 2px 10px;
+    border-bottom:1px solid var(--pff-control-border)}
+  .pff-more-head-title{min-width:0}
+  .pff-more-head-title h2{display:flex;align-items:center;gap:7px;margin:0;font-size:.96rem}
+  .pff-more-head-title svg{width:21px;height:21px}
+  .pff-more-head-title p{margin:2px 0 0;color:var(--pff-control-muted);font-size:.68rem}
+  .pff-more-close{flex:none;width:31px;height:31px;display:grid;place-items:center;cursor:pointer;
+    border:1px solid #8445ac;border-radius:10px;color:var(--pff-control-text);
+    background:var(--pff-control-bg)}
+  .pff-more-close svg{width:17px;height:17px}
+  .pff-price-title,.pff-feature-title{display:flex;align-items:center;gap:7px;
+    margin:12px 2px 8px;font-size:.83rem;color:var(--pff-control-text)}
+  .pff-price-title svg,.pff-feature-title svg{width:19px;height:19px}
+  #explorePanel .u-pricerange.pff-price-range{
+    display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;
+    gap:7px;margin:0;padding:0;
+  }
+  #explorePanel .pff-price-field{min-width:0;display:block;padding:5px 7px 7px;
+    border:1px solid var(--pff-control-border);border-radius:13px;
+    background:var(--pff-control-bg);color:var(--pff-control-muted)}
+  #explorePanel .pff-price-field>span:first-child{display:block;text-align:right;font-size:.67rem}
+  #explorePanel .pff-price-entry{display:flex;flex-direction:row;align-items:center;gap:4px;
+    background:transparent;border:1px solid var(--pff-control-border);border-radius:8px;margin-top:3px;padding:2px 5px}
+  body.show-user #explorePanel .pff-price-entry input{min-width:0;flex:1;width:100%;height:23px;
+    min-height:23px;direction:ltr;text-align:right;padding:0;margin:0;background:none;color:var(--pff-control-text);
+    font-size:.72rem;border:0;border-radius:0;box-shadow:none;outline-offset:0}
+  #explorePanel .pff-price-entry small{flex:none;font-size:.61rem;color:var(--pff-control-muted)}
+  #explorePanel .pff-range-dash{display:block;text-align:center;color:var(--pff-control-muted);font-size:1.25rem}
+  #explorePanel .pff-feature-title{margin-top:19px}
+  body.show-user #explorePanel #tagFilters.pff-feature-chips,
+  body.show-user #explorePanel #extraTagFilters.pff-feature-chips{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;margin:0;padding:0;overflow:visible}
+  body.show-user #explorePanel #extraTagFilters.pff-feature-chips{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}
+  body.show-user #explorePanel .pff-feature-chips .chip{
+    display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;
+    min-height:36px;padding:6px 2px;font:600 .66rem 'Vazirmatn',Tahoma,sans-serif;
+    white-space:nowrap;line-height:1.35;color:var(--pff-control-text);
+    background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    border-radius:22px;cursor:pointer;
+  }
+  #explorePanel .pff-feature-chips .chip.on{
+    background:var(--pff-active-gradient);border-color:#a44af4;color:#fff;
+    box-shadow:0 0 10px var(--pff-filter-glow);outline:0}
+  .pff-feature-chips .chip svg{width:16px;height:16px;flex-shrink:0}
+  #explorePanel .pff-secondary-tags{margin-top:11px}
+  #explorePanel .pff-secondary-tags>summary{font-size:.71rem;cursor:pointer;
+    color:var(--pff-control-muted);text-align:center;list-style:none}
+  #explorePanel .pff-secondary-tags>summary::-webkit-details-marker{display:none}
+  #explorePanel .pff-more-done{display:flex;gap:8px;align-items:center;justify-content:center;
+    width:100%;min-height:42px;margin-top:15px;border:1px solid #a243e6;border-radius:13px;
+    background:var(--pff-active-gradient);color:#fff;font:800 .91rem 'Vazirmatn',Tahoma,sans-serif;
+    box-shadow:inset 0 1px rgba(255,255,255,.19);cursor:pointer}
+  .pff-more-done svg{width:20px;height:20px}
+  #explorePanel .pff-more-trigger:focus-visible,#explorePanel button:focus-visible{outline:2px solid #e4a6ff;outline-offset:2px}
+  @media(max-width:370px){
+    body.show-user #explorePanel #filters.pff-zone-row{gap:4px;margin-inline:8px}
+    body.show-user #explorePanel #filters .chip{font-size:.63rem}
+    body.show-user #explorePanel #sortFilters.pff-sort-row{gap:5px;margin-inline:8px}
+    body.show-user #explorePanel #sortFilters .chip{gap:3px;font-size:.63rem;padding-inline:2px}
+    body.show-user #explorePanel #sortFilters .chip svg{width:16px;height:16px}
+    #explorePanel .pff-more-filters{margin-inline:8px}
+    body.show-user #explorePanel .pff-feature-chips .chip{font-size:.58rem}
+    .pff-feature-chips .chip svg{width:14px;height:14px}
+    #explorePanel .pff-price-field{padding-inline:4px}
+    body.show-user #explorePanel .pff-price-entry input{font-size:.64rem}
+  }
 </style>
 </head>
 <body class="show-user">
@@ -765,24 +909,56 @@ try {
   </div>
 
   <div id="explorePanel">
-    <div class="u-search"><input id="searchInput" placeholder="جستجو: بلوک، طبقه، جهت، قیمت، شماره تماس…" oninput="onSearchInput(this.value)"></div>
-    <div class="u-filters" id="filters">
-      <div class="chip on" data-zone="">همه</div>
-      <div class="chip" data-zone="1">زون ۱</div><div class="chip" data-zone="2">زون ۲</div>
-      <div class="chip" data-zone="3">زون ۳</div><div class="chip" data-zone="4">زون ۴</div>
-      <div class="chip" data-zone="5">زون ۵</div>
+    <div class="u-search pff-search">
+      <input id="searchInput" type="search" autocomplete="off" placeholder="جستجوی بلوک، طبقه، جهت، قیمت، شماره تماس…" aria-label="جستجوی فایل‌های ملکی" oninput="onSearchInput(this.value)">
+      <span class="pff-search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></span>
     </div>
-    <div class="u-pricerange">
-      <input type="text" id="priceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
-      <span>تا</span>
-      <input type="text" id="priceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onPriceRangeInput()">
+    <div class="u-filters pff-zone-row" id="filters" role="group" aria-label="فیلتر زون">
+      <button type="button" class="chip on" data-zone="" aria-pressed="true">همه</button>
+      <button type="button" class="chip" data-zone="1" aria-pressed="false">زون ۱</button>
+      <button type="button" class="chip" data-zone="2" aria-pressed="false">زون ۲</button>
+      <button type="button" class="chip" data-zone="3" aria-pressed="false">زون ۳</button>
+      <button type="button" class="chip" data-zone="4" aria-pressed="false">زون ۴</button>
+      <button type="button" class="chip" data-zone="5" aria-pressed="false">زون ۵</button>
     </div>
-    <div class="u-filters tag-filters" id="tagFilters"></div>
-    <div class="u-sort" id="sortFilters">
-      <div class="chip on" data-sort="block">بر اساس بلوک</div>
-      <div class="chip" data-sort="price">بر اساس قیمت</div>
-      <div class="chip" data-sort="time">بر اساس زمان</div>
+    <div class="u-sort pff-sort-row" id="sortFilters" role="group" aria-label="مرتب‌سازی">
+      <button type="button" class="chip on" data-sort="block" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>بر اساس بلوک</span></button>
+      <button type="button" class="chip" data-sort="price" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="5" rx="6" ry="3"/><path d="M3 5v5c0 1.7 2.7 3 6 3s6-1.3 6-3V5M3 10v5c0 1.7 2.7 3 6 3 1.4 0 2.7-.2 3.7-.7M17 7c2.8 0 4 1.2 4 2.7V19c0 1.8-2.6 3-6 3-3.1 0-5.3-1-5.9-2.4"/></svg><span>بر اساس قیمت</span></button>
+      <button type="button" class="chip" data-sort="time" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>بر اساس زمان</span></button>
     </div>
+    <details class="pff-more-filters" id="exploreAdvancedFilters">
+      <summary class="pff-more-trigger" aria-controls="exploreAdvancedBody">
+        <span class="pff-more-trigger-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.4 2 1.1 2.3-.9 2 3.4-1.8 1.7v2.6l1.8 1.7-2 3.4-2.3-.9-2 1.1L14 22h-4l-.6-2.4-2-1.1-2.3.9-2-3.4 1.8-1.7v-2.6L3.1 10l2-3.4 2.3.9 2-1.1Z"/><circle cx="12" cy="12" r="3"/></svg><strong>فیلترهای بیشتر</strong></span>
+        <span class="pff-more-active hidden" id="exploreActiveBadge">۰</span>
+        <span class="pff-more-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </summary>
+      <div id="exploreAdvancedBody" class="pff-more-card">
+        <div class="pff-more-head">
+          <div class="pff-more-head-title"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.4 2 1.1 2.3-.9 2 3.4-1.8 1.7v2.6l1.8 1.7-2 3.4-2.3-.9-2 1.1L14 22h-4l-.6-2.4-2-1.1-2.3.9-2-3.4 1.8-1.7v-2.6L3.1 10l2-3.4 2.3.9 2-1.1Z"/><circle cx="12" cy="12" r="3"/></svg><span>فیلترهای بیشتر</span></h2>
+            <p>تعیین محدوده قیمت و ویژگی‌های فایل</p></div>
+          <button type="button" class="pff-more-close" aria-label="بستن فیلترهای بیشتر" onclick="closeExploreFilters()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div class="pff-price-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a2 2 0 0 1 2 2v12H3V8a2 2 0 0 1 2-2Z"/><path d="M8 6V3h8v3M3 11h18"/><circle cx="12" cy="16" r="2"/></svg><strong>محدوده قیمت (قیمت صافی)</strong></div>
+        <div class="u-pricerange pff-price-range">
+          <label class="pff-price-field" for="priceMinInput">
+            <span>حداقل</span>
+            <span class="pff-price-entry"><input type="text" id="priceMinInput" placeholder="۰" inputmode="numeric" autocomplete="off" aria-label="حداقل قیمت به تومان" oninput="onPriceRangeInput()" onblur="formatTomanField(this)"><small>تومان</small></span>
+          </label>
+          <span class="pff-range-dash" aria-hidden="true">−</span>
+          <label class="pff-price-field" for="priceMaxInput">
+            <span>حداکثر</span>
+            <span class="pff-price-entry"><input type="text" id="priceMaxInput" placeholder="۱۰,۰۰۰,۰۰۰,۰۰۰" inputmode="numeric" autocomplete="off" aria-label="حداکثر قیمت به تومان" oninput="onPriceRangeInput()" onblur="formatTomanField(this)"><small>تومان</small></span>
+          </label>
+        </div>
+        <div class="pff-feature-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><rect x="5" y="10" width="14" height="5" rx="1"/><rect x="7" y="16" width="10" height="5" rx="1"/></svg><strong>ویژگی‌های فایل</strong></div>
+        <div class="u-filters tag-filters pff-feature-chips" id="tagFilters" aria-label="فیلترهای پرکاربرد"></div>
+        <details class="pff-secondary-tags" id="exploreOtherTags">
+          <summary>سایر ویژگی‌ها <span aria-hidden="true">⌄</span></summary>
+          <div class="u-filters tag-filters pff-feature-chips pff-other-chips" id="extraTagFilters" aria-label="سایر ویژگی‌های قابل فیلتر"></div>
+        </details>
+        <button type="button" class="pff-more-done" onclick="closeExploreFilters()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>بستن پنل</span></button>
+      </div>
+    </details>
     <div class="neon-stats" id="exploreStats" aria-label="آمار فایل‌ها">
       <div class="neon-stat"><span class="stat-icon">▥</span><strong id="statTotal">۰</strong><small>کل فایل‌ها</small></div>
       <div class="neon-stat stat-new"><span class="stat-icon">✧</span><strong id="statNew">۰</strong><small>جدید امروز</small></div>
@@ -1337,24 +1513,59 @@ function renderTagFilters(){
     const d = TAG_DEFS.find(x => x.id === id);
     return `<div class="chip${activeTags.has(id) ? ' on' : ''}" onclick="toggleTagFilter('${id}')">${esc(d.label)}</div>`;
   }).join('');
+  // Keep the original all-tags UI for Manual and Kuhsar/Ghadir.
   for (const elId of ['tagFilters', 'manualTagFilters', 'ghadirTagFilters']){
     const el = document.getElementById(elId); if (el) el.innerHTML = html;
   }
+  const main = document.getElementById('tagFilters');
+  const extra = document.getElementById('extraTagFilters');
+  const popular = ['loan', 'loan_current', 'entry_settled'];
+  const popularIcons = { loan: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\"/><path d=\"M3 9h18m-14 5h4\"/></svg>", loan_current: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6v5h-5M4 18v-5h5\"/><path d=\"M5.5 9A7 7 0 0 1 18 6l2 5M4 13l2 5a7 7 0 0 0 12.5-3\"/></svg>", entry_settled: "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m2 12 5-4 5 4 5-4 5 4-5 5-5-3-5 3Z\"/><path d=\"m5 17 4 3m10-3-4 3\"/></svg>" };
+  const button = (id) => {
+    const d = TAG_DEFS.find(x => x.id === id);
+    return d ? `<button type="button" class="chip${activeTags.has(id) ? ' on' : ''}" aria-pressed="${activeTags.has(id)}" onclick="toggleTagFilter('${id}')">${popularIcons[id] || ''}<span>${esc(d.label)}</span></button>` : '';
+  };
+  if (main) main.innerHTML = `<button type="button" class="chip${freshOnly ? ' on' : ''}" aria-pressed="${freshOnly}" onclick="toggleFreshOnly()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>تازه‌ها</span></button>` + popular.map(button).join('');
+  if (extra) extra.innerHTML = TAG_FILTER_IDS.filter(id => !popular.includes(id)).map(button).join('');
+  updateExploreFilterCount();
+}
+function updateExploreFilterCount(){
+  const count = activeTags.size + Number(freshOnly) + Number(priceMin !== null) + Number(priceMax !== null);
+  const badge = document.getElementById('exploreActiveBadge');
+  if (badge){ badge.textContent = count.toLocaleString('fa-IR'); badge.classList.toggle('hidden', count === 0); }
+  const summary = document.querySelector('#exploreAdvancedFilters > summary');
+  if (summary) summary.setAttribute('aria-label', count ? `فیلترهای بیشتر؛ ${count.toLocaleString('fa-IR')} فیلتر فعال` : 'فیلترهای بیشتر');
+}
+function closeExploreFilters(){
+  const details = document.getElementById('exploreAdvancedFilters');
+  if (!details) return;
+  details.open = false;
+  const summary = details.querySelector('summary');
+  if (summary) summary.focus({preventScroll:true});
 }
 function toggleFreshOnly(){ freshOnly = !freshOnly; renderTagFilters(); render(); renderManual(); renderGhadir(); }
 function toggleTagFilter(id){
   if (activeTags.has(id)) activeTags.delete(id); else activeTags.add(id);
-  renderTagFilters(); render(); renderManual();
+  renderTagFilters(); render(); renderManual(); renderGhadir();
 }
 
 // فیلترِ بازه‌ی قیمتی: هر کدوم از حداقل/حداکثر که خالی باشه نادیده گرفته می‌شه.
 // فایلی که اصلاً قیمتش ثبت نشده (price=null)، وقتی حداقل یا حداکثری انتخاب شده، فیلتر می‌شه بیرون
 // (چون نمی‌شه مطمئن بود توی بازه هست یا نه).
+// UI uses full toman; Firestore listing.price remains in MILLION toman.
+function parseTomanToMillion(raw){
+  const digits = normalizeNumbers(String(raw || '')).replace(/[^0-9]/g, '');
+  return digits ? Number(digits) / 1000000 : null;
+}
+function formatTomanField(input){
+  const digits = normalizeNumbers(input.value || '').replace(/[^0-9]/g, '');
+  if (digits) input.value = Number(digits).toLocaleString('fa-IR');
+}
 function onPriceRangeInput(){
-  const minVal = normalizeNumbers(document.getElementById('priceMinInput').value || '').trim();
-  const maxVal = normalizeNumbers(document.getElementById('priceMaxInput').value || '').trim();
-  priceMin = minVal ? parseInt(minVal) : null;
-  priceMax = maxVal ? parseInt(maxVal) : null;
+  priceMin = parseTomanToMillion(document.getElementById('priceMinInput').value);
+  priceMax = parseTomanToMillion(document.getElementById('priceMaxInput').value);
+  updateExploreFilterCount();
+  exploreVisibleCount = EXPLORE_PAGE_SIZE;
   render();
 }
 function inPriceRange(l){
@@ -3454,14 +3665,18 @@ renderTagFilters();
 
 document.getElementById('filters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
-  document.querySelectorAll('#filters .chip').forEach(c=>c.classList.remove('on'));
-  chip.classList.add('on'); zoneFilter = chip.dataset.zone; render();
+  document.querySelectorAll('#filters .chip').forEach(c => {
+    const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on));
+  });
+  zoneFilter = chip.dataset.zone; exploreVisibleCount = EXPLORE_PAGE_SIZE; render();
 });
 
 document.getElementById('sortFilters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
-  document.querySelectorAll('#sortFilters .chip').forEach(c=>c.classList.remove('on'));
-  chip.classList.add('on'); sortMode = chip.dataset.sort; render();
+  document.querySelectorAll('#sortFilters .chip').forEach(c => {
+    const on = c === chip; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on));
+  });
+  sortMode = chip.dataset.sort; exploreVisibleCount = EXPLORE_PAGE_SIZE; render();
 });
 
 document.getElementById('ghadirAreaFilters').addEventListener('click', (e) => {
@@ -3978,7 +4193,7 @@ function todaySectionHtml(title, items, renderItem, total){
 
 function goExploreNewest(){
   sortMode = 'time';
-  document.querySelectorAll('#sortFilters .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === 'time'));
+  document.querySelectorAll('#sortFilters .chip').forEach(c => { const on = c.dataset.sort === 'time'; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on)); });
   setUserTab('explore'); render();
 }
 
