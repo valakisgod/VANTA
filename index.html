@@ -3003,8 +3003,15 @@ const floorRe = /(?:طبقه|ط)\s*[:\-]?\s*(\d{1,2})(?!\d)/i;
 const groundFloorRe = /هم\s*کف/i;
 const priceSlashRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*(\d{3})(?!\d)/;
 const priceShortZeroRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*0\s*(?:ص|صافی)(?![آ-ی])/;
-const priceFlatRe = /(?<!\d)(\d{4,5})(?!\d)/;
-const phoneRe = /(0?9\d{9})/;
+const priceFlatRe = /(?<!\d)([1-9]\d{3,4})(?!\d)/;
+const phoneRe = /(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/;
+function stripPhoneNumbers(text){
+  return text.replace(new RegExp(phoneRe.source,'g'),' ');
+}
+function parseExplicitSafi(text){
+  const m=text.match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return m?{price:Number(m[1])*1000,priceText:m[1]}:{price:null,priceText:null};
+}
 const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
 // «فاز11» یا «ف11» یا «فاز یازده» — حرف تنهای «ف» فقط وقتی مستقل باشد (نه بخشی از «فول»/«فروش»)
 const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![آ-ی])\s*[:\-]?\s*11(?!\d)/i;
@@ -3137,6 +3144,9 @@ function trimSeparatorLines(lines){
 // قیمت را عیناً همان‌طور که در متن آمده (مثل 7350 یا 7/350) برمی‌گرداند، به‌اضافه‌ی عددِ
 // معادلش (به میلیون تومان) که فقط برای مرتب‌سازی و آمار استفاده می‌شود، نه برای نمایش.
 function parsePrice(text){
+  text=stripPhoneNumbers(text);
+  const explicit=parseExplicitSafi(text);
+  if(explicit.price!==null)return explicit;
   const slash = text.match(priceSlashRe);
   if (slash) return { price: parseInt(slash[1])*1000 + parseInt(slash[2].padEnd(3,'0')), priceText: slash[0].replace(/\s+/g, '') };
 
@@ -3162,6 +3172,7 @@ function parseSharedMessagePrice(text){
 // هیچ قیمتِ دیگه‌ای (x/xxx یا ۴-۵ رقمی) توی آگهی پیدا نشده باشه، و آخرین خطِ تک‌عددی انتخاب می‌شه.
 function normalizePhone(phone){
   if (!phone) return null;
+  phone=phone.replace(/[ \t\u00a0-]/g,'');
   return /^9\d{9}$/.test(phone) ? '0' + phone : phone;
 }
 
@@ -3210,10 +3221,10 @@ function extractAds(rawText, opts = {}){
     // فقط توی «انتخاب دستی» (که بر اساس بلوک فیلتر می‌کنه) نشون داده نمی‌شه، در اکسپلور هست
     const bm = joined.match(blockRe);
 
-    const fm = joined.match(floorRe); const phm = joined.match(phoneRe);
+    const fm = joined.match(floorRe); const phm = rec.lines.join('\n').match(phoneRe);
     // همکف عدد ندارد؛ اگر عدد طبقه پیدا نشد ولی کلمه‌ی «همکف» بود، طبقه = ۰
     const floor = fm ? +fm[1] : (groundFloorRe.test(joined) ? 0 : null);
-    let { price, priceText } = parsePrice(joined);
+    let { price, priceText } = parsePrice(rec.lines.join('\n'));
     if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
     let direction = null;
     for (const [re,label] of dirMap){ if (re.test(joined)){ direction = label; break; } }
@@ -3225,7 +3236,7 @@ function extractAds(rawText, opts = {}){
   // چند پیام مستقل کنار هم باشند، پس پیش‌فرض محافظه‌کارانه همان گروه‌بندیِ blockIndex است.
   if (opts.sharedPhone){
     const normAll = normalizeNumbers(normalizeChars(rawText || ''));
-    const allPhones = normAll.match(/0?9\d{9}/g) || [];
+    const allPhones = normAll.match(new RegExp(phoneRe.source,'g')) || [];
     const distinctPhones = [...new Set(allPhones.map(normalizePhone))];
     if (distinctPhones.length === 1){
       for (const ad of ads){ if (!ad.phone) ad.phone = distinctPhones[0]; }
@@ -3275,7 +3286,7 @@ function extractBuyerRequests(rawText){
   for (const rec of records){
     const joined = rec.lines.join(' ');
     if (!buyerRe.test(joined)) continue;
-    const phm = joined.match(phoneRe);
+    const phm = rec.lines.join('\n').match(phoneRe);
     requests.push({ text: rec.raw, phone: phm ? normalizePhone(phm[1]) : null });
   }
   return requests;
