@@ -184,7 +184,7 @@ async function processMessage(msg, newAds) {
       phone: ad.phone ?? null,
     }, { merge: true });
     batch.set(listingsCol.doc(docId), {
-      zone: ad.zone, block: ad.block, floor: ad.floor, price: ad.price, priceText: ad.priceText,
+      zone: ad.zone, block: ad.block, floor: ad.floor, area: ad.area ?? null, rooms: ad.rooms ?? null, price: ad.price, priceText: ad.priceText,
       phone: ad.phone, direction: ad.direction, raw: ad.raw, tags: ad.tags || [], dedupKey: key,
       ...(drop ? { priceDrop: drop } : {}),
       sourceChatId: String(chat.id), sourceChatTitle: chat.title || null, sourceMessageId: msg.message_id,
