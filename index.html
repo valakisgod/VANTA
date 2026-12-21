@@ -589,6 +589,17 @@
   .listing-actions .listing-call{max-width:180px}
   .u-card{cursor:pointer}
   @media(max-width:500px){#userView{padding-bottom:env(safe-area-inset-bottom,0px)}}
+  /* Explore and Kuhsar/Ghadir share identical search, price, tag and sort presentation. */
+  #explorePanel .u-search,#ghadirPanel .u-search{margin:12px 12px 8px}
+  #explorePanel .u-pricerange,#ghadirPanel .u-pricerange{margin:0 12px 9px}
+  #explorePanel .u-sort,#ghadirPanel .u-sort{margin:9px 12px 12px}
+  #explorePanel .tag-filters,#ghadirPanel .tag-filters{margin:8px 12px}
+  #explorePanel .u-search input,#ghadirPanel .u-search input,
+  #explorePanel .u-pricerange input,#ghadirPanel .u-pricerange input{
+    background:#21122f;color:#f3e7ff;border:1px solid #8040ad;border-radius:17px}
+  #explorePanel .u-sort .chip,#ghadirPanel .u-sort .chip,
+  #explorePanel .tag-filters .chip,#ghadirPanel .tag-filters .chip{
+    border:1px solid #7d3aa5;border-radius:18px}
 </style>
 </head>
 <body class="show-user">
@@ -782,6 +793,7 @@
       <span>تا</span>
       <input type="text" id="ghadirPriceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
     </div>
+    <div class="u-filters tag-filters" id="ghadirTagFilters"></div>
     <div class="u-sort" id="ghadirSortFilters">
       <div class="chip on" data-sort="block">بر اساس بلوک</div>
       <div class="chip" data-sort="price">بر اساس قیمت</div>
@@ -1320,11 +1332,11 @@ function renderTagFilters(){
     const d = TAG_DEFS.find(x => x.id === id);
     return `<div class="chip${activeTags.has(id) ? ' on' : ''}" onclick="toggleTagFilter('${id}')">${esc(d.label)}</div>`;
   }).join('');
-  for (const elId of ['tagFilters', 'manualTagFilters']){
+  for (const elId of ['tagFilters', 'manualTagFilters', 'ghadirTagFilters']){
     const el = document.getElementById(elId); if (el) el.innerHTML = html;
   }
 }
-function toggleFreshOnly(){ freshOnly = !freshOnly; renderTagFilters(); render(); renderManual(); }
+function toggleFreshOnly(){ freshOnly = !freshOnly; renderTagFilters(); render(); renderManual(); renderGhadir(); }
 function toggleTagFilter(id){
   if (activeTags.has(id)) activeTags.delete(id); else activeTags.add(id);
   renderTagFilters(); render(); renderManual();
@@ -3237,7 +3249,7 @@ function onGhadirSearchInput(value){
 function renderGhadir(){
   const listEl = document.getElementById('ghadirList');
   if (!listEl) return;
-  const visible = getListingView().grouped.filter(l => l.zone === ghadirAreaFilter && matchesGhadirSearch(l) && inGhadirPriceRange(l));
+  const visible = getListingView().grouped.filter(l => l.zone === ghadirAreaFilter && matchesGhadirSearch(l) && inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l));
   let sorted;
   if (ghadirSortMode === 'price'){
     sorted = [...visible].sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
