@@ -1067,6 +1067,127 @@ try {
     body.show-user .neon-dock .dock-item{min-height:60px;}
     #manualPanel .manual-zone-chips button{font-size:.62rem;}
   }
+
+  body.show-user #ghadirPanel .pff-search{position:relative;margin:0;padding:0 12px 4px}
+
+  body.show-user #ghadirPanel .pff-search input{
+    display:block;width:100%;height:39px;min-height:39px;padding:8px 14px 8px 39px;
+    background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    border-radius:999px;color:var(--pff-control-text);font-size:.77rem;line-height:1.2;
+    direction:rtl;text-align:right;box-shadow:inset 0 1px 5px rgba(0,0,0,.13);appearance:none;
+  }
+
+  body.show-user #ghadirPanel .pff-search input::placeholder{color:var(--pff-control-muted);opacity:1}
+
+  body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
+    margin:6px 12px 0;padding:0;overflow:visible;
+  }
+
+  body.show-user #ghadirPanel #ghadirSortFilters.pff-sort-row{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;
+    overflow:visible;margin:9px 12px 13px;padding:0;border:0;
+  }
+
+  #ghadirPanel .pff-more-filters{margin:0 12px 9px;color:var(--pff-control-text)}
+
+  #ghadirPanel .pff-more-trigger{
+    display:flex;align-items:center;gap:8px;min-height:43px;padding:8px 12px;
+    border-radius:22px;border:1px solid #a043e4;background:var(--pff-filter-gradient);
+    box-shadow:inset 0 0 8px var(--pff-filter-glow),0 0 9px var(--pff-filter-glow);
+    cursor:pointer;list-style:none;user-select:none;
+  }
+
+  #ghadirPanel .pff-more-trigger::-webkit-details-marker{display:none}
+
+  #ghadirPanel .pff-more-trigger::marker{content:''}
+
+  #ghadirPanel .pff-more-card{
+    overflow:hidden;margin-top:10px;padding:13px 12px 14px;border:1px solid #a041d5;
+    border-radius:20px;background:var(--pff-panel-gradient);
+    box-shadow:inset 0 0 10px var(--pff-filter-glow),0 0 13px var(--pff-filter-glow);
+  }
+
+  #ghadirPanel .u-pricerange.pff-price-range{
+    display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);align-items:center;
+    gap:7px;margin:0;padding:0;
+  }
+
+  #ghadirPanel .pff-price-field{min-width:0;display:block;padding:5px 7px 7px;
+    border:1px solid var(--pff-control-border);border-radius:13px;
+    background:var(--pff-control-bg);color:var(--pff-control-muted)}
+
+  #ghadirPanel .pff-price-field>span:first-child{display:block;text-align:right;font-size:.67rem}
+
+  #ghadirPanel .pff-price-entry{display:flex;flex-direction:row;align-items:center;gap:4px;
+    background:transparent;border:1px solid var(--pff-control-border);border-radius:8px;margin-top:3px;padding:2px 5px}
+
+  body.show-user #ghadirPanel .pff-price-entry input{min-width:0;flex:1;width:100%;height:23px;
+    min-height:23px;direction:ltr;text-align:right;padding:0;margin:0;background:none;color:var(--pff-control-text);
+    font-size:.72rem;border:0;border-radius:0;box-shadow:none;outline-offset:0}
+
+  #ghadirPanel .pff-price-entry small{flex:none;font-size:.61rem;color:var(--pff-control-muted)}
+
+  #ghadirPanel .pff-range-dash{display:block;text-align:center;color:var(--pff-control-muted);font-size:1.25rem}
+
+  #ghadirPanel .pff-feature-title{margin-top:19px}
+
+  body.show-user #ghadirPanel #ghadirTagFilters.pff-feature-chips,
+  body.show-user #ghadirPanel #ghadirExtraTagFilters.pff-feature-chips{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;margin:0;padding:0;overflow:visible}
+
+  body.show-user #ghadirPanel #ghadirExtraTagFilters.pff-feature-chips{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}
+
+  body.show-user #ghadirPanel .pff-feature-chips .chip{
+    display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;
+    min-height:36px;padding:6px 2px;font:600 .66rem 'Vazirmatn',Tahoma,sans-serif;
+    white-space:nowrap;line-height:1.35;color:var(--pff-control-text);
+    background:var(--pff-control-bg);border:1px solid var(--pff-control-border);
+    border-radius:22px;cursor:pointer;
+  }
+
+  #ghadirPanel .pff-feature-chips .chip.on{
+    background:var(--pff-active-gradient);border-color:#a44af4;color:#fff;
+    box-shadow:0 0 10px var(--pff-filter-glow);outline:0}
+
+  #ghadirPanel .pff-secondary-tags{margin-top:11px}
+
+  #ghadirPanel .pff-secondary-tags>summary{font-size:.71rem;cursor:pointer;
+    color:var(--pff-control-muted);text-align:center;list-style:none}
+
+  #ghadirPanel .pff-secondary-tags>summary::-webkit-details-marker{display:none}
+
+  #ghadirPanel .pff-more-done{display:flex;gap:8px;align-items:center;justify-content:center;
+    width:100%;min-height:42px;margin-top:15px;border:1px solid #a243e6;border-radius:13px;
+    background:var(--pff-active-gradient);color:#fff;font:800 .91rem 'Vazirmatn',Tahoma,sans-serif;
+    box-shadow:inset 0 1px rgba(255,255,255,.19);cursor:pointer}
+
+  #ghadirPanel .pff-more-trigger:focus-visible,#ghadirPanel button:focus-visible{outline:2px solid #e4a6ff;outline-offset:2px}
+
+    body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{gap:4px;margin-inline:8px}
+
+    body.show-user #ghadirPanel #ghadirSortFilters.pff-sort-row{gap:5px;margin-inline:8px}
+
+    #ghadirPanel .pff-more-filters{margin-inline:8px}
+
+    body.show-user #ghadirPanel .pff-feature-chips .chip{font-size:.58rem}
+
+    #ghadirPanel .pff-price-field{padding-inline:4px}
+
+    body.show-user #ghadirPanel .pff-price-entry input{font-size:.64rem}
+body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-columns:repeat(2,minmax(0,1fr))} #ghadirPanel button.chip{min-height:44px;touch-action:manipulation}
+#detailModal .detail-box{max-height:94vh;max-height:94dvh;background:var(--pff-control-bg);color:var(--pff-control-text);box-shadow:none}
+#detailModal .detail-head{background:var(--pff-panel-gradient);color:var(--pff-control-text)}
+#detailModal .detail-head button{min-width:44px;min-height:44px;color:inherit}
+#detailModal .pff-detail-card,#detailModal .detail-feature-section{padding:12px;margin:0 0 10px;border:1px solid var(--pff-control-border);border-radius:16px;background:var(--pff-panel-gradient);box-shadow:none}
+.pff-detail-hero{display:flex;gap:12px;align-items:center}.pff-detail-hero>div{flex:1;min-width:0}.pff-detail-hero img{width:42%;max-height:150px;object-fit:cover;border-radius:12px}
+.pff-detail-hero h2{font-size:1.1rem;margin:8px 0}.pff-detail-kind{background:#7824ba;color:white;border-radius:16px;padding:4px 10px;font-size:.75rem}
+.pff-detail-price{background:#14532d;color:#fff;padding:7px;border-radius:12px;font-weight:bold;margin:8px 0}
+.pff-detail-specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.pff-detail-specs>div{display:grid;gap:5px;text-align:center;padding:10px 2px;border:1px solid var(--pff-control-border);border-radius:12px;background:var(--pff-control-bg)}.pff-detail-specs small{font-size:.68rem}
+.pff-detail-card h3{margin:0 0 8px;font-size:.92rem}.pff-detail-card .raw-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;background:transparent;color:inherit}
+.pff-detail-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px}.pff-detail-actions button,.pff-detail-actions a,#detailModal .followup button{min-height:44px;border-radius:14px;padding:8px 10px;background:var(--pff-active-gradient);color:white;border:1px solid #a043e4;touch-action:manipulation;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+#detailModal .detail-feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#detailModal .detail-feature{background:var(--pff-control-bg);color:var(--pff-control-text);box-shadow:none;padding:8px}#detailModal .detail-feature span,#detailModal .detail-feature b,#detailModal .detail-feature-section h3{color:inherit}
 </style>
 </head>
 <body class="show-user">
@@ -1231,24 +1352,49 @@ try {
   </div>
 
   <div id="ghadirPanel" class="hidden">
-    <!-- کوهسار و غدیر دو پروژه‌ی کاملاً جدا از همن (نه زیرمجموعه‌ی هم)؛ برای همین یه دکمه‌ی
-         جدا برای هرکدوم، دقیقاً مثلِ فیلترهای زون توی اکسپلور — هر لحظه فقط یکی‌شون فعاله. -->
-    <div class="u-filters" id="ghadirAreaFilters">
-      <div class="chip on" data-area="kuhsar">کوهسار</div>
-      <div class="chip" data-area="ghadir">غدیر</div>
+    <div class="u-search pff-search">
+      <input id="ghadirSearchInput" type="search" autocomplete="off" placeholder="جستجوی بلوک، طبقه، جهت، قیمت، شماره تماس…" aria-label="جستجوی فایل‌های ملکی" oninput="onGhadirSearchInput(this.value)">
+      <span class="pff-search-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></span>
     </div>
-    <div class="u-search"><input id="ghadirSearchInput" placeholder="جستجو: بلوک، طبقه، جهت، قیمت، شماره تماس…" oninput="onGhadirSearchInput(this.value)"></div>
-    <div class="u-pricerange">
-      <input type="text" id="ghadirPriceMinInput" placeholder="حداقل قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
-      <span>تا</span>
-      <input type="text" id="ghadirPriceMaxInput" placeholder="حداکثر قیمت" inputmode="numeric" oninput="onGhadirPriceRangeInput()">
+    <div class="u-filters pff-zone-row" id="ghadirAreaFilters" role="group"><button type="button" class="chip on" data-area="kuhsar" aria-pressed="true">کوهسار</button><button type="button" class="chip" data-area="ghadir" aria-pressed="false">غدیر</button></div>
+    <div class="u-sort pff-sort-row" id="ghadirSortFilters" role="group" aria-label="مرتب‌سازی">
+      <button type="button" class="chip on" data-sort="block" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>بر اساس بلوک</span></button>
+      <button type="button" class="chip" data-sort="price" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="5" rx="6" ry="3"/><path d="M3 5v5c0 1.7 2.7 3 6 3s6-1.3 6-3V5M3 10v5c0 1.7 2.7 3 6 3 1.4 0 2.7-.2 3.7-.7M17 7c2.8 0 4 1.2 4 2.7V19c0 1.8-2.6 3-6 3-3.1 0-5.3-1-5.9-2.4"/></svg><span>بر اساس قیمت</span></button>
+      <button type="button" class="chip" data-sort="time" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>بر اساس زمان</span></button>
     </div>
-    <div class="u-filters tag-filters" id="ghadirTagFilters"></div>
-    <div class="u-sort" id="ghadirSortFilters">
-      <div class="chip on" data-sort="block">بر اساس بلوک</div>
-      <div class="chip" data-sort="price">بر اساس قیمت</div>
-      <div class="chip" data-sort="time">بر اساس زمان</div>
-    </div>
+    <details class="pff-more-filters" id="ghadirAdvancedFilters">
+      <summary class="pff-more-trigger" aria-controls="ghadirAdvancedBody">
+        <span class="pff-more-trigger-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.4 2 1.1 2.3-.9 2 3.4-1.8 1.7v2.6l1.8 1.7-2 3.4-2.3-.9-2 1.1L14 22h-4l-.6-2.4-2-1.1-2.3.9-2-3.4 1.8-1.7v-2.6L3.1 10l2-3.4 2.3.9 2-1.1Z"/><circle cx="12" cy="12" r="3"/></svg><strong>فیلترهای بیشتر</strong></span>
+        <span class="pff-more-active hidden" id="ghadirActiveBadge">۰</span>
+        <span class="pff-more-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+      </summary>
+      <div id="ghadirAdvancedBody" class="pff-more-card">
+        <div class="pff-more-head">
+          <div class="pff-more-head-title"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.4 2 1.1 2.3-.9 2 3.4-1.8 1.7v2.6l1.8 1.7-2 3.4-2.3-.9-2 1.1L14 22h-4l-.6-2.4-2-1.1-2.3.9-2-3.4 1.8-1.7v-2.6L3.1 10l2-3.4 2.3.9 2-1.1Z"/><circle cx="12" cy="12" r="3"/></svg><span>فیلترهای بیشتر</span></h2>
+            <p>تعیین محدوده قیمت و ویژگی‌های فایل</p></div>
+          <button type="button" class="pff-more-close" aria-label="بستن فیلترهای بیشتر" onclick="closeGhadirFilters()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div class="pff-price-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14a2 2 0 0 1 2 2v12H3V8a2 2 0 0 1 2-2Z"/><path d="M8 6V3h8v3M3 11h18"/><circle cx="12" cy="16" r="2"/></svg><strong>محدوده قیمت (قیمت صافی)</strong></div>
+        <div class="u-pricerange pff-price-range">
+          <label class="pff-price-field" for="ghadirPriceMinInput">
+            <span>حداقل</span>
+            <span class="pff-price-entry"><input type="text" id="ghadirPriceMinInput" placeholder="۰" inputmode="numeric" autocomplete="off" aria-label="حداقل قیمت به تومان" oninput="onGhadirPriceRangeInput()" onblur="formatTomanField(this)"><small>تومان</small></span>
+          </label>
+          <span class="pff-range-dash" aria-hidden="true">−</span>
+          <label class="pff-price-field" for="ghadirPriceMaxInput">
+            <span>حداکثر</span>
+            <span class="pff-price-entry"><input type="text" id="ghadirPriceMaxInput" placeholder="۱۰,۰۰۰,۰۰۰,۰۰۰" inputmode="numeric" autocomplete="off" aria-label="حداکثر قیمت به تومان" oninput="onGhadirPriceRangeInput()" onblur="formatTomanField(this)"><small>تومان</small></span>
+          </label>
+        </div>
+        <div class="pff-feature-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><rect x="5" y="10" width="14" height="5" rx="1"/><rect x="7" y="16" width="10" height="5" rx="1"/></svg><strong>ویژگی‌های فایل</strong></div>
+        <div class="u-filters tag-filters pff-feature-chips" id="ghadirTagFilters" aria-label="فیلترهای پرکاربرد"></div>
+        <details class="pff-secondary-tags" id="ghadirOtherTags">
+          <summary>سایر ویژگی‌ها <span aria-hidden="true">⌄</span></summary>
+          <div class="u-filters tag-filters pff-feature-chips pff-other-chips" id="ghadirExtraTagFilters" aria-label="سایر ویژگی‌های قابل فیلتر"></div>
+        </details>
+        <button type="button" class="pff-more-done" onclick="closeGhadirFilters()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>بستن پنل</span></button>
+      </div>
+    </details>
     <div class="u-list" id="ghadirList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
@@ -1753,7 +1899,7 @@ function renderTagFilters(){
     return `<div class="chip${activeTags.has(id) ? ' on' : ''}" onclick="toggleTagFilter('${id}')">${esc(d.label)}</div>`;
   }).join('');
   // Keep the original all-tags UI for Manual and Kuhsar/Ghadir.
-  for (const elId of ['tagFilters', 'manualTagFilters', 'ghadirTagFilters']){
+  for (const elId of ['manualTagFilters']){
     const el = document.getElementById(elId); if (el) el.innerHTML = html;
   }
   const main = document.getElementById('tagFilters');
@@ -1766,15 +1912,21 @@ function renderTagFilters(){
   };
   if (main) main.innerHTML = `<button type="button" class="chip${freshOnly ? ' on' : ''}" aria-pressed="${freshOnly}" onclick="toggleFreshOnly()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>تازه‌ها</span></button>` + popular.map(button).join('');
   if (extra) extra.innerHTML = TAG_FILTER_IDS.filter(id => !popular.includes(id)).map(button).join('');
+  const gm=document.getElementById('ghadirTagFilters'), ge=document.getElementById('ghadirExtraTagFilters');
+  if(gm && main) gm.innerHTML=main.innerHTML;
+  if(ge && extra) ge.innerHTML=extra.innerHTML;
   updateExploreFilterCount();
 }
 function updateExploreFilterCount(){
   const count = activeTags.size + Number(freshOnly) + Number(priceMin !== null) + Number(priceMax !== null);
+  const gb=document.getElementById('ghadirActiveBadge');
+  if(gb){const n=activeTags.size+Number(freshOnly)+Number(ghadirPriceMin!==null)+Number(ghadirPriceMax!==null);gb.textContent=n.toLocaleString('fa-IR');gb.classList.toggle('hidden',n===0);}
   const badge = document.getElementById('exploreActiveBadge');
   if (badge){ badge.textContent = count.toLocaleString('fa-IR'); badge.classList.toggle('hidden', count === 0); }
   const summary = document.querySelector('#exploreAdvancedFilters > summary');
   if (summary) summary.setAttribute('aria-label', count ? `فیلترهای بیشتر؛ ${count.toLocaleString('fa-IR')} فیلتر فعال` : 'فیلترهای بیشتر');
 }
+function closeGhadirFilters(){const d=document.getElementById('ghadirAdvancedFilters');if(d)d.open=false;}
 function closeExploreFilters(){
   const details = document.getElementById('exploreAdvancedFilters');
   if (!details) return;
@@ -1816,10 +1968,9 @@ function inPriceRange(l){
 }
 
 function onGhadirPriceRangeInput(){
-  const minVal = normalizeNumbers(document.getElementById('ghadirPriceMinInput').value || '').trim();
-  const maxVal = normalizeNumbers(document.getElementById('ghadirPriceMaxInput').value || '').trim();
-  ghadirPriceMin = minVal ? parseInt(minVal) : null;
-  ghadirPriceMax = maxVal ? parseInt(maxVal) : null;
+  ghadirPriceMin=parseTomanToMillion(document.getElementById('ghadirPriceMinInput').value);
+  ghadirPriceMax=parseTomanToMillion(document.getElementById('ghadirPriceMaxInput').value);
+  updateExploreFilterCount();
   ghadirVisibleCount = GHADIR_PAGE_SIZE;
   renderGhadir();
 }
@@ -3475,6 +3626,9 @@ function detailTextFeatures(raw){
   if(/(?:فروش\s*فوری|فوری\s*فروش|فایل\s*فوری)/.test(text))result.push(['فروش','فوری']);
   if(/(?:قابل\s*معاوضه|معاوضه\s*می\s*شود|معاوضه\s*دارد)/.test(text))result.push(['معاوضه','ذکر شده']);
   if(/(?:واحد\s*تخلیه|ملک\s*تخلیه|تخلیه\s*است)/.test(text))result.push(['وضعیت','تخلیه']);
+  if(/مستاجر\s*دارد|مستأجر\s*دارد/.test(text)&&!result.some(([k])=>k==='وضعیت'))result.push(['وضعیت','مستأجر دارد']);
+  if(/کابینت\s*MDF/i.test(text))result.push(['کابینت','MDF']);
+  if(/پکیج\s*(?:دارد|نصب|فعال)/.test(text))result.push(['پکیج','دارد']);
   return result;
 }
 function detailFeaturesHtml(raw){
@@ -3505,18 +3659,18 @@ function showDetail(id){
   const uploadsHtml = g.uploadCount > 1
     ? `<div class="dup-note">🔁 این فایل ${g.uploadCount} بار آپلود شده:<ul>${g.uploads.slice(0,12).map(t => `<li>${relTime(t)}</li>`).join('')}</ul></div>` : '';
   document.getElementById('detailBody').innerHTML = `
-    ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="" style="width:100%;border-radius:12px;margin-bottom:12px;display:block;">` : ''}
-    ${g.videoUrl ? `<video src="${esc(g.videoUrl)}" controls style="width:100%;border-radius:12px;margin-bottom:12px;display:block;"></video>` : ''}
-    <div class="detail-info">
-      <div><b>${zoneLabel(g.zone)} · بلوک ${g.block ?? 'نامشخص'}</b> ${statusBadgeHtml(g)}</div>
-      ${floorLabel(g.floor) ? `<div>طبقه: ${floorLabel(g.floor)}</div>` : ''}
-      ${g.area ? `<div>متراژ: ${esc(g.area)}</div>` : ''}
-      ${g.rooms ? `<div>اتاق: ${esc(g.rooms)}</div>` : ''}
-      ${g.direction ? `<div>جهت: ${esc(g.direction)}</div>` : ''}
-      ${price ? `<div class="price">💰 ${esc(price)}</div>` : ''}
-      ${doc.priceDrop ? `<div class="price" style="color:#2f8f5b;">📉 کاهش قیمت: از ${esc(doc.priceDrop.fromText)} به ${esc(doc.priceDrop.toText)}</div>` : ''}
-      ${g.phone ? `<div class="phone"><a href="tel:${esc(g.phone)}">📞 ${esc(g.phone)}</a></div>` : ''}
-    </div>
+    <section class="pff-detail-card">
+      <div class="pff-detail-hero">
+        ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="تصویر ملک" decoding="async">` : ''}
+        <div><span class="pff-detail-kind">فایل ملکی</span><h2>${esc(zoneLabel(g.zone))} · بلوک ${esc(g.block ?? 'نامشخص')}</h2>${statusBadgeHtml(g)}
+        ${price ? `<div class="pff-detail-price">قیمت: ${esc(g.price > 0 ? (g.price*1000000).toLocaleString('fa-IR')+' تومان' : price)}</div>` : ''}
+        ${doc.priceDrop ? `<div>کاهش قیمت: ${esc(doc.priceDrop.fromText)} ← ${esc(doc.priceDrop.toText)}</div>` : ''}</div>
+      </div>
+      <div class="pff-detail-specs">${[['تعداد خواب',g.rooms],['متراژ',g.area],['جهت',g.direction],['طبقه',floorLabel(g.floor)]].map(([label,value])=>`<div><small>${label}</small><b>${esc(value ?? '—') || '—'}</b></div>`).join('')}</div>
+      ${g.videoUrl ? `<video src="${esc(g.videoUrl)}" controls preload="none" style="width:100%;border-radius:12px"></video>` : ''}
+    </section>
+    <section class="pff-detail-card"><h3>توضیحات ملک</h3><pre class="raw-text" id="detailRaw"></pre></section>
+    ${g.phone ? `<section class="pff-detail-card"><h3>اطلاعات تماس</h3><div class="pff-detail-actions"><a href="tel:${esc(g.phone)}">تماس با مالک</a><b dir="ltr">${esc(g.phone)}</b><button type="button" onclick="copyDetailPhone(this)" data-phone="${esc(g.phone)}">کپی شماره</button></div></section>` : ''}
     ${detailFeaturesHtml(g.raw || doc.raw)}
     ${cmpDetailHtml(doc)}
     ${isStale(g) ? `<div class="dup-note">⏳ از آخرین تأیید این فایل ${daysSince(lastSeenOf(g))} روز گذشته؛ شاید دیگه موجود نباشه.</div>` : ''}
@@ -3528,13 +3682,12 @@ function showDetail(id){
     </div>
     <div class="hint" id="followUpDone"></div>
     ${uploadsHtml}
-    <div class="detail-label">متن اصلی آگهی (عین آنچه آپلود شده)</div>
-    <pre class="raw-text" id="detailRaw"></pre>
-    <button type="button" class="btn-whatsapp" onclick="shareOnWhatsapp('${esc(g.id)}')">📤 ارسال در واتساپ</button>`;
+    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" aria-pressed="${savedListingIds.has(g.id)}" onclick="toggleSaveListing('${esc(g.id)}');this.setAttribute('aria-pressed',String(savedListingIds.has('${esc(g.id)}')));this.textContent=savedListingIds.has('${esc(g.id)}')?'ذخیره شد':'ذخیره'">${savedListingIds.has(g.id)?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
   // متن اصلی با textContent گذاشته می‌شود تا هر چیزی داخلش بود به‌صورت متن ساده نمایش داده شود
   document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
   document.getElementById('detailModal').classList.remove('hidden');
 }
+async function copyDetailPhone(button){try{await navigator.clipboard.writeText(button.dataset.phone);button.textContent='کپی شد';}catch(_){showToast('کپی شماره ممکن نشد');}}
 function openPropertyReviewFromDetail(){
   const id=document.getElementById('propertyReviewOpenButton').dataset.publicationId;
   openPropertyReview(id);
@@ -4062,13 +4215,15 @@ document.getElementById('sortFilters').addEventListener('click', (e) => {
 
 document.getElementById('ghadirAreaFilters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
-  document.querySelectorAll('#ghadirAreaFilters .chip').forEach(c=>c.classList.remove('on'));
+  document.querySelectorAll('#ghadirAreaFilters .chip').forEach(c=>{c.classList.remove('on');c.setAttribute('aria-pressed','false');});
+  chip.setAttribute('aria-pressed','true');
   chip.classList.add('on'); ghadirAreaFilter = chip.dataset.area; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
 });
 
 document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
   const chip = e.target.closest('.chip'); if (!chip) return;
-  document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>c.classList.remove('on'));
+  document.querySelectorAll('#ghadirSortFilters .chip').forEach(c=>{c.classList.remove('on');c.setAttribute('aria-pressed','false');});
+  chip.setAttribute('aria-pressed','true');
   chip.classList.add('on'); ghadirSortMode = chip.dataset.sort; ghadirVisibleCount = GHADIR_PAGE_SIZE; renderGhadir();
 });
 

@@ -352,8 +352,18 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 // Explore and Kuhsar/Ghadir share the same tag and freshness filters.
 {
   assert(html.includes('id="ghadirTagFilters"'),'کوهسار و غدیر فیلترهای پیشرفته داشته باشند');
-  assert(html.includes("['tagFilters', 'manualTagFilters', 'ghadirTagFilters']"),
-    'فیلترهای برچسب در هر دو بخش همگام باشند');
+  const elements = new Map();
+  const element = id => { if (!elements.has(id)) elements.set(id,{innerHTML:''}); return elements.get(id); };
+  const filterCtx = load(['renderTagFilters'], {document:{getElementById:element},esc:String,updateExploreFilterCount:()=>{}});
+  filterCtx.renderTagFilters();
+  assert(element('tagFilters').innerHTML.length > 0 && element('tagFilters').innerHTML === element('ghadirTagFilters').innerHTML &&
+    element('extraTagFilters').innerHTML.length > 0 && element('extraTagFilters').innerHTML === element('ghadirExtraTagFilters').innerHTML,
+    'فیلترهای اصلی و فرعی در هر دو بخش همگام باشند');
+  filterCtx.activeTags.add('loan'); filterCtx.setFresh(true); filterCtx.renderTagFilters();
+  assert(element('tagFilters').innerHTML === element('ghadirTagFilters').innerHTML &&
+    (element('ghadirTagFilters').innerHTML.match(/aria-pressed="true"/g)||[]).length === 2 &&
+    element('extraTagFilters').innerHTML === element('ghadirExtraTagFilters').innerHTML,
+    'انتخاب و تازگی در هر دو بخش همگام باشند');
   assert(html.includes('inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l)'),
     'فیلتر برچسب و تازگی روی نتایج کوهسار و غدیر اعمال شود');
 }
