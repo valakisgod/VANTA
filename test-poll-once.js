@@ -8,7 +8,7 @@ let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
 const reads = { n: 0, q: 0 };
-function run({ store, updates, tokensFail }) {
+function run({ store, updates, tokensFail, failBatch = false }) {
   return new Promise((resolve) => {
     const sent = []; const log = []; const errs = [];
     const fake = {
@@ -27,7 +27,7 @@ function run({ store, updates, tokensFail }) {
         return q;
       },
     });
-    const db = { collection: colApi, batch: () => { const ops = []; return { set: (ref, d, o) => ops.push([ref, d, o]), commit: async () => { for (const [ref, d, o] of ops) await ref.set(d, o); } }; } };
+    const db = { collection: colApi, batch: () => { const ops = []; return { set: (ref, d, o) => ops.push([ref, d, o]), commit: async () => { if(failBatch)throw Error('simulated Firestore outage'); for (const [ref, d, o] of ops) await ref.set(d, o); } }; } };
     const origLoad = Module._load;
     Module._load = function (req, ...rest) { return req === 'firebase-admin' ? fake : origLoad.call(this, req, ...rest); };
     process.env.BALE_BOT_TOKEN = 'TKN'; process.env.FIREBASE_SERVICE_ACCOUNT = '{"a":1}';
@@ -186,6 +186,14 @@ const AD2 = 'زون 4\nبلوک 7\nطبقه 7 ش ش\nقیمت 7800\n09194101244'
     // کاهش قیمتِ واحدِ مچ‌شده: فقط اعلانِ فیلتر (با 📉)
     const r2 = await run({ store, updates: [msg(3, 12, 'زون 3\nبلوک 12\nطبقه 2 جنوبی\nوام ت\nقیمت 6200\n09121230009', -444)] });
     assert(r2.sent.some(m => m.data.type === 'rule' && m.data.body.includes('📉')) && !r2.sent.some(m => m.data.type === 'drop'), 'کاهشِ مچ‌شده فقط با اعلانِ فیلتر: ' + JSON.stringify(r2.sent.map(m => m.data)));
+  }
+  // Firestore failure must not acknowledge the failed update or any later update.
+  {
+    const store = {};
+    const r = await run({ store, updates: [msg(1, 10, AD1), msg(2, 11, AD2)], failBatch:true });
+    assert(r.code === 1, 'Firestore failure must fail the scheduled job');
+    assert(store['_meta/bale_bot'] === undefined, 'failed update must not advance Bale offset');
+    assert(!store['bale_listings/-100_10_0'], 'failed batch must not claim persisted listing');
   }
   // ۱۳) بدونِ فیلتر یا با فیلترِ خراب، همه‌چی مثلِ قبل (عمومی) کار کنه
   {
