@@ -344,5 +344,13 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(!Object.hasOwn(ambiguous,'پارکینگ'),'تناقض در متن نمایش داده نشود');
   assert(!html.includes('>نکات مهم</h3>'),'بخش نکات مهم به طرح اضافه نشود');
 }
+// Explore and Kuhsar/Ghadir share the same tag and freshness filters.
+{
+  assert(html.includes('id="ghadirTagFilters"'),'کوهسار و غدیر فیلترهای پیشرفته داشته باشند');
+  assert(html.includes("['tagFilters', 'manualTagFilters', 'ghadirTagFilters']"),
+    'فیلترهای برچسب در هر دو بخش همگام باشند');
+  assert(html.includes('inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l)'),
+    'فیلتر برچسب و تازگی روی نتایج کوهسار و غدیر اعمال شود');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
