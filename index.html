@@ -540,6 +540,14 @@
   .neon-stat.stat-saved{color:#65ddff;border-color:rgba(66,196,255,.35);}
   @media(max-width:360px){.neon-stats{gap:4px;margin-inline:8px}.neon-stat small{font-size:.58rem}}
   @media(prefers-reduced-motion:reduce){.bn-item,.u-card{transition:none!important}}
+  /* Thumb-friendly listing actions; phone links use only validated dial characters. */
+  .listing-actions{display:flex;gap:6px;margin-top:10px;}
+  .listing-action{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
+    padding:9px 3px;border-radius:13px;border:1px solid var(--line);background:var(--walnut-800);
+    color:var(--text);font:600 .72rem 'Vazirmatn',Tahoma,sans-serif;text-decoration:none;cursor:pointer;}
+  .listing-call{background:linear-gradient(130deg,#7722b7,#ae30ed);color:#fff;
+    border-color:rgba(207,122,255,.7);}
+  .listing-action:focus-visible{outline:2px solid var(--brass-300);outline-offset:2px;}
 </style>
 </head>
 <body class="show-user">
@@ -2768,6 +2776,8 @@ function listingCardHtml(l){
   const dropBadge = l.priceDrop ? `<span class="drop-badge">📉 کاهش قیمت</span>` : '';
   const price = priceShown(l);
   const saved = savedListingIds.has(l.id);
+  const dial = String(l.phone || '').replace(/[^0-9+]/g, '');
+  const callable = /^\\+?[0-9]{7,15}$/.test(dial);
   return `<div class="u-card" onclick="showDetail('${esc(l.id)}')">
       <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')">🔖</button>
       <div class="u-card-body">
@@ -2777,6 +2787,11 @@ function listingCardHtml(l){
       ${cmpBadgeHtml(l)}
       ${tagsHtml(l)}
       ${l.phone ? `<div class="phone">📞 ${esc(l.phone)}</div>` : ''}
+      <div class="listing-actions">
+        <button type="button" class="listing-action" onclick="event.stopPropagation();showDetail('${esc(l.id)}')">ⓘ جزئیات</button>
+        <button type="button" class="listing-action" onclick="event.stopPropagation();toggleSaveListing('${esc(l.id)}')">${saved ? '✓ ذخیره شد' : '♧ ذخیره'}</button>
+        ${callable ? `<a class="listing-action listing-call" href="tel:${esc(dial)}" onclick="event.stopPropagation()">☎ تماس</a>` : ''}
+      </div>
       ${timeLineHtml(l)}</div></div>`;
 }
 
