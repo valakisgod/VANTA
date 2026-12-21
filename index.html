@@ -4527,9 +4527,21 @@ function scheduleListingRender(){
     else if (userTab === 'ghadir') renderGhadir();
   });
 }
+// Exact text evidence, not merely similar unit attributes, permits cross-source suppression.
+function externalContentKey(l){
+  if (!l.raw || !l.phone || l.price == null) return null;
+  const raw = String(l.raw).normalize('NFKC').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)))
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/(?<=\d)[,٬](?=\d)/g,'')
+    .replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d\ufe0f]/gu,'');
+  return raw ? JSON.stringify([String(l.zone),String(l.block??''),String(l.price),String(l.phone),raw]) : null;
+}
+function suppressExternalDuplicates(bale, operator){
+  const keys = new Set(bale.map(externalContentKey).filter(Boolean));
+  return bale.concat(operator.filter(l=>{const key=externalContentKey(l);return !key || !keys.has(key);}));
+}
 function mergeListingSources(){
   // Update the data immediately; only defer the expensive DOM rebuild.
-  allListings = ownListings.concat(baleListings, operatorListings);
+  allListings = ownListings.concat(suppressExternalDuplicates(baleListings, operatorListings));
   listingViewCache = null;
   scheduleListingRender();
 }
