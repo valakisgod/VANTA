@@ -1799,7 +1799,8 @@ function inGhadirPriceRange(l){
   if (ghadirPriceMax != null && l.price > ghadirPriceMax) return false;
   return true;
 }
-let userTab = 'explore', manualZone = null, manualBlock = null;
+let userTab = 'explore', manualZone = 1, manualBlock = null;
+let manualResultsVisible = false, manualShowAllBlocks = false;
 let ghadirSearchQuery = '', ghadirSortMode = 'block', ghadirAreaFilter = 'kuhsar';
 let ghadirPriceMin = null, ghadirPriceMax = null;
 
@@ -1851,7 +1852,7 @@ function setUserTab(tab){
   document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
   if (tab === 'explore'){ render(); }
   if (tab === 'today'){ renderToday(); }
-  if (tab === 'manual'){ manualZone = null; manualBlock = null; renderManual(); }
+  if (tab === 'manual'){ renderManual(); }
   if (tab === 'buyers'){ renderBuyers(); }
   if (tab === 'ghadir'){ renderGhadir(); }
   if (tab === 'saved'){ renderSaved(); }
@@ -2542,62 +2543,125 @@ function renderDeals(){
   populateRelationSelects();
 }
 
-function selectManualZone(z){ manualZone = z; manualBlock = null; renderManual(); }
-function selectManualBlock(b){ manualBlock = b; renderManual(); }
+
+function selectManualZone(z){
+  manualZone = z === null ? null : Number(z);
+  manualBlock = null;
+  manualShowAllBlocks = false;
+  manualResultsVisible = false;
+  renderManual();
+}
+function selectManualBlock(b){
+  manualBlock = Number(b);
+  manualResultsVisible = false; // Selecting a block must NOT open files immediately.
+  renderManual();
+}
+function toggleManualAllBlocks(){
+  if (manualBlock !== null && manualBlock > 40 && manualShowAllBlocks) return;
+  manualShowAllBlocks = !manualShowAllBlocks;
+  renderManual();
+}
+function resetManualSelection(){
+  manualZone = 1;
+  manualBlock = null;
+  manualShowAllBlocks = false;
+  manualResultsVisible = false;
+  renderManual();
+}
+function showManualFiles(){
+  if (manualBlock === null) return;
+  manualResultsVisible = true;
+  renderManual();
+}
 function manualBack(){
-  if (manualBlock !== null) manualBlock = null;
-  else manualZone = null;
+  if (manualResultsVisible) manualResultsVisible = false;
+  else if (manualBlock !== null) manualBlock = null;
+  else manualZone = 1;
   renderManual();
 }
 
 const MANUAL_BLOCK_COUNT = 140;
+const MANUAL_PREVIEW_BLOCK_COUNT = 40;
 
 function renderManual(){
   if (userTab !== 'manual') return;
   const zoneGridEl = document.getElementById('manualZoneGrid');
   const blockWrapEl = document.getElementById('manualBlockWrap');
   const resultsWrapEl = document.getElementById('manualResultsWrap');
-  if (!zoneGridEl) return;   // هنوز رندر اول انجام نشده
-  const step = manualZone === null ? 0 : manualBlock === null ? 1 : 2;
-  for(const [index,id] of ['manualStepZone','manualStepBlock','manualStepFiles'].entries()){
-    const el=document.getElementById(id);
-    if(el){el.classList.toggle('active',index===step);el.classList.toggle('done',index<step);}
+  if (!zoneGridEl || !blockWrapEl || !resultsWrapEl) return;
+
+  const zoneLabel = manualZone === null ? 'همه زون‌ها' : 'زون ' + Number(manualZone).toLocaleString('fa-IR');
+  const grouped = getListingView().grouped;
+  const phase11 = grouped.filter(l => Number(l.zone) >= 1 && Number(l.zone) <= 5);
+  const zoneListings = manualZone === null ? phase11 : phase11.filter(l => Number(l.zone) === manualZone);
+  const occupied = new Set(zoneListings.map(l => Number(l.block)));
+  const picked = manualBlock === null ? [] : zoneListings.filter(l => Number(l.block) === manualBlock);
+  const count = picked.length;
+  const fa = n => Number(n).toLocaleString('fa-IR');
+  const stage = manualResultsVisible ? 2 : manualBlock !== null ? 1 : 0;
+
+  for (const [index,id] of ['manualStepZone','manualStepBlock','manualStepFiles'].entries()){
+    const step = document.getElementById(id);
+    if (!step) continue;
+    step.classList.toggle('active', index === stage);
+    step.classList.toggle('done', index < stage);
+    if (index === stage) step.setAttribute('aria-current','step');
+    else step.removeAttribute('aria-current');
   }
-  const blockTitle=document.getElementById('manualBlockTitle');
-  if(blockTitle)blockTitle.textContent=manualZone===null?'':'زون '+manualZone+' · انتخاب بلوک';
-  const resultsTitle=document.getElementById('manualResultsTitle');
-  if(resultsTitle)resultsTitle.textContent=manualBlock===null?'':'زون '+manualZone+' · بلوک '+manualBlock;
 
+  const title = document.getElementById('manualBlockTitle');
+  if (title) title.textContent = zoneLabel;
+  const summaryZone = document.getElementById('manualSummaryZone');
+  const summaryBlock = document.getElementById('manualSummaryBlock');
+  const summaryCount = document.getElementById('manualSummaryCount');
+  if (summaryZone) summaryZone.textContent = zoneLabel;
+  if (summaryBlock) summaryBlock.textContent = manualBlock === null ? '—' : fa(manualBlock);
+  if (summaryCount) summaryCount.textContent = fa(count);
 
-  if (manualZone === null){
-    zoneGridEl.classList.remove('hidden'); blockWrapEl.classList.add('hidden'); resultsWrapEl.classList.add('hidden');
-    if (!zoneGridEl.dataset.built){
-      zoneGridEl.innerHTML = [1,2,3,4,5].map(z => `<button class="manual-zone-btn" onclick="selectManualZone(${z})"><span class="manual-zone-symbol" aria-hidden="true">▥</span><strong>زون ${z}</strong><span aria-hidden="true">‹</span></button>`).join('');
-      zoneGridEl.dataset.built = '1';
+  zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
+    const current = z === manualZone;
+    const label = z === null ? 'همه' : 'زون ' + fa(z);
+    return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
+  }).join('');
+
+  blockWrapEl.classList.toggle('hidden',manualResultsVisible);
+  resultsWrapEl.classList.toggle('hidden',!manualResultsVisible);
+  if (!manualResultsVisible){
+    const limit = manualShowAllBlocks ? MANUAL_BLOCK_COUNT : MANUAL_PREVIEW_BLOCK_COUNT;
+    let buttons = '';
+    for (let b=1;b<=limit;b++){
+      const has = occupied.has(b);
+      const selected = manualBlock === b;
+      const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل') + (selected ? '، انتخاب‌شده' : '');
+      buttons += `<button type="button" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
+    }
+    const grid = document.getElementById('manualBlockGrid');
+    if (grid) grid.innerHTML = buttons;
+    const more = document.getElementById('manualExpandBlocks');
+    if (more){
+      more.classList.toggle('expanded',manualShowAllBlocks);
+      more.querySelector('span').textContent = manualShowAllBlocks ? 'نمایش بلوک‌های کمتر' : 'نمایش همه بلوک‌ها';
+      more.setAttribute('aria-expanded',String(manualShowAllBlocks));
+      more.disabled = manualShowAllBlocks && manualBlock !== null && manualBlock > MANUAL_PREVIEW_BLOCK_COUNT;
+    }
+    const show = document.getElementById('manualShowFiles');
+    if (show){
+      show.disabled = manualBlock === null;
+      show.setAttribute('aria-label',manualBlock === null ? 'ابتدا یک بلوک انتخاب کنید' : 'نمایش '+fa(count)+' فایل بلوک '+fa(manualBlock));
     }
     return;
   }
 
-  zoneGridEl.classList.add('hidden');
-
-  if (manualBlock === null){
-    blockWrapEl.classList.remove('hidden'); resultsWrapEl.classList.add('hidden');
-    const occupied = new Set(allListings.filter(l => !l.archived && l.zone === manualZone).map(l => l.block));
-    let html = '';
-    for (let b = 1; b <= MANUAL_BLOCK_COUNT; b++){
-      html += `<button class="${occupied.has(b)?'has-listings':''}" onclick="selectManualBlock(${b})">${b}</button>`;
-    }
-    document.getElementById('manualBlockGrid').innerHTML = html;
-    return;
-  }
-
-  blockWrapEl.classList.add('hidden'); resultsWrapEl.classList.remove('hidden');
-  const active = allListings.filter(l => !l.archived);
-  const items = groupListings(active.filter(l => l.zone === manualZone && l.block === manualBlock)).filter(matchesTags).filter(matchesFresh)
+  const resultsTitle = document.getElementById('manualResultsTitle');
+  const resultsCount = document.getElementById('manualResultsCount');
+  if (resultsTitle) resultsTitle.textContent = zoneLabel+' · بلوک '+fa(manualBlock);
+  const items = picked.filter(matchesTags).filter(matchesFresh)
     .sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-  document.getElementById('manualList').innerHTML = items.length
+  if (resultsCount) resultsCount.textContent = fa(items.length) + ' فایل';
+  const list = document.getElementById('manualList');
+  if (list) list.innerHTML = items.length
     ? items.map(listingCardHtml).join('')
-    : '<div class="empty">فایلی برای این بلوک ثبت نشده.</div>';
+    : '<div class="empty">فایلی برای این بلوک با فیلترهای انتخابی ثبت نشده.</div>';
 }
 
 function normalizeNumbers(text){
