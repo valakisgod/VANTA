@@ -731,6 +731,49 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(m.normalizeLiveStatus(undefined)==='unconfirmed'&&m.normalizeLiveStatus('bogus')==='unconfirmed','Legacy or invalid status is never assumed fresh');
   assert(m.liveStatusLabel('offline').includes('آفلاین')&&m.liveStatusLabel('unconfirmed').includes('تأیید نشده'),'Connection labels distinguish offline and unconfirmed data');
 
+  // Final gate: actual parent payload -> actual receiver -> actual cards/counts.
+  const source={};let mapPaints=0;
+  Object.assign(m,{parent:source,byId:new Map([['1B1',{}],['1B2',{}]]),
+    liveCounts:new Map(),liveReady:false,liveStatus:'checking',apply:()=>mapPaints++,updateLiveCount(){}});
+  m.orbit.hidden=true;m.selected='1B1';m.atlasCardsOpen=true;m.liveEnabled=true;
+  vm.runInContext(['validateLiveRows','receiveLiveSnapshot'].map(take).join('\n'),m);
+  const data=[
+    {id:'manual-1',zone:1,block:1,floor:0,price:5000,area:90,rooms:2},
+    {id:'operator_2',zone:1,block:1,floor:7,price:6000},
+    {id:'bale_3',zone:1,block:1,floor:null,price:7000},
+    {id:'other',zone:1,block:2,floor:7,price:8000},
+    {id:'unmapped',zone:1,block:999,floor:2},
+    {id:'ghadir',zone:'ghadir',block:1,floor:2},
+    {id:'kuhsar',zone:'kuhsar',block:1,floor:2}
+  ];
+  const payloads=[];
+  const frame={contentWindow:{postMessage:p=>payloads.push(p)}};
+  const bridge={atlasLiveRequested:true,atlasLiveSignature:null,document:{getElementById:()=>frame,body:{classList:{contains:()=>true}}},getListingView:()=>({grouped:data}),priceShown:()=>'',getAtlasLiveStatus:()=> 'received'};
+  vm.createContext(bridge);vm.runInContext(grab('flushAtlasLiveCounts'),bridge);
+  bridge.flushAtlasLiveCounts();
+  const valid=payloads[0];
+  const deliver=p=>m.receiveLiveSnapshot({source,data:p});
+  deliver(valid);
+  assert(m.liveCounts.get('1B1')===3&&m.liveCounts.get('1B2')===1&&!m.liveCounts.has('1B999')&&els.atlasCards.children.length===3,'Parent-to-map payload renders exactly the supported block listings');
+  assert(!valid.rows.some(r=>r.id==='ghadir'||r.id==='kuhsar'),'Special zones remain outside LIVE map scope');
+  m.receiveLiveSnapshot({source:{},data:{...valid,rows:[]}});
+  assert(m.liveCounts.get('1B1')===3,'Foreign frame cannot clear map listings');
+  deliver({...valid,counts:[['1B1',999]],rows:[...valid.rows,valid.rows[0],{id:'bad',block:'1B1',floor:99},{id:'',block:'1B1',floor:0}]});
+  assert(m.liveCounts.get('1B1')===3&&els.atlasCards.children.length===3,'Duplicate and invalid rows cannot inflate counts; contradictory count hints do not override rows');
+  const paintBefore=mapPaints;
+  deliver({...valid,status:'offline'});
+  assert(m.liveStatus==='offline'&&m.liveCounts.get('1B1')===3&&mapPaints===paintBefore,'Connection-only transition retains cards and does not repaint map');
+  deliver({type:'pff-live-counts',status:'received'});
+  assert(m.liveStatus==='unconfirmed'&&m.liveCounts.get('1B1')===3,'Incomplete payload retains existing data and cannot claim freshness');
+  m.orbit.hidden=false;m.orbitSelectLiveFloor(7);
+  assert(els.orbitCards.children.length===1&&m.orbitFloorCounts.get(7)===1,'ORBIT uses exactly the same validated rows as ATLAS');
+  deliver({...valid,rows:valid.rows.filter(r=>r.id!=='operator_2')});
+  assert(els.orbitCards.hidden&&!m.orbitFloorCounts.has(7)&&m.liveCounts.get('1B1')===2,'Deletion reconciles block count, floor count and cards together');
+  deliver({...valid,rows:[]});
+  assert(m.liveCounts.size===0&&m.orbitFloorCounts.size===0&&els.orbitCards.hidden&&els.orbitUnknown.hidden,'Explicit empty snapshot clears all indicators consistently');
+  m.liveEnabled=false;deliver(valid);
+  assert(m.liveCounts.size===0,'Late payload after LIVE off cannot repopulate map');
+
   // ORBIT performance: pause the covered map, coalesce paints and release transient buffers.
   const scheduled=new Map();let seq=0,atlasPaints=0,towerPaints=0;
   const perf={frame:0,oframe:0,atlasRenderPaused:false,orbit:{hidden:false},
