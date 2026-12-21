@@ -2777,7 +2777,7 @@ function listingCardHtml(l){
   const price = priceShown(l);
   const saved = savedListingIds.has(l.id);
   const dial = String(l.phone || '').replace(/[^0-9+]/g, '');
-  const callable = /^\\+?[0-9]{7,15}$/.test(dial);
+  const callable = /^\+?[0-9]{7,15}$/.test(dial);
   return `<div class="u-card" onclick="showDetail('${esc(l.id)}')">
       <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')">🔖</button>
       <div class="u-card-body">
