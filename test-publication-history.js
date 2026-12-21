@@ -39,7 +39,7 @@ async function main(){
   // Verify archived publication metadata adds to count without adding cards.
   const source = fs.readFileSync(__dirname + '/index.html', 'utf8');
   assert(source.includes('withPublicationHistory(buildGroup(docs), docs)'));
-  assert(source.includes('!liveIds.has(String(h.originalId))'));
+  assert(source.includes('if (liveIds.has(String(h.originalId))) return false;'));
   assert(source.includes("db.collection('listing_publications').onSnapshot"));
   assert(source.includes('const sameSource = groupSources.has(historySource)'), 'History must check source before matching');
   assert(source.includes('d.propertyId.trim().toLowerCase() === id'), 'Cross-source matching requires shared property ID');
