@@ -3564,9 +3564,15 @@ function groupListings(list){
   return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs, lookup));
 }
 
+function repetitionBadge(count){
+  const n = Math.max(1, Number(count) || 1);
+  if(n >= 7) return '<span class="dup-badge" style="color:#ef4444">پرتکرار</span>';
+  if(n >= 3) return '<span class="dup-badge" style="color:#eab308">تکرار</span>';
+  return '<span class="dup-badge" style="color:#22c55e" aria-label="تأیید">✓</span>';
+}
 function listingCardHtml(l){
   const n = l.uploadCount || 1;
-  const dupBadge = n > 1 ? `<span class="dup-badge">🔁 ${n} بار آپلود شده</span>` : '';
+  const dupBadge = repetitionBadge(n);
   const mediaBadge = (l.photoUrl || l.videoUrl)
     ? `<span class="media-badge">${l.photoUrl ? '📷' : ''}${l.videoUrl ? '🎥' : ''}</span>` : '';
   const srcs = new Set([...(Array.isArray(l.sources)?l.sources:[]), l.source === 'operator' ? 'whatsapp' : l.source].filter(Boolean));
