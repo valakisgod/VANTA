@@ -3379,7 +3379,7 @@ function mapBaleDoc(d){
   const f = fsFieldsToObj(d.fields || {});
   return {
     id: 'bale_' + d.name.split('/').pop(),
-    zone: f.zone, block: f.block, floor: f.floor, price: f.price, priceText: f.priceText,
+    zone: f.zone, block: f.block, floor: f.floor, area: f.area, rooms: f.rooms, price: f.price, priceText: f.priceText,
     phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
     createdAt: f.createdAt || new Date().toISOString(),
     source: 'bale', sources: Array.isArray(f.sources) ? f.sources : ['bale'], sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
