@@ -1456,6 +1456,8 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   <!-- ============ نقشه: مدیر می‌تونه چند مدل نقشه آپلود کنه (از پنلِ مدیریت)، کاربر بینِ
        مدل‌ها جابه‌جا می‌شه و با زوم/جابه‌جایی (مثلِ نقشه‌های گوگل‌مپ) نقشه‌خوانی می‌کنه. ============ -->
   <div id="mapPanel" class="hidden">
+    <iframe id="phase11MapFrame" title="نقشه تعاملی فاز ۱۱" sandbox="allow-scripts" style="display:block;width:100%;height:72vh;border:0;border-radius:14px;background:#21152e"></iframe>
+    <details><summary>نقشه‌های تصویری قبلی</summary>
     <div class="u-filters hidden" id="mapTypeChips"></div>
     <div id="mapEmpty" class="empty">هنوز نقشه‌ای توسط مدیر ثبت نشده.</div>
     <div class="map-viewer hidden" id="mapViewerWrap">
@@ -1470,6 +1472,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
       </div>
       <div class="map-hint">برای جابه‌جایی بکش، برای زوم چرخِ ماوس یا پینچِ دوانگشتی رو استفاده کن؛ دابل‌تپ هم زوم می‌کنه.</div>
     </div>
+    </details>
   </div>
 
   <!-- ============ نوارِ پایینِ صفحه: منوی اصلیِ برنامه ============ -->
@@ -4104,6 +4107,8 @@ function renderGhadir(){
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
 function renderMapPanel(){
+  const frame = document.getElementById("phase11MapFrame");
+  if (frame && !frame.hasAttribute("src")) frame.src = "./pardis-map-vector-v3.html";
   const chipsEl = document.getElementById('mapTypeChips');
   const emptyEl = document.getElementById('mapEmpty');
   const wrapEl = document.getElementById('mapViewerWrap');
