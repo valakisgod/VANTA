@@ -10,6 +10,16 @@ function t(name, fn) { return Promise.resolve().then(fn).then(() => { n++; conso
 const ad = (o) => Object.assign({ zone: 3, block: 12, floor: 2, price: 5200, direction: 'جنوبی' }, o);
 
 (async () => {
+  await t('VANTA canonical notification URL', () => {
+    const url = 'https://valakisgod.github.io/vanta/';
+    assert.strictEqual(push.APP_URL, url);
+    for (const payload of [
+      push.buildNewAdsPayload([ad()]),
+      push.buildAlarmPayload({id:'test'}),
+      push.buildMatchPayload([{ad:ad(),buyers:[{phone:'0912'}]}]),
+      push.buildDropPayload([ad({priceDrop:{fromText:'8',toText:'7'}})]),
+    ]) assert.strictEqual(payload.url, url);
+  });
   await t('یک آگهی: عنوانِ مفرد و خلاصه‌ی آگهی', () => {
     const p = push.buildNewAdsPayload([ad()]);
     assert.strictEqual(p.title, '🏠 آگهی جدید');
