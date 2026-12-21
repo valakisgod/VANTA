@@ -187,43 +187,44 @@ function paintOrbit(){
  const roof=outline.map(p=>project(p,15*fh));faces.push({p:roof,f:14,depth:roof.reduce((sum,v)=>sum+v[2],0)/roof.length,roof:true});
  faces.sort((a,b)=>a.depth-b.depth);
 
+ const lite=document.body.classList.contains('light');
  for(const face of faces){
  const {p,f,a,b,z}=face;const active=f===of;
  if(face.roof){
- poly(p,'#c9bfb0','#82786c');
+ poly(p,(lite?'#c3a9dc':'#a083c4'),'#79559c');
  const inset=outline.map(v=>[v[0]*.91,v[1]*.91]);
- poly(inset.map(v=>project(v,15*fh+.08)),'#a9a39a','#e4d9c8');
+ poly(inset.map(v=>project(v,15*fh+.08)),(lite?'#ac90ca':'#70538f'),'#cbb1e7');
  const roofBox=[[-1.1,-.9],[1.1,-.9],[1.1,.9],[-1.1,.9]];
  const sides=roofBox.map((v,i)=>{const q=roofBox[(i+1)%4];return [project(v,15*fh),project(q,15*fh),project(q,15*fh+.85),project(v,15*fh+.85)];});
  sides.sort((a,b)=>a.reduce((s,v)=>s+v[2],0)-b.reduce((s,v)=>s+v[2],0));
- for(const side of sides)poly(side,'#a79a87','#756b60');
- poly(roofBox.map(v=>project(v,15*fh+.85)),'#e1d5c2','#92816f');
+ for(const side of sides)poly(side,'#795a9b','#49305f');
+ poly(roofBox.map(v=>project(v,15*fh+.85)),'#bda0db','#79599d');
  continue;
  }
  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
  const light=.5+.5*Math.cos(Math.atan2(dy,dx)+angle+.8);
  const shade=(base,delta)=>'rgb('+base.map(v=>Math.max(0,Math.min(255,Math.round(v+delta)))).join(',')+')';
- const wall=active?shade([170,112,208],(light-.5)*24):shade([211,198,178],(light-.5)*50);
- poly(p,wall,active?'#e7b5ff':'#a39583');
+ const wall=active?shade([183,106,255],(light-.5)*24):shade((lite?[160,128,193]:[103,69,135]),(light-.5)*50);
+ poly(p,wall,active?'#e7b5ff':'#9471b1');
  if(len<.65)continue;
  const q=(t,out=0)=>[a[0]+dx*t+dy/len*out,a[1]+dy*t-dx/len*out];
  const rect=(u,v,lo,hi,out=0)=>[project(q(u,out),z+lo),project(q(v,out),z+lo),project(q(v,out),z+hi),project(q(u,out),z+hi)];
- poly(rect(0,1,0,.15),active?'#d7a3ff':'#b0a18d');
+ poly(rect(0,1,0,.15),active?'#d7a3ff':(lite?'#8f70af':'#51366d'));
  const count=Math.max(1,Math.min(5,Math.round(len/1.3)));
  for(let j=0;j<count;j++){
  const u=(j+.17)/count,v=(j+.83)/count,m=(u+v)/2;
  const entrance=f===0&&len>2.8&&j===Math.floor(count/2);
- poly(rect(u,v,entrance?.08:.58,2.18),active?'#e6c6ff':'#eee5d6');
- poly(rect(u+.045/count,v-.045/count,entrance?.12:.69,2.08),active?'#59416f':shade([66,82,91],(light-.5)*22));
+ poly(rect(u,v,entrance?.08:.58,2.18),active?'#e6c6ff':(lite?'#d8c2ed':'#9475b6'));
+ poly(rect(u+.045/count,v-.045/count,entrance?.12:.69,2.08),active?'#f3d9ff':shade((lite?[102,76,137]:[185,162,223]),(light-.5)*22));
  if(k>2.5){
- poly(rect(m-.018/count,m+.018/count,entrance?.12:.69,2.08),'#b6b5b0');
- poly(rect(u+.045/count,v-.045/count,1.35,1.40),'#b6b5b0');
+ poly(rect(m-.018/count,m+.018/count,entrance?.12:.69,2.08),'#77558f');
+ poly(rect(u+.045/count,v-.045/count,1.35,1.40),'#77558f');
  }
  if(!entrance&&f>0&&len>2.4&&j%2===0&&k>2.5){
  const lo=.42,hi=1.05,out=.28;
- poly([project(q(u),z+lo),project(q(v),z+lo),project(q(v,out),z+lo),project(q(u,out),z+lo)],'#c6b7a3');
- poly(rect(u,v,lo,hi,out),active?'#b988e3':'#a49d92','#e4d8c8');
- poly(rect(u,v,hi-.07,hi,out),'#e9dfd0');
+ poly([project(q(u),z+lo),project(q(v),z+lo),project(q(v,out),z+lo),project(q(u,out),z+lo)],'#9271b5');
+ poly(rect(u,v,lo,hi,out),active?'#b988e3':(lite?'#ac8bc9':'#674587'),'#b99bd6');
+ poly(rect(u,v,hi-.07,hi,out),'#c8ade4');
  }
  }
  }
