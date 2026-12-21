@@ -688,7 +688,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const selectedFloors=[],messages=[];
   const m={document:{getElementById:id=>els[id],createElement:makeEl},
     floorBox:{children:Array.from({length:15},(_,i)=>({...makeEl(),dataset:{floor:String(i)}}))},
-    orbit:{hidden:false},selected:'1B1',liveEnabled:true,atlasCardsOpen:true,orbitLiveFloor:null,
+    orbit:{hidden:false},selected:'1B1',liveEnabled:true,atlasCardsOpen:true,orbitLiveFloor:null,listingFocusRow:null,
     orbitFloorCounts:new Map(),orbitDraw(){},orbitSelect:f=>selectedFloors.push(f),
     parent:{postMessage:x=>messages.push(x)},
     liveRows:[{id:'a',block:'1B1',floor:0,price:'1',specs:'87 متر'},
@@ -782,6 +782,51 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(m.liveCounts.size===0&&m.orbitFloorCounts.size===0&&els.orbitCards.hidden&&els.orbitUnknown.hidden,'Explicit empty snapshot clears all indicators consistently');
   m.liveEnabled=false;deliver(valid);
   assert(m.liveCounts.size===0,'Late payload after LIVE off cannot repopulate map');
+
+  // A location shortcut is independent of LIVE subscription and uses the exact ID.
+  const focusMessages=[],navigation=[],alerts=[];
+  const focusParent={postMessage:p=>focusMessages.push(p)};
+  const mapFrame={contentWindow:focusParent};
+  const link={allListings:[{id:'raw-id',zone:2,block:69,floor:3,priceText:'۹ صافی',area:90},{id:'missing',zone:2},{id:'special',zone:'ghadir',block:1}],
+    userTab:'saved',atlasListingTarget:null,atlasFocusSequence:0,atlasLiveRequested:false,atlasLiveSignature:null,
+    priceShown:l=>l.priceText||'',esc:x=>String(x),alert:x=>alerts.push(x),closeDetail:()=>navigation.push('close'),
+    setUserTab:tab=>{link.userTab=tab;navigation.push(tab);},document:{body:{classList:{remove(){}}}}};
+  vm.createContext(link);
+  vm.runInContext(['listingMapTarget','listingMapPinHtml','openListingMap','sendListingMapFocus','handleListingMapResult','closeListingMap'].map(grab).join('\n'),link);
+  assert(link.listingMapPinHtml(link.allListings[0]).includes('event.stopPropagation();openListingMap(this.dataset.mapListing)')&&grab('listingCardHtml').includes('listingMapPinHtml(l)'),'All property cards use the small direct pin without opening the whole card');
+  link.openListingMap('missing');link.openListingMap('special');
+  assert(alerts.length===2&&link.userTab==='saved','Unknown blocks and unsupported projects do not open guessed locations');
+  link.openListingMap('raw-id');
+  assert(link.userTab==='map'&&link.atlasListingTarget.returnTab==='saved'&&link.atlasListingTarget.pending,'Listing shortcut enters internal map and remembers origin');
+  link.sendListingMapFocus(mapFrame);link.sendListingMapFocus(mapFrame);
+  assert(focusMessages.length===2&&focusMessages[0].row.block==='2B69'&&focusMessages[0].row.id==='raw-id'&&focusMessages[0].row.price==='۹ صافی'&&focusMessages[0].row.floor===3,'Cold/warm iframe handshake carries exact ID, zone, block, floor and original price');
+  assert(link.listingMapTarget({id:'ground',zone:1,block:1,floor:0}).floor===0&&link.listingMapTarget({id:'unknown',zone:1,block:1}).floor===null,'Ground floor and unknown remain distinct');
+  const replies=[],focusChoices=[];
+  Object.assign(m,{parent:{postMessage:p=>replies.push(p)},byId:new Map([['2B69',{id:'2B69'}]]),
+    flightGeneration:0,flightBusy:true,returnCamera:{scale:5},lastListingFocusRequest:null,listingFocusRow:null,
+    orbit:{hidden:true,classList:{remove(){}}},choose:(b,focus)=>{focusChoices.push([b.id,focus]);m.selected=b.id;m.listingFocusRow=null;},
+    releaseOrbitRender(){},resumeAtlasAfterOrbit(){}});
+  els.orbitOpen=makeEl();
+  vm.runInContext(take('receiveListingFocus'),m);
+  const event={source:m.parent,data:focusMessages[0]};
+  m.receiveListingFocus({...event,source:{}});
+  assert(focusChoices.length===0,'Foreign messages cannot change map focus');
+  m.receiveListingFocus(event);m.receiveListingFocus(event);
+  assert(focusChoices.length===1&&focusChoices[0][0]==='2B69'&&focusChoices[0][1]===true&&replies.every(r=>r.ok),'Map centers the exact building and repeated handshake does not move camera again');
+  assert(els.atlasCards.children.length===1&&els.atlasCards.children[0].children[0].textContent==='۹ صافی'&&m.liveCounts.size===0,'Focused ad visible with LIVE disabled and without inflating counts');
+  els.atlasCards.children[0].children.at(-1).onclick();
+  assert(replies.at(-1).id==='raw-id','Focused card opens original exact listing ID');
+  m.orbit.hidden=false;m.orbitSelectLiveFloor(3);
+  assert(els.orbitCards.children.length===1&&m.orbitFloorCounts.size===0,'Known floor can show focused ad without inventing LIVE counts');
+  m.receiveListingFocus({source:m.parent,data:{...event.data,request:99,row:{...event.data.row,block:'2B999'}}});
+  assert(replies.at(-1).ok===false&&focusChoices.length===1,'Unmapped block never selects a substitute building');
+  link.handleListingMapResult({request:999,ok:false});
+  assert(link.userTab==='map','Stale result cannot close current map');
+  link.handleListingMapResult({request:focusMessages[0].request,ok:true});link.sendListingMapFocus(mapFrame);
+  assert(!link.atlasListingTarget.pending&&focusMessages.length===2,'Acknowledged focus is not re-sent on routine renders');
+  link.closeListingMap();
+  assert(link.userTab==='saved'&&link.atlasListingTarget===null,'Map close returns to original listing tab');
+  m.listingFocusRow=null;
 
   // ORBIT performance: pause the covered map, coalesce paints and release transient buffers.
   const scheduled=new Map();let seq=0,atlasPaints=0,towerPaints=0;
