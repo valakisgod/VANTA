@@ -1377,7 +1377,7 @@ body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;ou
     <div id="manualBlockWrap" class="manual-block-stage">
       <div class="manual-block-card">
         <div class="manual-block-head">
-          <div class="manual-block-heading"><strong>انتخاب بلوک</strong><small>بلوک مورد نظر را انتخاب کنید</small></div>
+          <div class="manual-block-heading"><strong>انتخاب بلوک</strong><small>برای دیدن فایل‌ها روی بلوک بزنید</small></div>
           <div class="manual-selected-zone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg><strong id="manualBlockTitle">زون ۱</strong></div>
         </div>
         <div class="manual-selection-legend">
@@ -1389,10 +1389,6 @@ body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;ou
         <button type="button" class="manual-expand-blocks" id="manualExpandBlocks" onclick="toggleManualAllBlocks()">
           <span>نمایش همه بلوک‌ها</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-      </div>
-      <div class="manual-action-row">
-        <button type="button" class="manual-main-action" id="manualShowFiles" onclick="showManualFiles()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>نمایش فایل‌ها</span></button>
-        <button type="button" class="manual-reset-action" onclick="resetManualSelection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>پاکسازی انتخاب</span></button>
       </div>
     </div>
     <div id="manualResultsWrap" class="manual-results-stage hidden">
@@ -2894,25 +2890,17 @@ function selectManualZone(z){
   renderManual();
 }
 function selectManualBlock(b){
-  manualBlock = Number(b);
-  manualResultsVisible = false; // Selecting a block must NOT open files immediately.
+  const block=Number(b);
+  if(!Number.isInteger(block)||block<1||block>MANUAL_BLOCK_COUNT)return;
+  manualBlock=block;
+  manualResultsVisible=true;
   renderManual();
+  const results=document.getElementById('manualResultsWrap');
+  if(results&&typeof results.scrollIntoView==='function')results.scrollIntoView({block:'start',behavior:'instant'});
 }
 function toggleManualAllBlocks(){
-  if (manualBlock !== null && manualBlock > 40 && manualShowAllBlocks) return;
   manualShowAllBlocks = !manualShowAllBlocks;
-  renderManual();
-}
-function resetManualSelection(){
-  manualZone = 1;
-  manualBlock = null;
-  manualShowAllBlocks = false;
-  manualResultsVisible = false;
-  renderManual();
-}
-function showManualFiles(){
-  if (manualBlock === null) return;
-  manualResultsVisible = true;
+  if(!manualShowAllBlocks&&manualBlock>MANUAL_PREVIEW_BLOCK_COUNT)manualBlock=null;
   renderManual();
 }
 function manualBack(){
@@ -2926,7 +2914,7 @@ const MANUAL_BLOCK_COUNT = 140;
 const MANUAL_PREVIEW_BLOCK_COUNT = 40;
 
 // Index grouped listings once per dataset, not every time the user taps a
-// numbered block. This also keeps cards out of the DOM until "show files".
+// numbered block. Cards are rendered only after tapping a block.
 let manualIndexCache = null;
 function getManualIndex(){
   const grouped = getListingView().grouped;
@@ -3030,12 +3018,7 @@ function renderManual(){
       more.classList.toggle('expanded',manualShowAllBlocks);
       more.querySelector('span').textContent = manualShowAllBlocks ? 'نمایش بلوک‌های کمتر' : 'نمایش همه بلوک‌ها';
       more.setAttribute('aria-expanded',String(manualShowAllBlocks));
-      more.disabled = manualShowAllBlocks && manualBlock !== null && manualBlock > MANUAL_PREVIEW_BLOCK_COUNT;
-    }
-    const show = document.getElementById('manualShowFiles');
-    if (show){
-      show.disabled = manualBlock === null;
-      show.setAttribute('aria-label',manualBlock === null ? 'ابتدا یک بلوک انتخاب کنید' : 'نمایش '+fa(count)+' فایل بلوک '+fa(manualBlock));
+      more.disabled = false;
     }
     return;
   }
