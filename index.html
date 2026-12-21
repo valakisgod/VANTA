@@ -1490,6 +1490,7 @@ function showMoreSaved(){
   renderSaved();
 }
 function renderSaved(){
+  if (userTab !== 'saved') return;
   const list = document.getElementById('savedList');
   if (!list) return;
   const savedListings = allListings.filter(l => savedListingIds.has(l.id) && !l.archived);
@@ -2148,6 +2149,7 @@ function manualBack(){
 const MANUAL_BLOCK_COUNT = 140;
 
 function renderManual(){
+  if (userTab !== 'manual') return;
   const zoneGridEl = document.getElementById('manualZoneGrid');
   const blockWrapEl = document.getElementById('manualBlockWrap');
   const resultsWrapEl = document.getElementById('manualResultsWrap');
@@ -3100,6 +3102,7 @@ function showMoreBuyers(){
   renderBuyers();
 }
 function renderBuyers(){
+  if (userTab !== 'buyers') return;
   const list = document.getElementById('buyersList');
   if (!list) return;
   const sorted = [...allBuyers].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
@@ -3260,6 +3263,7 @@ function onGhadirSearchInput(value){
 // یکی باشه (قوانینِ تکراری/ذخیره/حذفِ خودکار و... چون روی خودِ l.archived و l.createdAt کار
 // می‌کنن، عیناً این‌جا هم حفظ می‌شن). کوهسار و غدیر همیشه جدا از هم نشون داده می‌شن، هیچ‌وقت قاطی.
 function renderGhadir(){
+  if (userTab !== 'ghadir') return;
   const listEl = document.getElementById('ghadirList');
   if (!listEl) return;
   const visible = getListingView().grouped.filter(l => l.zone === ghadirAreaFilter && matchesGhadirSearch(l) && inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l));
@@ -3992,6 +3996,7 @@ function goExploreNewest(){
 }
 
 function renderToday(){
+  if (userTab !== 'today') return;
   const box = document.getElementById('todayBody');
   if (!box) return;
   const S = buildTodaySummary({ listings: allListings, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
