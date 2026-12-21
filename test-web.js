@@ -393,15 +393,16 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 {
   const area=html.slice(html.indexOf('<div id="manualPanel"'),html.indexOf('<div id="buyersPanel"'));
   for(const id of ['manualStepZone','manualStepBlock','manualStepFiles','manualBlockTitle','manualResultsTitle',
-    'manualBlockGrid','manualZoneGrid','manualShowFiles','manualExpandBlocks',
-    'manualSummaryZone','manualSummaryBlock','manualSummaryCount']){
+    'manualBlockGrid','manualZoneGrid','manualExpandBlocks']){
     assert(area.includes('id="' + id + '"'),'مراحل و نشانگرهای انتخاب دستی: '+id);
   }
   assert(area.includes('class="manual-v2"') || area.includes('hidden manual-v2"'),
     'طراحی جدید انتخاب دستی فعال باشد');
   assert(area.includes('انتخاب منطقه و بلوک') && area.includes('فاز ۱۱ پردیس') &&
-    area.includes('نمایش همه بلوک‌ها') && area.includes('پاکسازی انتخاب'),
-    'متن‌های مرجع انتخاب دستی و دکمه‌های واقعی وجود داشته باشند');
+    area.includes('نمایش همه بلوک‌ها') && !area.includes('پاکسازی انتخاب') && !area.includes('id="manualShowFiles"') && !area.includes('class="manual-action-row"'),
+    'دکمه‌های اضافی حذف شوند و نمایش همه بلوک‌ها باقی بماند');
+  assert(!area.includes('class="manual-summary"')&&!area.includes('manualSummary'),'پنل خلاصه پایین حذف شود');
+  assert(area.includes('class="manual-legend-dot no-listings"')&&!area.includes('class="manual-legend-dot empty"')&&html.includes('flex:0 0 8px;padding:0;margin:0'),'نقطه بدون فایل مستقل از استایل empty و گرد بماند');
   assert(html.includes('MANUAL_PREVIEW_BLOCK_COUNT = 40') && html.includes('MANUAL_BLOCK_COUNT = 140'),
     'ابتدا ۴۰ بلوک نمایش داده شود و همه ۱۴۰ بلوک در دسترس باشند');
   assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
@@ -434,8 +435,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   };
   vm.createContext(ctx);
   vm.runInContext('const MANUAL_BLOCK_COUNT=140;const MANUAL_PREVIEW_BLOCK_COUNT=40;let manualIndexCache=null;\n' +
-    ['selectManualZone','selectManualBlock','toggleManualAllBlocks','resetManualSelection',
-      'showManualFiles','manualBack','getManualIndex','renderManual'].map(grab).join('\n'),ctx);
+    ['selectManualZone','selectManualBlock','toggleManualAllBlocks','manualBack','getManualIndex','renderManual'].map(grab).join('\n'),ctx);
 
   const grid = get('manualBlockGrid');
   let gridBuilds=0,gridHTML='';
@@ -444,46 +444,54 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     set(v){gridHTML=v;gridBuilds++;}
   });
   ctx.renderManual();
-  assert(get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
-    get('manualZoneGrid').innerHTML.includes('selectManualZone(5)'),
-    'دکمه‌های همه و زون‌های ۱ تا ۵ قابل استفاده باشند');
+  assert(!get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
+    [1,2,3,4,5].every(z=>get('manualZoneGrid').innerHTML.includes('selectManualZone('+z+')')) &&
+    (get('manualZoneGrid').innerHTML.match(/<button/g)||[]).length===5,
+    'فقط پنج زون انتخاب دستی نمایش داده شوند');
   assert(get('manualBlockGrid').innerHTML.includes('selectManualBlock(40)') &&
     !get('manualBlockGrid').innerHTML.includes('selectManualBlock(41)'),
     'نمای اولیه انتخاب بلوک کوتاه بماند');
-  assert(get('manualShowFiles').disabled,
-    'پیش از انتخاب بلوک دکمه نمایش فایل‌ها غیرفعال باشد');
+  assert(!ctx.manualResultsVisible && !get('manualBlockWrap').classList.contains('hidden'),
+    'پیش از انتخاب بلوک فقط شبکه بلوک‌ها دیده شود');
 
   ctx.selectManualBlock(23);
   assert(gridBuilds===1,
-    'انتخاب بلوک فقط حالت دکمه را عوض کند، نه اینکه تمام ۴۰ دکمه را بازسازی کند');
-  assert(ctx.manualBlock===23 && !ctx.manualResultsVisible &&
-    get('manualBlockWrap').classList.contains('hidden')===false,
-    'انتخاب بلوک صرفاً آن را هایلایت کند و خودکار وارد فایل‌ها نشود');
-  assert(!get('manualShowFiles').disabled && get('manualSummaryCount').textContent==='۱',
+    'لمس بلوک بدون بازسازی شبکه مستقیماً فایل‌ها را باز کند');
+  assert(ctx.manualBlock===23 && ctx.manualResultsVisible &&
+    get('manualBlockWrap').classList.contains('hidden') && !get('manualResultsWrap').classList.contains('hidden'),
+    'لمس بلوک مستقیماً لیست فایل‌ها را باز کند');
+  assert(get('manualResultsCount').textContent==='۱ فایل',
     'تعداد واقعی فایل‌های بلوک انتخابی نمایش داده شود');
-  ctx.showManualFiles();
   assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('z1b23') &&
     !get('manualList').innerHTML.includes('z3b23'),
-    'دکمه نمایش فایل‌ها فقط فایل‌های همان زون و بلوک را نشان دهد');
+    'لمس مستقیم فقط فایل‌های همان زون و بلوک را نشان دهد');
   ctx.manualBack();
   assert(gridBuilds===1,
     'بازگشت از لیست فایل‌ها بدون بازسازی گرید قبلی انجام شود');
   assert(!ctx.manualResultsVisible && ctx.manualBlock===23,
     'بازگشت از فایل‌ها انتخاب بلوک را حفظ کند');
   ctx.selectManualZone(null);
-  ctx.selectManualBlock(23);
-  ctx.showManualFiles();
-  assert(get('manualList').innerHTML.includes('z3b23'),
-    'انتخاب همه زون‌ها فایل‌های هم‌بلوک را از زون‌های مختلف نشان دهد');
+  assert(ctx.manualZone===1,'گزینه همه یا زون نامعتبر پذیرفته نشود');
+  ctx.selectManualZone(3);ctx.selectManualBlock(23);
+  assert(get('manualList').innerHTML.includes('z3b23')&&!get('manualList').innerHTML.includes('z1b23'),
+    'فقط فایل‌های زون انتخاب‌شده نمایش داده شوند');
   ctx.manualBack();
-  ctx.resetManualSelection();
+  ctx.selectManualZone(1);
   ctx.toggleManualAllBlocks();
   assert(get('manualBlockGrid').innerHTML.includes('selectManualBlock(140)'),
     'دکمه نمایش همه بلوک‌ها تا بلوک ۱۴۰ را باز کند');
   ctx.selectManualBlock(70);
-  assert(get('manualShowFiles').disabled===false &&
-    get('manualSummaryBlock').textContent==='۷۰',
-    'بلوک‌های بزرگ‌تر از ۴۰ نیز قابل انتخاب و نمایش باشند');
+  assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('z1b70') &&
+    get('manualResultsTitle').textContent==='زون ۱ · بلوک ۷۰',
+    'بلوک‌های بزرگ‌تر از ۴۰ نیز مستقیم باز شوند');
+  ctx.manualBack();
+  assert(ctx.manualShowAllBlocks && !ctx.manualResultsVisible,'بازگشت حالت گسترش شبکه را حفظ کند');
+  ctx.toggleManualAllBlocks();
+  assert(!ctx.manualShowAllBlocks && ctx.manualBlock===null,'بستن شبکه گسترده انتخاب پنهان را پاک کند');
+  ctx.selectManualBlock(2);
+  assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('فایلی برای این بلوک'),'بلوک خالی هم مستقیم پیام بدون فایل نشان دهد');
+  ctx.manualBack();ctx.selectManualBlock(141);
+  assert(!ctx.manualResultsVisible,'بلوک نامعتبر باز نشود');
 }
 // Buyer cards retain detail click and use the same heart save affordance.
 {
