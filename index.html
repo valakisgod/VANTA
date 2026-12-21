@@ -1049,6 +1049,8 @@ try {
   body.show-user .neon-dock .dock-item svg,
   body.show-user .neon-dock .dock-item span{pointer-events:none;}
   body.show-user .neon-dock .dock-item.on{text-shadow:none;background:rgba(129,40,181,.21);}
+  body.show-user .neon-dock .dock-item:active{background:rgba(129,40,181,.38);color:#eaa3ff;transition:none;}
+  body.show-user .neon-dock .dock-item{touch-action:manipulation;transition:none;}
   body.show-user .neon-dock .dock-item.on svg{filter:none;}
   #manualPanel .manual-zone-chips button{min-height:44px;touch-action:manipulation;}
   #manualPanel .manual-expand-blocks{min-height:44px;touch-action:manipulation;}
@@ -2019,7 +2021,7 @@ const MAP_MIN_SCALE = 1, MAP_MAX_SCALE = 6;
 // Rapid taps cancel stale work, so an old screen cannot steal the next tap.
 let navRenderGeneration = 0;
 let navRenderPending = false;
-function selectNavTab(tab){ setUserTab(tab, true); }
+function selectNavTab(tab){ if (tab === userTab) return; setUserTab(tab, true); }
 function renderActiveTab(tab){
   if (tab === 'explore') render();
   else if (tab === 'today') renderToday();
@@ -2047,8 +2049,8 @@ function setUserTab(tab, deferHeavyRender = false){
   document.getElementById('mapPanel').classList.toggle('hidden', tab !== 'map');
 
   navRenderPending = false;
-  // Explorer was responsive already. Keep its rendering behavior unchanged.
-  if (!deferHeavyRender || tab === 'explore'){
+  // Paint navigation feedback before rendering any destination, including Explorer.
+  if (!deferHeavyRender){
     renderActiveTab(tab);
     return;
   }
@@ -4248,7 +4250,7 @@ function tickClock(){
   const now = new Date(), minuteKey = Math.floor(now.getTime() / 60000);
   if (!document.hidden){
     const time = document.getElementById('clockTime');
-    if (time) time.textContent = PFF_TIME_FORMATTER.format(now);
+    if (time){ const next = PFF_TIME_FORMATTER.format(now); if (time.textContent !== next) time.textContent = next; }
     // The date changes only on midnight; refreshing per minute is sufficient.
     if (minuteKey !== pffClockDateMinute){
       const date = document.getElementById('clockDate');
