@@ -665,6 +665,16 @@
   .buyer-detail-title{display:flex;gap:9px;align-items:center;color:#e8bcff;font-size:1.05rem}
   .buyer-detail-title span{font-size:1.5rem}
   .buyer-detail-head{border-color:#9549c4!important}
+  /* Static inline skyline replaces the heavy animated owl scene. */
+  .skyline-brand{display:flex;flex-direction:column;align-items:center;gap:0;
+    margin:2px auto 8px;max-width:320px;pointer-events:none}
+  .skyline-brand svg{width:min(78vw,270px);height:auto;max-height:88px;
+    filter:drop-shadow(0 0 8px rgba(177,70,247,.35))}
+  .skyline-caption{font:700 .61rem system-ui,sans-serif;letter-spacing:2px;
+    color:#d5a0f4;margin-top:-3px}
+  .u-top .clock-widget{margin:0 auto 8px}
+  .u-top-row h1{font-size:1.04rem}
+  @media(max-width:360px){.skyline-brand svg{width:205px}.skyline-caption{font-size:.53rem}}
 </style>
 </head>
 <body class="show-user">
@@ -674,107 +684,27 @@
 <!-- ============ USER (mobile) ============ -->
 <div id="userView" class="hidden">
   <div class="u-top">
-    <div class="roof-scene" aria-hidden="true">
-      <svg viewBox="0 -28 220 138" preserveAspectRatio="xMidYMax meet">
+    <div class="skyline-brand" aria-label="نماد برج‌های پردیس">
+      <svg viewBox="0 0 320 96" role="img" aria-label="برج‌های بنفش پردیس" focusable="false">
         <defs>
-          <linearGradient id="shelfWood" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#6b4226"/>
-            <stop offset="100%" stop-color="#3a2314"/>
+          <linearGradient id="skylineFill" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#6e2aa5"/><stop offset="1" stop-color="#251137"/>
           </linearGradient>
-          <linearGradient id="shelfBoardGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#2a1810"/>
-            <stop offset="100%" stop-color="#1a0f08"/>
-          </linearGradient>
-          <radialGradient id="windowSkyDay" cx="40%" cy="30%" r="80%">
-            <stop offset="0%" stop-color="#cdeaf9"/>
-            <stop offset="55%" stop-color="#8fcbf0"/>
-            <stop offset="100%" stop-color="#5a9fdc"/>
-          </radialGradient>
-          <radialGradient id="windowSkyNight" cx="40%" cy="35%" r="75%">
-            <stop offset="0%" stop-color="#2a2f5e"/>
-            <stop offset="55%" stop-color="#171a3d"/>
-            <stop offset="100%" stop-color="#0a0b22"/>
-          </radialGradient>
-          <radialGradient id="windowGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stop-color="#fff" stop-opacity=".16"/>
-            <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
-          </radialGradient>
         </defs>
-
-        <g class="roof-float">
-          <!-- قابِ چوبیِ کتابخانه، دور تا دورِ پنجره -->
-          <rect x="3" y="2" width="214" height="62" rx="7" fill="url(#shelfWood)" stroke="#2a1810" stroke-width="2"/>
-          <rect x="4" y="23" width="212" height="3" fill="url(#shelfBoardGrad)"/>
-          <rect x="4" y="44" width="212" height="3" fill="url(#shelfBoardGrad)"/>
-          <!-- قفسه‌های کتاب، سمت چپ و راستِ پنجره (خودِ کتاب‌ها با جاوااسکریپت ساخته می‌شن) -->
-          <g id="shelfBooksLeftTop"></g>
-          <g id="shelfBooksLeftMid"></g>
-          <g id="shelfBooksLeftBot"></g>
-          <g id="shelfBooksRightTop"></g>
-          <g id="shelfBooksRightMid"></g>
-          <g id="shelfBooksRightBot"></g>
-          <!-- نقشه‌ی تاخورده، تکیه‌داده به کتاب‌های قفسه‌ی پایین -->
-          <g transform="translate(146,46)">
-            <rect x="0" y="0" width="16" height="15" rx="1.4" fill="#ecdfba" stroke="#6b4226" stroke-width="1"/>
-            <path d="M3,2 L7,13 M7,2 L3,13 M11,1.5 L11,13.5" stroke="#a9754c" stroke-width=".7" fill="none" opacity=".85"/>
-            <path d="M0,5 Q8,2 16,5" stroke="#8f5f36" stroke-width=".6" fill="none" opacity=".6"/>
-            <path d="M1.5,15 L1.5,17.5 M14.5,15 L14.5,17.5" stroke="#b0503f" stroke-width="1.3"/>
-          </g>
-          <!-- چراغ مطالعه؛ نخش رو که می‌کشی (کلیک/لمس) روشن‌خاموش می‌شه و مودِ برنامه عوض می‌شه -->
-          <g id="lampGroup" class="lamp-off">
-            <line x1="192" y1="2" x2="192" y2="-14" stroke="#2a1810" stroke-width="2"/>
-            <path d="M181,-14 L203,-14 L197,-25 L187,-25 Z" fill="#c79a5b" stroke="#2a1810" stroke-width="1"/>
-            <ellipse class="lamp-glow" cx="192" cy="-10" rx="14" ry="10" fill="#ffe8a3"/>
-            <circle class="lamp-bulb" cx="192" cy="-11" r="2.6"/>
-            <g class="lamp-pull" onclick="toggleLamp()">
-              <rect x="186" y="-16" width="12" height="22" fill="transparent"/>
-              <g class="lamp-pull-rod">
-                <line x1="192" y1="-9" x2="192" y2="5" stroke="#8a6a3a" stroke-width="1.1"/>
-                <circle cx="192" cy="7" r="2.4" fill="#c79a5b" stroke="#2a1810" stroke-width=".8"/>
-              </g>
-            </g>
-          </g>
-
-          <g>
-            <circle cx="110" cy="46" r="27" fill="url(#windowSkyDay)" stroke="#caa15a" stroke-width="3.5"/>
-            <circle class="window-sky-night" cx="110" cy="46" r="27" fill="url(#windowSkyNight)"/>
-            <circle cx="110" cy="46" r="27" fill="url(#windowGlow)"/>
-            <circle class="roof-sun" cx="123" cy="34" r="5.5" fill="#ffd977"/>
-            <g class="roof-stars" fill="#fff6d8">
-              <circle class="twinkle d1" cx="98" cy="33" r="1.3"/>
-              <circle class="twinkle d2" cx="121" cy="29" r="1.1"/>
-              <circle class="twinkle d3" cx="126" cy="46" r="1.4"/>
-              <circle class="twinkle d4" cx="95" cy="53" r="1"/>
-              <circle class="twinkle d5" cx="112" cy="58" r="1.2"/>
-              <circle class="twinkle d1" cx="103" cy="44" r=".8"/>
-            </g>
-          </g>
-
-          <g class="roof-owl" transform="translate(110,70)">
-            <ellipse cx="0" cy="2" rx="17" ry="4" fill="#000" opacity=".18"/>
-            <ellipse cx="-8" cy="-9" rx="5.5" ry="7" fill="#9c6b3e" transform="rotate(-18 -8 -9)"/>
-            <ellipse cx="8" cy="-9" rx="5.5" ry="7" fill="#9c6b3e" transform="rotate(18 8 -9)"/>
-            <ellipse cx="0" cy="-10" rx="15" ry="14" fill="#c08a4e"/>
-            <path d="M -8,-24 -5,-16 -11,-17 Z" fill="#9c6b3e"/>
-            <path d="M 8,-24 11,-17 5,-16 Z" fill="#9c6b3e"/>
-            <ellipse cx="0" cy="-6" rx="7" ry="8" fill="#f1e2c4"/>
-            <circle cx="-6.5" cy="-13" r="6" fill="#fff"/>
-            <circle cx="6.5" cy="-13" r="6" fill="#fff"/>
-            <circle class="owl-pupil" cx="-6.5" cy="-13" r="2.6" fill="#2a1b10"/>
-            <circle class="owl-pupil" cx="6.5" cy="-13" r="2.6" fill="#2a1b10"/>
-            <circle cx="-7.8" cy="-14.8" r="1" fill="#fff" opacity=".85"/>
-            <circle cx="5.2" cy="-14.8" r="1" fill="#fff" opacity=".85"/>
-            <g class="owl-glasses" fill="none" stroke="#2a1b10" stroke-width="1.7" stroke-linecap="round">
-              <circle cx="-6.5" cy="-13" r="8"/>
-              <circle cx="6.5" cy="-13" r="8"/>
-              <line x1="1.5" y1="-13" x2="-1.5" y2="-13"/>
-              <line x1="-14.5" y1="-14" x2="-17" y2="-12"/>
-              <line x1="14.5" y1="-14" x2="17" y2="-12"/>
-            </g>
-            <path d="M -2,-6 L 2,-6 L 0,-3 Z" fill="#e0932f"/>
-          </g>
+        <path d="M12 85H308" stroke="#a857e5" stroke-width="2" opacity=".8"/>
+        <g fill="url(#skylineFill)" stroke="#b65bf4" stroke-width="1.5">
+          <path d="M29 85V41H50V30H72V85Z"/>
+          <path d="M79 85V24H94V15H113V24H127V85Z"/>
+          <path d="M135 85V43H153V35H171V85Z"/>
+          <path d="M179 85V26H195V13H214V26H232V85Z"/>
+          <path d="M241 85V46H258V35H281V85Z"/>
         </g>
+        <g fill="#e2a8ff" opacity=".85">
+          <path d="M40 49h6v7h-6zm14 0h6v7h-6zm-14 17h6v7h-6zm14 0h6v7h-6zM91 33h6v7h-6zm17 0h6v7h-6zM91 49h6v7h-6zm17 0h6v7h-6zM91 65h6v7h-6zm17 0h6v7h-6zM144 51h6v7h-6zm14 0h6v7h-6zM190 34h6v7h-6zm18 0h6v7h-6zM190 51h6v7h-6zm18 0h6v7h-6zM190 68h6v7h-6zm18 0h6v7h-6zM252 52h6v7h-6zm15 0h6v7h-6z"/>
+        </g>
+        <path d="M145 18L160 5l15 13" fill="none" stroke="#d891ff" stroke-width="2" opacity=".8"/>
       </svg>
+      <span class="skyline-caption">PARDIS · FILE FINDER</span>
     </div>
     <div class="clock-widget">
       <div class="clock-digital" id="clockTime" dir="ltr">--:--:--</div>
