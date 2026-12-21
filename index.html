@@ -2792,7 +2792,18 @@ function closeDetail(){ document.getElementById('detailModal').classList.add('hi
 
 // Admin review is deliberately manual; the second event must be inspected.
 let propertyReviewFirstId = null, propertyReviewCandidate = null;
-const PROPERTY_LINK_API_BASE = ''; // Set to the deployed trusted bot server origin, not Firebase Hosting.
+// Set by deployment before the app loads; never hardcode a guessed server URL.
+// Example: window.PARDIS_ADMIN_API_ORIGIN = 'https://trusted-api.example';
+function propertyLinkApiOrigin(){
+  const raw=window.PARDIS_ADMIN_API_ORIGIN;
+  if(typeof raw!=='string' || !raw.trim())return '';
+  try{
+    const url=new URL(raw.trim());
+    if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash ||
+       url.pathname!=='/' || url.origin!==raw.trim().replace(/\\/$/,''))return '';
+    return url.origin;
+  }catch(_){return '';}
+}
 function propertyReviewSummary(d){
   return ['منبع: '+(d.source||'نامشخص'),'زون: '+(d.zone??'—'),'بلوک: '+(d.block??'—'),
     'طبقه: '+(d.floor??'—'),'متراژ: '+(d.area??'—'),'اتاق: '+(d.rooms??'—'),
@@ -2844,12 +2855,13 @@ async function submitPropertyReview(){
   }
   const propertyId=document.getElementById('propertyReviewId').value.trim();
   if(!/^[a-z0-9][a-z0-9_-]{7,127}$/i.test(propertyId)){status.textContent='شناسه ملک معتبر نیست.';return;}
-  if(!PROPERTY_LINK_API_BASE){status.textContent='آدرس سرور تأیید ملک هنوز تنظیم نشده؛ هیچ تغییری ثبت نشد.';return;}
+  const apiOrigin=propertyLinkApiOrigin();
+  if(!apiOrigin){status.textContent='آدرس HTTPS معتبر سرور تأیید ملک هنوز تنظیم نشده؛ هیچ تغییری ثبت نشد.';return;}
   button.disabled=true;
   try{
     const token=await backend.auth.getIdToken();
     if(!token)throw Error('ورود مدیر لازم است');
-    const response=await fetch(PROPERTY_LINK_API_BASE.replace(/\/$/,'')+'/api/admin/property-links',{
+    const response=await fetch(apiOrigin+'/api/admin/property-links',{
       method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
       body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId}),
     });
