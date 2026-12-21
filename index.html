@@ -1240,7 +1240,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   body.show-user .today-shortcuts button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   body.show-user .today-shortcuts button:active{background:var(--brass-600);color:#fff;}
 </style>
-</head>
+<style>body.pff-orbit-full{overflow:hidden!important}body.pff-orbit-full #phase11MapFrame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;border-radius:0!important;z-index:2147483646!important}</style></head>
 <body class="show-user">
 
 <div id="notReady" class="notice">در حال اتصال به دیتابیس زنده…</div>
@@ -4106,6 +4106,11 @@ function renderGhadir(){
 
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
+window.addEventListener('message',e=>{
+ const frame=document.getElementById('phase11MapFrame');
+ if(!frame||e.source!==frame.contentWindow||e.data?.type!=='pff-orbit'||typeof e.data.active!=='boolean')return;
+ document.body.classList.toggle('pff-orbit-full',e.data.active);
+});
 function renderMapPanel(){
   const frame = document.getElementById("phase11MapFrame");
   if (frame && !frame.hasAttribute("src")) frame.src = "./pardis-map-vector-v3.html";
