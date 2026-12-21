@@ -361,5 +361,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
       'آمار واقعی امروز نمایش داده شود: '+key);
   }
 }
+// Manual selection retains the original real-listing result flow.
+{
+  for(const id of ['manualStepZone','manualStepBlock','manualStepFiles','manualBlockTitle','manualResultsTitle']){
+    assert(html.includes('id="' + id + '"'),'مراحل انتخاب دستی: '+id);
+  }
+  assert(html.includes("items.map(listingCardHtml).join('')"),
+    'فایل‌های انتخاب دستی از کارت مشترک استفاده کنند');
+  assert(html.includes("selectManualBlock(${b})"),
+    'دکمه‌های بلوک انتخاب واقعی را حفظ کنند');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
