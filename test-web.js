@@ -318,5 +318,12 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('event.stopPropagation();toggleSaveListing('),
     'دکمه ذخیره کلیک کارت را فعال نکند');
 }
+// Five-tab mobile navigation keeps the real Today dashboard accessible.
+{
+  assert(html.includes('id="bnHome" onclick="selectNavTab(\'today\')"'),
+    'دکمه خانه به صفحه امروز متصل باشد');
+  assert(html.includes("document.getElementById('bnHome').classList.toggle('on', tab==='today')"),
+    'وضعیت فعال دکمه خانه با صفحه امروز هماهنگ باشد');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
