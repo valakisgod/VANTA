@@ -968,21 +968,58 @@ try {
     <div class="u-list" id="uList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
-  <div id="manualPanel" class="hidden">
-    <div class="manual-intro"><span aria-hidden="true">▦</span><div><strong>انتخاب دستی فایل</strong><small>ابتدا زون و سپس بلوک را انتخاب کنید</small></div></div>
-    <div class="manual-steps" aria-label="مراحل انتخاب"><span id="manualStepZone" class="active">۱ · زون</span><span id="manualStepBlock">۲ · بلوک</span><span id="manualStepFiles">۳ · فایل‌ها</span></div>
-    <div id="manualZoneGrid" class="manual-grid"></div>
-    <div id="manualBlockWrap" class="hidden">
-      <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
-      <div class="manual-selection-title" id="manualBlockTitle"></div>
-      <div class="manual-selection-legend"><span>● دارای فایل</span><span>○ بدون فایل</span></div>
-      <div class="manual-grid small" id="manualBlockGrid"></div>
+  <div id="manualPanel" class="hidden manual-v2">
+    <div class="manual-page-title" aria-label="انتخاب دستی پردیس فایل">
+      <div><strong>انتخاب دستی</strong><small>پردیس فایل</small></div>
+      <span class="manual-title-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg></span>
     </div>
-    <div id="manualResultsWrap" class="hidden">
-      <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
-      <div class="manual-selection-title" id="manualResultsTitle"></div>
+    <div class="manual-toolbar">
+      <div class="manual-context-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 2.4 2 .8 2.3-1.1 2 3.5-1.8 1.8.1 2.3 1.7 1.8-2 3.5-2.3-1.1-2 .8L14 21h-4l-.8-2.4-2-.8-2.3 1.1-2-3.5 1.8-1.8-.1-2.3-1.7-1.8 2-3.5 2.3 1.1 2-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg><div><strong>انتخاب منطقه و بلوک</strong><small>به صورت دستی</small></div></div>
+      <div class="manual-project-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V6l9-4 9 4v15M2 21h20M8 10h8m-8 4h8m-7 7v-4h6v4"/></svg><span>فاز ۱۱ پردیس</span></div>
+    </div>
+    <div class="manual-stepper" aria-label="مراحل انتخاب دستی">
+      <div id="manualStepZone" class="manual-step active"><span class="manual-step-circle">۱</span><span>انتخاب زون</span></div>
+      <div class="manual-step-connector" aria-hidden="true"></div>
+      <div id="manualStepBlock" class="manual-step"><span class="manual-step-circle">۲</span><span>انتخاب بلوک</span></div>
+      <div class="manual-step-connector" aria-hidden="true"></div>
+      <div id="manualStepFiles" class="manual-step"><span class="manual-step-circle">۳</span><span>نمایش فایل‌ها</span></div>
+    </div>
+    <div class="manual-zone-shell">
+      <div id="manualZoneGrid" class="manual-zone-chips" role="group" aria-label="انتخاب زون"></div>
+    </div>
+    <div id="manualBlockWrap" class="manual-block-stage">
+      <div class="manual-block-card">
+        <div class="manual-block-head">
+          <div class="manual-block-heading"><strong>انتخاب بلوک</strong><small>بلوک مورد نظر را انتخاب کنید</small></div>
+          <div class="manual-selected-zone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg><strong id="manualBlockTitle">زون ۱</strong></div>
+        </div>
+        <div class="manual-selection-legend">
+          <span><i class="manual-legend-dot has" aria-hidden="true"></i> دارای فایل</span>
+          <span><i class="manual-legend-dot empty" aria-hidden="true"></i> بدون فایل</span>
+          <span><i class="manual-legend-dot chosen" aria-hidden="true"></i> انتخاب‌شده</span>
+        </div>
+        <div class="manual-grid small" id="manualBlockGrid" role="group" aria-label="انتخاب بلوک از ۱ تا ۱۴۰"></div>
+        <button type="button" class="manual-expand-blocks" id="manualExpandBlocks" onclick="toggleManualAllBlocks()">
+          <span>نمایش همه بلوک‌ها</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="manual-action-row">
+        <button type="button" class="manual-main-action" id="manualShowFiles" onclick="showManualFiles()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>نمایش فایل‌ها</span></button>
+        <button type="button" class="manual-reset-action" onclick="resetManualSelection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>پاکسازی انتخاب</span></button>
+      </div>
+    </div>
+    <div id="manualResultsWrap" class="manual-results-stage hidden">
+      <div class="manual-results-heading">
+        <div><strong id="manualResultsTitle">فایل‌های انتخاب‌شده</strong><small id="manualResultsCount">۰ فایل</small></div>
+        <button class="manual-back-button" type="button" onclick="manualBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>بازگشت به بلوک‌ها</span></button>
+      </div>
       <div class="u-filters tag-filters" id="manualTagFilters"></div>
       <div class="u-list" id="manualList"></div>
+    </div>
+    <div class="manual-summary" aria-live="polite">
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 2.4 2 .8 2.3-1.1 2 3.5-1.8 1.8.1 2.3 1.7 1.8-2 3.5-2.3-1.1-2 .8L14 21h-4l-.8-2.4-2-.8-2.3 1.1-2-3.5 1.8-1.8-.1-2.3-1.7-1.8 2-3.5 2.3 1.1 2-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg> زون فعال</span><strong id="manualSummaryZone">زون ۱</strong></div>
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg> بلوک انتخابی</span><strong id="manualSummaryBlock">—</strong></div>
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> تعداد فایل</span><strong class="manual-summary-count" id="manualSummaryCount">۰</strong></div>
     </div>
   </div>
 
