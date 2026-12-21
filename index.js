@@ -8,6 +8,7 @@
 const admin = require('firebase-admin');
 const { extractAds, dedupKey } = require('./ads-parser');
 const { validateOperatorLead, saveOperatorLead } = require('./operator-receiver');
+const { handleAdminPropertyLink } = require('./admin-property-link-api');
 
 // ---------- تنظیمات از متغیرهای محیطی ----------
 const BOT_TOKEN = process.env.BALE_BOT_TOKEN;
@@ -124,6 +125,9 @@ async function pollLoop() {
 const http = require('http');
 const PORT = process.env.PORT || 3000;
 http.createServer(async (req, res) => {
+  if (req.url === '/api/admin/property-links') {
+    return handleAdminPropertyLink(req, res, {db, auth:admin.auth()});
+  }
   if (req.method === 'POST' && req.url === '/api/operator/v1/leads') {
     if (!OPERATOR_BRIDGE_KEY || req.headers['x-operator-key'] !== OPERATOR_BRIDGE_KEY) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
