@@ -674,7 +674,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     }
     throw new Error('Unclosed map helper: '+name);
   };
-  const makeEl=()=>({hidden:true,children:[],textContent:'',classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[]}});
+  const makeEl=()=>({hidden:true,children:[],textContent:'',scrollTop:0,scrollLeft:0,classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},removeChild(node){const i=this.children.indexOf(node);if(i<0)throw Error('Missing child');this.children.splice(i,1);},insertBefore(node,before){const i=this.children.indexOf(node);if(i>=0)this.children.splice(i,1);const j=before?this.children.indexOf(before):this.children.length;if(j<0)throw Error('Missing anchor');this.children.splice(j,0,node);}});
   const els={atlasCards:makeEl(),orbitCards:makeEl(),orbitUnknown:makeEl()};
   const selectedFloors=[],messages=[];
   const m={document:{getElementById:id=>els[id],createElement:makeEl},
@@ -687,7 +687,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
       {id:'c',block:'1B1',floor:7},{id:'u',block:'1B1',floor:null},
       {id:'other',block:'1B2',floor:7}]};
   vm.createContext(m);
-  vm.runInContext(['refreshLiveCards','orbitSelectLiveFloor','dismissOrbitLiveCards'].map(take).join('\n'),m);
+  vm.runInContext(['sameLiveCounts','syncLiveCardList','refreshLiveCards','orbitSelectLiveFloor','dismissOrbitLiveCards'].map(take).join('\n'),m);
   m.refreshLiveCards();
   assert(m.orbitFloorCounts.get(0)===2&&m.orbitFloorCounts.get(7)===1&&m.orbitFloorCounts.get(null)===1,'LIVE floor counts include ground and unknown, exclude other blocks');
   assert(!els.orbitUnknown.hidden&&els.orbitCards.hidden,'Unknown floor remains independently accessible; no cards on initial entry');
@@ -695,6 +695,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(!els.orbitCards.hidden&&els.orbitCards.children.length===2&&selectedFloors[0]===0,'Ground floor opens its own two cards');
   els.orbitCards.children[0].children.at(-1).onclick();
   assert(messages[0].id==='a'&&messages[0].type==='pff-live-detail','Compact card routes to original listing');
+  const first=els.orbitCards.children[0],second=els.orbitCards.children[1];els.orbitCards.scrollTop=42;
+  m.refreshLiveCards();
+  assert(els.orbitCards.children[0]===first&&els.orbitCards.children[1]===second&&els.orbitCards.scrollTop===42,'Unchanged snapshot preserves card nodes and scroll');
+  m.liveRows[1]={...m.liveRows[1],price:'new'};m.refreshLiveCards();
+  assert(els.orbitCards.children[0]===first&&els.orbitCards.children[1]!==second&&els.orbitCards.scrollTop===42,'Price update replaces only the changed card');
+  const saved=m.liveRows[1];m.liveRows.splice(1,1);m.refreshLiveCards();
+  assert(els.orbitCards.children.length===1&&els.orbitCards.children[0]===first&&m.orbitFloorCounts.get(0)===1,'Deletion updates the floor count and removes only its card');
+  m.liveRows.splice(1,0,saved);m.refreshLiveCards();
+  assert(els.orbitCards.children.length===2&&els.orbitCards.children[0]===first&&m.orbitFloorCounts.get(0)===2,'New listing appears in the currently open floor without replacing existing cards');
   assert(m.dismissOrbitLiveCards()&&els.orbitCards.hidden&&m.orbitLiveFloor===null,'Background closes cards without changing selected floor');
   assert(!m.dismissOrbitLiveCards(),'Empty panel does not consume subsequent background tap');
   m.orbitSelectLiveFloor(5);
@@ -719,6 +728,30 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(m.hitOrbitLiveBadge(chosen.x,chosen.y,badges).f===2&&!m.hitOrbitLiveBadge(350,400,badges),'Badge taps target the corresponding floor');
   assert(m.layoutOrbitLiveBadges(visible,new Map(),360,600,2).length===0,'No badges without live counts');
 
+}
+// LIVE bridge: batch bursts, suppress identical payloads, and stop while off.
+{
+  const frames=[],sent=[];
+  const frame={contentWindow:{postMessage:payload=>sent.push(payload)}};
+  const b={atlasLiveRequested:true,atlasLivePending:false,atlasLiveSignature:null,
+    requestAnimationFrame:cb=>frames.push(cb),
+    document:{getElementById:()=>frame,body:{classList:{contains:()=>true}}},
+    rows:[{id:'one',zone:1,block:2,floor:0,price:5000,area:90}],
+    priceShown:()=>'', getListingView:()=>({grouped:b.rows})};
+  vm.createContext(b);
+  vm.runInContext(['sendAtlasLiveCounts','flushAtlasLiveCounts'].map(grab).join('\n'),b);
+  b.sendAtlasLiveCounts();b.sendAtlasLiveCounts();b.sendAtlasLiveCounts();
+  assert(frames.length===1&&sent.length===0,'LIVE bridge coalesces burst into one frame');
+  frames.shift()();
+  assert(sent.length===1&&sent[0].rows[0].floor===0&&sent[0].counts[0][1]===1,'Latest grouped data sent with correct count');
+  b.sendAtlasLiveCounts();frames.shift()();
+  assert(sent.length===1,'Identical payload is not reposted');
+  b.rows=[];b.sendAtlasLiveCounts();frames.shift()();
+  assert(sent.length===2&&sent[1].counts.length===0&&sent[1].rows.length===0,'Deleting final listing sends empty snapshot');
+  b.sendAtlasLiveCounts();b.atlasLiveRequested=false;frames.shift()();
+  assert(sent.length===2,'Pending update is dropped when LIVE is stopped');
+  b.atlasLiveRequested=true;b.sendAtlasLiveCounts(true);frames.shift()();
+  assert(sent.length===3,'Explicit request forces initial snapshot after re-opening');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
