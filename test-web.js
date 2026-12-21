@@ -397,14 +397,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     }
     return elements[id];
   };
+  const manualGroups=[
+    {id:'z1b23',zone:1,block:23,price:200},
+    {id:'z3b23',zone:3,block:23,price:300},
+    {id:'z1b70',zone:1,block:70,price:400}
+  ];
   const ctx={
     userTab:'manual',manualZone:1,manualBlock:null,manualResultsVisible:false,manualShowAllBlocks:false,
     document:{getElementById:get},
-    getListingView:()=>({grouped:[
-      {id:'z1b23',zone:1,block:23,price:200},
-      {id:'z3b23',zone:3,block:23,price:300},
-      {id:'z1b70',zone:1,block:70,price:400}
-    ]}),
+    getListingView:()=>({grouped:manualGroups}),
     matchesTags:()=>true,matchesFresh:()=>true,
     listingCardHtml:l=>'<article>'+l.id+'</article>'
   };
@@ -413,6 +414,12 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     ['selectManualZone','selectManualBlock','toggleManualAllBlocks','resetManualSelection',
       'showManualFiles','manualBack','getManualIndex','renderManual'].map(grab).join('\n'),ctx);
 
+  const grid = get('manualBlockGrid');
+  let gridBuilds=0,gridHTML='';
+  Object.defineProperty(grid,'innerHTML',{
+    get(){return gridHTML;},
+    set(v){gridHTML=v;gridBuilds++;}
+  });
   ctx.renderManual();
   assert(get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
     get('manualZoneGrid').innerHTML.includes('selectManualZone(5)'),
@@ -424,6 +431,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'پیش از انتخاب بلوک دکمه نمایش فایل‌ها غیرفعال باشد');
 
   ctx.selectManualBlock(23);
+  assert(gridBuilds===1,
+    'انتخاب بلوک فقط حالت دکمه را عوض کند، نه اینکه تمام ۴۰ دکمه را بازسازی کند');
   assert(ctx.manualBlock===23 && !ctx.manualResultsVisible &&
     get('manualBlockWrap').classList.contains('hidden')===false,
     'انتخاب بلوک صرفاً آن را هایلایت کند و خودکار وارد فایل‌ها نشود');
@@ -434,6 +443,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     !get('manualList').innerHTML.includes('z3b23'),
     'دکمه نمایش فایل‌ها فقط فایل‌های همان زون و بلوک را نشان دهد');
   ctx.manualBack();
+  assert(gridBuilds===1,
+    'بازگشت از لیست فایل‌ها بدون بازسازی گرید قبلی انجام شود');
   assert(!ctx.manualResultsVisible && ctx.manualBlock===23,
     'بازگشت از فایل‌ها انتخاب بلوک را حفظ کند');
   ctx.selectManualZone(null);
