@@ -1065,6 +1065,9 @@ try {
   body.show-user #ghadirSortFilters .chip{min-height:44px;touch-action:manipulation;}
   body.show-user .today-shortcuts button{min-height:44px;}
   body.show-user .pager-btns button{min-height:44px;}
+  body.show-user .user-load-more{display:flex;justify-content:center;margin:16px 0;width:100%;}
+  body.show-user .user-load-more button{width:100%;max-width:340px;padding:12px 18px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--brass-300);font:inherit;font-weight:700;touch-action:manipulation;cursor:pointer;}
+  body.show-user .user-load-more button:active{background:var(--brass-600);color:#fff;}
   @media(max-width:350px){
     body.show-user .neon-dock .dock-item{min-height:60px;}
     #manualPanel .manual-zone-chips button{font-size:.62rem;}
@@ -1424,7 +1427,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   </div>
 
   <!-- ============ نوارِ پایینِ صفحه: منوی اصلیِ برنامه ============ -->
-/div>
+</div>
 
 <!-- ============ انتخابگر تاریخ و ساعت شمسی (برای آلارم) ============ -->
 <div id="jalaliPickerModal" class="hidden">
@@ -2111,7 +2114,7 @@ function renderSaved(){
   const html = listingPage.map(listingCardHtml).join('') + buyerPage.map(buyerCardHtml).join('');
   list.innerHTML = total ? html
     + (total > savedVisibleCount
-      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreSaved()">نمایش بیشتر (${Math.min(SAVED_PAGE_SIZE, total - savedVisibleCount)} مورد دیگر)</button></div>`
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreSaved()">نمایش بیشتر (${Math.min(SAVED_PAGE_SIZE, total - savedVisibleCount)} مورد دیگر)</button></div>`
       : '')
     : '<div class="empty">چیزی ذخیره نکردی.</div>';
 }
@@ -3594,9 +3597,9 @@ function groupListings(list){
 
 function repetitionBadge(count){
   const n = Math.max(1, Number(count) || 1);
-  if(n >= 7) return '<span class="dup-badge" style="color:#ef4444">پرتکرار</span>';
-  if(n >= 3) return '<span class="dup-badge" style="color:#eab308">تکرار</span>';
-  return '<span class="dup-badge" style="color:#22c55e" aria-label="تأیید">✓</span>';
+  if(n >= 7) return '<span class="dup-badge" style="background:#b91c1c;color:#fff">پرتکرار</span>';
+  if(n >= 3) return '<span class="dup-badge" style="background:#facc15;color:#352600">تکرار</span>';
+  return '<span class="dup-badge" style="background:#16a34a;min-width:42px;min-height:14px" role="img" aria-label="کمتر از سه بار انتشار"></span>';
 }
 function listingCardHtml(l){
   const n = l.uploadCount || 1;
@@ -3873,7 +3876,7 @@ function renderBuyers(){
   document.getElementById('buyersCount').textContent=sorted.length.toLocaleString('fa-IR');
   list.innerHTML = sorted.length ? sorted.slice(0, buyersVisibleCount).map(buyerCardHtml).join('')
     + (sorted.length > buyersVisibleCount
-      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreBuyers()">نمایش بیشتر (${Math.min(BUYERS_PAGE_SIZE, sorted.length - buyersVisibleCount)} خواهان دیگر)</button></div>`
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreBuyers()">نمایش بیشتر (${Math.min(BUYERS_PAGE_SIZE, sorted.length - buyersVisibleCount)} خواهان دیگر)</button></div>`
       : '')
     : '<div class="empty">هنوز درخواستی ثبت نشده.</div>';
 }
@@ -3995,7 +3998,7 @@ function render(){
   const pageItems = sorted.slice(0, exploreVisibleCount);
   uList.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
     + (sorted.length > exploreVisibleCount
-      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreExplore()">نمایش بیشتر (${Math.min(EXPLORE_PAGE_SIZE, sorted.length - exploreVisibleCount)} فایل دیگر)</button></div>`
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreExplore()">نمایش بیشتر (${Math.min(EXPLORE_PAGE_SIZE, sorted.length - exploreVisibleCount)} فایل دیگر)</button></div>`
       : '')
     : '<div class="empty">فایلی برای این فیلتر ثبت نشده.</div>';
 
@@ -4042,7 +4045,7 @@ function renderGhadir(){
   const pageItems = sorted.slice(0, ghadirVisibleCount);
   listEl.innerHTML = sorted.length ? pageItems.map(listingCardHtml).join('')
     + (sorted.length > ghadirVisibleCount
-      ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreGhadir()">نمایش بیشتر (${Math.min(GHADIR_PAGE_SIZE, sorted.length - ghadirVisibleCount)} فایل دیگر)</button></div>`
+      ? `<div class="pager-btns user-load-more"><button type="button" onclick="showMoreGhadir()">نمایش بیشتر (${Math.min(GHADIR_PAGE_SIZE, sorted.length - ghadirVisibleCount)} فایل دیگر)</button></div>`
       : '')
     : `<div class="empty">فایلی در ${zoneLabel(ghadirAreaFilter)} ثبت نشده.</div>`;
 }
