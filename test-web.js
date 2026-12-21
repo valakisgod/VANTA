@@ -262,7 +262,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   };
   vmRender.createContext(renderCtx);
   vmRender.runInContext('let listingRenderPending = false;\n' +
-    grab('scheduleListingRender') + '\n' + grab('mergeListingSources'), renderCtx);
+    grab('externalContentKey') + '\n' + grab('suppressExternalDuplicates') + '\n' + grab('scheduleListingRender') + '\n' + grab('mergeListingSources'), renderCtx);
   renderCtx.mergeListingSources();
   renderCtx.baleListings = [{ id: 'bale' }];
   renderCtx.mergeListingSources();
@@ -644,3 +644,4 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
+
