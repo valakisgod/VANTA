@@ -4378,7 +4378,7 @@ function saveBaleCache(){
 
 // راهِ پشتیبان: اگه کوئریِ جدید (runQuery) خطا بده (مثلاً قوانین/ایندکس)، به روشِ قدیمی (خواندنِ کل
 // فهرست) برمی‌گردیم تا برنامه خالی نشه، ولی حداکثر هر ۵ دقیقه یک‌بار چون پرخواندنه.
-let baleQueryBroken = false, baleLegacyAt = 0;
+let baleQueryBroken = false, baleLegacyAt = 0, baleRetryAt = 0;
 async function fetchBaleListingsLegacy(){
   try {
     let docs = []; let pageToken = '';
@@ -4410,13 +4410,14 @@ async function fetchBaleListingsLegacy(){
 
 let baleFetchInFlight = false;
 async function fetchBaleListings(){
-  if (baleFetchInFlight) return;
+  if (baleFetchInFlight || Date.now() < baleRetryAt) return;
   baleFetchInFlight = true;
   try {
   if (baleQueryBroken){
-    if (Date.now() - baleLegacyAt < 5 * 60 * 1000) return;
+    if (Date.now() - baleLegacyAt < 60 * 60 * 1000) return;
     baleLegacyAt = Date.now();
-    return fetchBaleListingsLegacy();
+    baleQueryBroken = false;
+    return await fetchBaleListingsLegacy();
   }
   try {
     const nowMs = Date.now();
@@ -4426,7 +4427,12 @@ async function fetchBaleListings(){
     let changed = false;
     for (let i = 0; i < 20; i++){
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(baleQueryBody(since, BALE_QUERY_LIMIT)) });
-      if (!res.ok){ baleQueryBroken = true; throw new Error('runQuery HTTP ' + res.status); }
+      if (!res.ok){
+        if (res.status === 429 || res.status >= 500) baleRetryAt = Date.now() + 15 * 60 * 1000;
+        else if (res.status === 400) baleQueryBroken = true;
+        else baleRetryAt = Date.now() + 5 * 60 * 1000;
+        throw new Error('runQuery HTTP ' + res.status);
+      }
       const docs = parseRunQuery(await res.json()).map(mapBaleDoc);
       const beforeSize = baleDocs.size;
       for (let j = 0; j < docs.length; j++){
@@ -4461,7 +4467,7 @@ async function fetchBaleListings(){
 
 // Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
 // کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
-let operatorFetchInFlight = false;
+let operatorUnsubscribe = null;
 // Compare mapped records without allocating one giant JSON string for every poll.
 function sameOperatorListings(previous, incoming){
   if (previous.length !== incoming.length) return false;
@@ -4491,11 +4497,9 @@ function operatorTimestamp(value, fallback = null){
   }
   return fallback;
 }
-async function fetchOperatorListings(){
-  if (!db || operatorFetchInFlight) return;
-  operatorFetchInFlight = true;
-  try {
-    const snap = await db.collection('operator_listings').limit(300).get();
+function fetchOperatorListings(){
+  if (!db || operatorUnsubscribe) return;
+  operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
     const incomingOperatorListings = (snap.docs || []).map(d => {
       const f = d.data() || {};
       return {
@@ -4511,11 +4515,10 @@ async function fetchOperatorListings(){
       operatorListings = incomingOperatorListings;
       mergeListingSources();
     }
-  } catch (e) {
+  }, e => {
+    operatorUnsubscribe = null;
     console.error('خطا در خواندن فایل‌های Operator:', e);
-  } finally {
-    operatorFetchInFlight = false;
-  }
+  });
 }
 
 // Coalesce bursts from Firebase, Bale and Argus into one paint per frame.
