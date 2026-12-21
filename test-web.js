@@ -727,6 +727,10 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const chosen=badges.find(b=>b.f===2);
   assert(m.hitOrbitLiveBadge(chosen.x,chosen.y,badges).f===2&&!m.hitOrbitLiveBadge(350,400,badges),'Badge taps target the corresponding floor');
   assert(m.layoutOrbitLiveBadges(visible,new Map(),360,600,2).length===0,'No badges without live counts');
+  vm.runInContext(['normalizeLiveStatus','liveStatusLabel'].map(take).join('\n'),m);
+  assert(m.normalizeLiveStatus(undefined)==='unconfirmed'&&m.normalizeLiveStatus('bogus')==='unconfirmed','Legacy or invalid status is never assumed fresh');
+  assert(m.liveStatusLabel('offline').includes('آفلاین')&&m.liveStatusLabel('unconfirmed').includes('تأیید نشده'),'Connection labels distinguish offline and unconfirmed data');
+
   // ORBIT performance: pause the covered map, coalesce paints and release transient buffers.
   const scheduled=new Map();let seq=0,atlasPaints=0,towerPaints=0;
   const perf={frame:0,oframe:0,atlasRenderPaused:false,orbit:{hidden:false},
@@ -763,12 +767,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const frames=[],sent=[];
   const frame={contentWindow:{postMessage:payload=>sent.push(payload)}};
   const b={atlasLiveRequested:true,atlasLivePending:false,atlasLiveSignature:null,
+    atlasOnline:true,atlasSourceState:{own:'pending',operator:'pending',bale:'pending'},atlasBaleConfirmedAt:0,Date:{now:()=>600000},
+
     requestAnimationFrame:cb=>frames.push(cb),
     document:{getElementById:()=>frame,body:{classList:{contains:()=>true}}},
     rows:[{id:'one',zone:1,block:2,floor:0,price:5000,area:90}],
     priceShown:()=>'', getListingView:()=>({grouped:b.rows})};
   vm.createContext(b);
-  vm.runInContext(['sendAtlasLiveCounts','flushAtlasLiveCounts'].map(grab).join('\n'),b);
+  vm.runInContext(['sendAtlasLiveCounts','flushAtlasLiveCounts','snapshotLiveState','getAtlasLiveStatus','markAtlasSource','setAtlasOnline'].map(grab).join('\n'),b);
   b.sendAtlasLiveCounts();b.sendAtlasLiveCounts();b.sendAtlasLiveCounts();
   assert(frames.length===1&&sent.length===0,'LIVE bridge coalesces burst into one frame');
   frames.shift()();
@@ -781,6 +787,22 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(sent.length===2,'Pending update is dropped when LIVE is stopped');
   b.atlasLiveRequested=true;b.sendAtlasLiveCounts(true);frames.shift()();
   assert(sent.length===3,'Explicit request forces initial snapshot after re-opening');
+  assert(b.getAtlasLiveStatus()==='checking','Initial connection is not treated as fresh');
+  assert(b.snapshotLiveState({metadata:{fromCache:false,hasPendingWrites:false}})==='server'&&b.snapshotLiveState({metadata:{fromCache:true}})==='cache'&&b.snapshotLiveState({metadata:{fromCache:false,hasPendingWrites:true}})==='cache'&&b.snapshotLiveState({})==='cache','Only confirmed server metadata counts as received');
+  b.rows=[{id:'cached',zone:1,block:2,floor:0}];b.markAtlasSource('own','server');b.markAtlasSource('operator','server');b.markAtlasSource('bale','server');frames.shift()();
+  assert(sent.at(-1).status==='received'&&sent.at(-1).rows.length===1,'All three sources must respond before reporting received');
+  b.setAtlasOnline(false);frames.shift()();
+  assert(sent.at(-1).status==='offline'&&sent.at(-1).rows[0].id==='cached','Offline warning keeps the last listings visible');
+  b.markAtlasSource('own','server');frames.shift()();
+  assert(sent.at(-1).status==='offline','Late callbacks cannot claim a live connection offline');
+  b.setAtlasOnline(true);frames.shift()();
+  assert(sent.at(-1).status!=='received','Browser reconnect alone cannot certify freshness');
+  b.markAtlasSource('own','server');b.markAtlasSource('operator','server');b.markAtlasSource('bale','server');frames.shift()();
+  assert(sent.at(-1).status==='received','Source confirmations restore received state');
+  assert(b.getAtlasLiveStatus(780001)==='unconfirmed','Old Bale response expires even if browser stays online');
+  b.markAtlasSource('operator','error');frames.shift()();
+  assert(sent.at(-1).status==='unconfirmed'&&sent.at(-1).rows.length===1,'Source error marks cached data without deleting it');
+
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
