@@ -4841,7 +4841,6 @@ function renderToday(){
   const box = document.getElementById('todayBody');
   if (!box) return;
   const S = buildTodaySummary({ listings: allListings, grouped: getListingView().grouped, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
-  const zoneLine = Object.keys(S.byZone).sort().map(z => `${zoneLabel(z === 'kuhsar' || z === 'ghadir' ? z : +z)}: ${S.byZone[z]}`).join(' · ');
   let html = `<div class="today-hero">
     <span class="today-hero-icon" aria-hidden="true">▦</span>
     <div><strong>امروز در پردیس فایل</strong><small>خلاصه زنده فایل‌ها و پیگیری‌ها</small></div>
@@ -4852,9 +4851,6 @@ function renderToday(){
     <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">✓</span><b>${S.matches.length.toLocaleString('fa-IR')}</b><span>فایل با خواهان مناسب</span></div>
     <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">◇</span><b>${S.cheap.length.toLocaleString('fa-IR')}</b><span>قیمت کمتر از بلوک</span></div>
   </div>`;
-  if (zoneLine) html += `<div class="today-note">${esc(zoneLine)}</div>`;
-  if (S.fresh.length) html += `<div class="today-note"><a href="#" onclick="goExploreNewest(); return false;">همه‌ی جدیدها در اکسپلور ←</a></div>`;
-  else html += '<div class="today-note">۲۴ ساعتِ اخیر فایلِ جدیدی نیومده.</div>';
 
   if (S.followUps.length){
     html += `<div class="today-h">⏰ پیگیری‌های امروز (${S.followUps.length})</div>` + S.followUps.slice(0, 8).map(a =>
