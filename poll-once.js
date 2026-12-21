@@ -78,11 +78,15 @@ function contentKey(ad) {
     .replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d\ufe0f]/gu,'');
   return JSON.stringify([dedupKey(ad),ad.area??null,ad.rooms??null,[...(ad.tags||[])].sort(),raw]);
 }
+const dedupCache = new Map();
 async function isNewAd(docId, key, ad) {
   const same = await listingsCol.doc(docId).get();
   if (same.exists) return false;
-  const dup = await listingsCol.where('dedupKey', '==', key).get();
-  return !dup.docs.some(d => contentKey(d.data()) === contentKey(ad));
+  if (!dedupCache.has(key)) {
+    const dup = await listingsCol.where('dedupKey', '==', key).get();
+    dedupCache.set(key, new Set(dup.docs.map(d => contentKey(d.data()))));
+  }
+  return !dedupCache.get(key).has(contentKey(ad));
 }
 
 // آگهی‌های قبلیِ هم‌بلوک (از آگهی‌های خودکارِ بله و فایل‌هایی که ادمین توی برنامه ثبت کرده) برای
@@ -207,7 +211,11 @@ async function processMessage(msg, newAds) {
     }, { merge: true });
   }
   if (accepted.length) await batch.commit();
-  for (const {docId,ad} of accepted) rememberInBlock(docId, ad);
+  for (const {docId,ad} of accepted) {
+    rememberInBlock(docId, ad);
+    const signatures = dedupCache.get(dedupKey(ad));
+    if (signatures) signatures.add(contentKey(ad));
+  }
   console.log(`${accepted.length} آگهی از گروه «${chat.title || chat.id}» ذخیره شد.`);
   return accepted.length;
 }
