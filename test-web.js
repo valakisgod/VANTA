@@ -309,5 +309,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     html.includes("savedListingIds.size.toLocaleString('fa-IR')"),
     'آمار کاهش قیمت و ذخیره‌شده از داده واقعی محاسبه شود');
 }
+// Card actions must be present without inventing phone numbers.
+{
+  assert(html.includes('class="listing-actions"') && html.includes('listing-call'),
+    'کارت فایل دکمه‌های جزئیات، ذخیره و تماس داشته باشد');
+  assert(html.includes("const callable = /^\\+?[0-9]{7,15}$/.test(dial);"),
+    'تماس فقط با شماره معتبر ساخته شود');
+  assert(html.includes('event.stopPropagation();toggleSaveListing('),
+    'دکمه ذخیره کلیک کارت را فعال نکند');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
