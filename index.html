@@ -3003,8 +3003,44 @@ const floorRe = /(?:طبقه|ط)\s*[:\-]?\s*(\d{1,2})(?!\d)/i;
 const groundFloorRe = /هم\s*کف/i;
 const priceSlashRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*(\d{3})(?!\d)/;
 const priceShortZeroRe = /(?<!\d)(\d{1,2})\s*[/.,]\s*0\s*(?:ص|صافی)(?![آ-ی])/;
-const priceFlatRe = /(?<!\d)(\d{4,5})(?!\d)/;
-const phoneRe = /(0?9\d{9})/;
+const priceFlatRe = /(?<!\d)([1-9]\d{3,4})(?!\d)/;
+const phoneRe = /(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/;
+function stripPhoneNumbers(text){
+  return text.replace(new RegExp(phoneRe.source,'g'),' ');
+}
+// Preserve the written price token; numeric amount is for calculations only.
+function sourceMeterPriceText(raw){
+  const m=String(raw||'').match(/متری[ \t]*[:：]?[ \t]*[۰-۹٠-٩0-9]+(?:[\/.,٬٫][۰-۹٠-٩0-9]+)?(?:[ \t]*(?:میلیون(?:[ \t]+تومان)?|تومان))?/);
+  return m?m[0]:null;
+}
+function sourcePriceText(raw,token){
+  if(!token||!raw)return token;
+  const offsets=[];let flat='';
+  const original=String(raw);
+  for(let i=0;i<original.length;i++){
+    const c=normalizeNumbers(normalizeChars(original[i]));
+    flat+=c;for(let j=0;j<c.length;j++)offsets.push(i);
+  }
+  const masked=flat.replace(/(?<!\d)(0[ \t\u00a0]*9(?:[ \t\u00a0-]*\d){9}|9\d{9})(?!\d)/g,m=>' '.repeat(m.length));
+  const digits=normalizeNumbers(String(token)).match(/\d+/g);
+  if(!digits)return token;
+  const numeric=digits.join('[ \\t]*[/.,][ \\t]*');
+  const unit='(?:صافی|ص(?![آ-ی])|میلیارد(?:[ \\t]+تومان)?|میلیون(?:[ \\t]+تومان)?|تومان|ت(?![آ-ی]))';
+  const base='(?<![\\d/.,])'+numeric+'(?![\\d/.,])';
+  const matches=[...masked.matchAll(new RegExp(base+'[ \\t]*'+unit,'g'))];
+  let m=matches.length===1?matches[0]:null;
+  if(!m){
+    const re=digits.length===1&&digits[0].length<=2?new RegExp('^[ \\t]*'+numeric+'[ \\t]*$','gm'):new RegExp(base,'g');
+    const plain=[...masked.matchAll(re)];
+    if(plain.length!==1)return token;
+    m=plain[0];
+  }
+  return original.slice(offsets[m.index],offsets[m.index+m[0].length-1]+1).trim();
+}
+function parseExplicitSafi(text){
+  const m=text.match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return m?{price:Number(m[1])*1000,priceText:m[0]}:{price:null,priceText:null};
+}
 const letterBoundary = '(?<![آ-ی])%s(?![آ-ی])';
 // «فاز11» یا «ف11» یا «فاز یازده» — حرف تنهای «ف» فقط وقتی مستقل باشد (نه بخشی از «فول»/«فروش»)
 const phase11Re = /فاز\s*[:\-]?\s*(?:11|یازده)(?!\d)|(?<![آ-ی])ف(?![آ-ی])\s*[:\-]?\s*11(?!\d)/i;
@@ -3137,6 +3173,9 @@ function trimSeparatorLines(lines){
 // قیمت را عیناً همان‌طور که در متن آمده (مثل 7350 یا 7/350) برمی‌گرداند، به‌اضافه‌ی عددِ
 // معادلش (به میلیون تومان) که فقط برای مرتب‌سازی و آمار استفاده می‌شود، نه برای نمایش.
 function parsePrice(text){
+  text=stripPhoneNumbers(text).replace(/متری[ \t]*[:：]?[ \t]*\d+(?:[\/.,]\d+)?/g,' ');
+  const explicit=parseExplicitSafi(text);
+  if(explicit.price!==null)return explicit;
   const slash = text.match(priceSlashRe);
   if (slash) return { price: parseInt(slash[1])*1000 + parseInt(slash[2].padEnd(3,'0')), priceText: slash[0].replace(/\s+/g, '') };
 
@@ -3154,7 +3193,9 @@ function parseSharedMessagePrice(text){
   const norm = normalizeNumbers(normalizeChars(text || ''));
   const m = norm.match(/(?:هر\s*(?:عدد|کدام|کدوم)|هر\s*دو)\s*[:：]?\s*([^\n]{1,40})/i);
   if (!m) return { price: null, priceText: null };
-  return parsePrice(m[1]);
+  const p=parsePrice(m[1]);
+  if(p.priceText!=null)p.priceText=sourcePriceText(text,p.priceText);
+  return p;
 }
 
 // قیمتِ «تک‌عددی»: بعضی‌ها قیمت رو فقط به‌صورت یه عددِ تنها (۱ یا ۲ رقمی، به میلیارد) توی یه خط
@@ -3162,6 +3203,7 @@ function parseSharedMessagePrice(text){
 // هیچ قیمتِ دیگه‌ای (x/xxx یا ۴-۵ رقمی) توی آگهی پیدا نشده باشه، و آخرین خطِ تک‌عددی انتخاب می‌شه.
 function normalizePhone(phone){
   if (!phone) return null;
+  phone=phone.replace(/[ \t\u00a0-]/g,'');
   return /^9\d{9}$/.test(phone) ? '0' + phone : phone;
 }
 
@@ -3210,11 +3252,13 @@ function extractAds(rawText, opts = {}){
     // فقط توی «انتخاب دستی» (که بر اساس بلوک فیلتر می‌کنه) نشون داده نمی‌شه، در اکسپلور هست
     const bm = joined.match(blockRe);
 
-    const fm = joined.match(floorRe); const phm = joined.match(phoneRe);
+    const fm = joined.match(floorRe); const phm = rec.lines.join('\n').match(phoneRe);
     // همکف عدد ندارد؛ اگر عدد طبقه پیدا نشد ولی کلمه‌ی «همکف» بود، طبقه = ۰
     const floor = fm ? +fm[1] : (groundFloorRe.test(joined) ? 0 : null);
-    let { price, priceText } = parsePrice(joined);
+    let { price, priceText } = parsePrice(rec.lines.join('\n'));
     if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
+    if(priceText!=null)priceText=sourcePriceText(rec.raw,priceText);
+    else priceText=sourceMeterPriceText(rec.raw);
     let direction = null;
     for (const [re,label] of dirMap){ if (re.test(joined)){ direction = label; break; } }
     const zoneVal = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : +zm[1]);
@@ -3225,7 +3269,7 @@ function extractAds(rawText, opts = {}){
   // چند پیام مستقل کنار هم باشند، پس پیش‌فرض محافظه‌کارانه همان گروه‌بندیِ blockIndex است.
   if (opts.sharedPhone){
     const normAll = normalizeNumbers(normalizeChars(rawText || ''));
-    const allPhones = normAll.match(/0?9\d{9}/g) || [];
+    const allPhones = normAll.match(new RegExp(phoneRe.source,'g')) || [];
     const distinctPhones = [...new Set(allPhones.map(normalizePhone))];
     if (distinctPhones.length === 1){
       for (const ad of ads){ if (!ad.phone) ad.phone = distinctPhones[0]; }
@@ -3275,7 +3319,7 @@ function extractBuyerRequests(rawText){
   for (const rec of records){
     const joined = rec.lines.join(' ');
     if (!buyerRe.test(joined)) continue;
-    const phm = joined.match(phoneRe);
+    const phm = rec.lines.join('\n').match(phoneRe);
     requests.push({ text: rec.raw, phone: phm ? normalizePhone(phm[1]) : null });
   }
   return requests;
@@ -3431,7 +3475,7 @@ function esc(v){
 }
 
 // قیمت دقیقاً به همان شکلی که در متن اصلی نوشته شده؛ برای فایل‌های قدیمی که متنِ قیمت ندارند همان عدد.
-function priceShown(l){ return l.priceText || (l.price ? String(l.price) : ''); }
+function priceShown(l){ return l.priceText || ''; }
 
 // ---------------------------------------------------------------------
 // مقایسه‌ی قیمت با «بلوک»: برای هر فایل، میانه‌ی قیمتِ بقیه‌ی واحدهای هم‌زون و هم‌بلوک (فعال، بدون
@@ -3749,7 +3793,7 @@ function showDetail(id){
       <div class="pff-detail-hero">
         ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="تصویر ملک" decoding="async">` : ''}
         <div><span class="pff-detail-kind">فایل ملکی</span><h2>${esc(zoneLabel(g.zone))} · بلوک ${esc(g.block ?? 'نامشخص')}</h2>${statusBadgeHtml(g)}
-        ${price ? `<div class="pff-detail-price">قیمت: ${esc(g.price > 0 ? (g.price*1000000).toLocaleString('fa-IR')+' تومان' : price)}</div>` : ''}
+        ${price ? `<div class="pff-detail-price">قیمت: ${esc(price)}</div>` : ''}
         ${doc.priceDrop ? `<div>کاهش قیمت: ${esc(doc.priceDrop.fromText)} ← ${esc(doc.priceDrop.toText)}</div>` : ''}</div>
       </div>
       <div class="pff-detail-specs">${[['تعداد خواب',g.rooms],['متراژ',g.area],['جهت',g.direction],['طبقه',floorLabel(g.floor)]].map(([label,value])=>`<div><small>${label}</small><b>${esc(value ?? '—') || '—'}</b></div>`).join('')}</div>
@@ -4143,7 +4187,7 @@ function flushAtlasLiveCounts(){
  if(!/^[1-5]$/.test(z)||!/^\d{1,3}$/.test(b)||Number(b)<1)continue;
  const id=z+'B'+Number(b);counts.set(id,(counts.get(id)||0)+1);
  const f=l.floor==null?'':String(l.floor).trim();const floor=/^(?:[0-9]|1[0-4])$/.test(f)?Number(f):null;
- rows.push({id:String(l.id),block:id,floor,price:l.price>0?(l.price*1000000).toLocaleString('fa-IR')+' تومان':String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'});
+ rows.push({id:String(l.id),block:id,floor,price:String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'});
  }
  const payload={type:'pff-live-counts',counts:[...counts],rows,status:getAtlasLiveStatus()};
  const signature=JSON.stringify(payload);
@@ -4453,9 +4497,26 @@ function parseRunQuery(arr){
   return (Array.isArray(arr) ? arr : []).filter(r => r && r.document).map(r => r.document);
 }
 
+// Read-time correction for historical Bale records; never rewrite Firestore.
+function repairLegacyBaleContactPrice(l){
+  if(!l.raw||l.phone||l.price==null)return l;
+  const raw=normalizeNumbers(normalizeChars(String(l.raw)));
+  // Require a uniquely identifiable *spaced* mobile and evidence that a
+  // four/five-digit phone fragment was stored as the listing price.
+  const matches=[...raw.matchAll(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g)];
+  const numbers=new Set(matches.map(m=>m[1].replace(/\D/g,'')));
+  if(numbers.size!==1)return l;
+  const fragments=matches.flatMap(m=>m[1].split(/[ \t\u00a0-]+/)).filter(x=>/^\d{4,5}$/.test(x));
+  const priceText=String(l.priceText??'').trim();
+  if(!fragments.some(x=>Number(x)===Number(l.price)&&(priceText===''||priceText===x||priceText===String(Number(x)))))return l;
+  // Only an explicit total (safi) authorizes recovery here. Otherwise unknown,
+  // never turn a per-meter quote or an unrelated number into a sale price.
+  const explicit=raw.replace(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g,' ').match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
+  return {...l,phone:[...numbers][0],price:explicit?Number(explicit[1])*1000:null,priceText:explicit?sourcePriceText(l.raw,explicit[0]):sourceMeterPriceText(l.raw),priceDrop:null};
+}
 function mapBaleDoc(d){
   const f = fsFieldsToObj(d.fields || {});
-  return {
+  return repairLegacyBaleContactPrice({
     id: 'bale_' + d.name.split('/').pop(),
     zone: f.zone, block: f.block, floor: f.floor, area: f.area, rooms: f.rooms, price: f.price, priceText: f.priceText,
     phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
@@ -4463,7 +4524,7 @@ function mapBaleDoc(d){
     source: 'bale', sources: Array.isArray(f.sources) ? f.sources : ['bale'], sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null,
     uploadCount: Number(f.uploadCount || 1), lastSeen: f.lastSeen || f.createdAt || null,
     tags: Array.isArray(f.tags) ? f.tags : null,
-  };
+  });
 }
 
 // Compare Bale records without serializing every full message on each poll.
@@ -4504,7 +4565,7 @@ function loadBaleCache(){
   try {
     const c = JSON.parse(localStorage.getItem(BALE_CACHE_KEY) || 'null');
     if (!c || !Array.isArray(c.items)) return;
-    baleLastCreated = mergeBale(baleDocs, c.items, Date.now());
+    baleLastCreated = mergeBale(baleDocs, c.items.map(repairLegacyBaleContactPrice), Date.now());
   } catch (e) {}
 }
 function saveBaleCache(){
@@ -4529,16 +4590,7 @@ async function fetchBaleListingsLegacy(){
       if (!data.nextPageToken) break;
       pageToken = data.nextPageToken;
     }
-    baleListings = docs.map(d => {
-      const f = fsFieldsToObj(d.fields || {});
-      return {
-        id: 'bale_' + d.name.split('/').pop(),
-        zone: f.zone, block: f.block, floor: f.floor, price: f.price, priceText: f.priceText,
-        phone: f.phone, direction: f.direction, raw: f.raw, archived: false,
-        createdAt: f.createdAt || new Date().toISOString(),
-        source: 'bale', sourceChatTitle: f.sourceChatTitle || null, priceDrop: f.priceDrop || null, tags: Array.isArray(f.tags) ? f.tags : null,
-      };
-    });
+    baleListings = docs.map(mapBaleDoc);
     markAtlasSource('bale','server');
     mergeListingSources();
   } catch (e) {
@@ -4651,7 +4703,7 @@ function fetchOperatorListings(){
       return {
         id: 'operator_' + d.id,
         zone: f.zone, block: f.block, area: f.area, rooms: f.rooms, floor: f.floor,
-        price: f.price, priceText: f.priceText || (f.price != null ? String(f.price) : null),
+        price: f.price, priceText: f.priceText || null,
         phone: f.phone, direction: f.direction, raw: f.rawText || null, archived: false,
         createdAt: operatorTimestamp(f.createdAt, operatorTimestamp(f.lastSeen, '1970-01-01T00:00:00.000Z')),
         source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: operatorTimestamp(f.lastSeen), tags: Array.isArray(f.tags) ? f.tags : null,

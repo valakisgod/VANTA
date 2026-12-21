@@ -146,7 +146,7 @@ assert(tagSet('تخلیه') === 'vacant' && tagSet('تخلیه فوری') === so
 assert(displayTags(['loan', 'loan_current', 'vacant', 'vacant_now']).map(d => d.label).join('|') === 'وام به‌روز|تخلیه به‌روز', 'نمایشِ برچسبِ دقیق‌تر به‌جای کلی');
 // قیمتِ تک‌عدد با «ت» (تومان)
 const lp = extractAds('زون 3\nبلوک 12\n8 ت');
-assert(lp[0].price === 8000 && lp[0].priceText === '8', 'عددِ تنها + «ت» = ۸ میلیارد تومان: ' + JSON.stringify(lp[0]));
+assert(lp[0].price === 8000 && lp[0].priceText === '8 ت', 'عددِ تنها + «ت» = ۸ میلیارد تومان: ' + JSON.stringify(lp[0]));
 
 // ---- فیلترهای سفارشیِ اعلان ----
 const { adMatchesRule, describeRule, fmtMillions } = require('./ads-parser');
@@ -231,6 +231,21 @@ const noZeroPhone = extractAds(`زون 2
 9120000001`, { sharedPhone: true });
 assert(noZeroPhone.length === 1 && noZeroPhone[0].phone === '09120000001',
   'شماره بدون صفر باید به 09 نرمال شود: ' + JSON.stringify(noZeroPhone));
+
+// Real formatting, synthetic contact numbers (not customer data).
+for(const phone of ['0912 345 67 89','۰۹۱۲ ۳۴۵ ۶۷ ۸۹','0912-345-6789','0912 12345 67']){
+  const expected=phone.endsWith('67')?'09121234567':'09123456789';
+  const ad=extractAds('فاز ۱۱ زون ۲ بلوک ۶۹\nطبقه ۳ جنوب غربی\n۹ صافی\n'+phone)[0];
+  assert(ad.price===9000&&ad.priceText==='۹ صافی'&&ad.phone===expected,'Spaced phone and explicit safi remain separate');
+}
+const phoneOnly=extractAds('زون 4 جنوبی\nهمکف\n28 متر\nمتری 850\n0912 01234 56')[0];
+assert(phoneOnly.phone==='09120123456'&&phoneOnly.price===null&&phoneOnly.priceText==='متری 850','Per-meter quote is not total; phone is never price');
+const cleanSlash=extractAds('زون 2 ب69 ط3\n9/700 صافی\n0912 345 67 89')[0];
+assert(cleanSlash.price===9700&&cleanSlash.priceText==='9/700 صافی'&&cleanSlash.phone==='09123456789','Existing fractional-billion price stays intact');
+const spacedShared=extractAds('زون 2 ب69 ط3\n۹ صافی\nزون 3 ب52 ط2\n8/500\n0912 345 67 89',{sharedPhone:true});
+assert(spacedShared.length===2&&spacedShared.every(a=>a.phone==='09123456789')&&spacedShared[0].price===9000&&spacedShared[1].price===8500,'Spaced shared footer remains scoped to original message');
+const zeroPrefix=extractAds('زون 2 ب69 ط3\n0912')[0];
+assert(zeroPrefix.price===null&&zeroPrefix.phone===null,'Incomplete mobile prefix is not a price');
 
 console.log(failures ? `\n${failures} خطا` : '\nهمه چی درسته ✅');
 process.exit(failures ? 1 : 0);
