@@ -500,6 +500,46 @@
 
   /* The app is mobile-only: remove the former mode switcher's reserved space. */
   body.show-user #userView{margin-top:0;}
+  /* Approved neon mobile direction: CSS-only, no extra downloads or animation work. */
+  :root[data-theme="dark"]{
+    --brass-400:#a528f0; --brass-300:#d378ff; --brass-600:#7420b0;
+    --bg:#0b0816; --surface:#1a102a; --panel-tint:#26163b;
+    --walnut-900:#0e081b; --walnut-800:#1b102c; --walnut-700:#332044;
+    --line:rgba(195,107,255,.25); --sub:#b9a6ce;
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --brass-400:#a528f0; --brass-300:#d378ff; --brass-600:#7420b0;
+      --bg:#0b0816; --surface:#1a102a; --panel-tint:#26163b;
+      --walnut-900:#0e081b; --walnut-800:#1b102c; --walnut-700:#332044;
+      --line:rgba(195,107,255,.25); --sub:#b9a6ce;
+    }
+  }
+  #userView{border-color:var(--walnut-900);box-shadow:0 12px 35px -16px var(--shadow);}
+  .u-top{background:linear-gradient(155deg,#1d0d38 0%,#10091e 70%);border-bottom:1px solid rgba(196,99,255,.35);}
+  .u-search input{border-radius:24px;padding:12px 16px;}
+  .u-filters .chip,.u-sort .chip{border-radius:22px;}
+  .u-card{border-radius:20px;border-color:rgba(172,88,233,.5);
+    box-shadow:0 2px 10px rgba(106,25,156,.12);margin-bottom:10px;}
+  .u-card .price{font-size:1rem;font-weight:800;}
+  .u-card .phone{font-weight:700;}
+  .bottom-nav{border-color:rgba(187,79,255,.65);border-radius:23px;}
+  .bn-item.on{background:linear-gradient(145deg,#7722b7,#ae30ed);color:#fff;
+    box-shadow:0 0 12px rgba(174,48,237,.45);}
+  .neon-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;margin:12px 12px 14px;direction:rtl;}
+  .neon-stat{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;padding:10px 3px 8px;min-height:78px;text-align:center;
+    border-radius:14px;background:linear-gradient(145deg,#29133f,#140d22);
+    border:1px solid rgba(181,74,240,.48);color:#e4a4ff;}
+  .neon-stat strong{font-size:1.13rem;line-height:1.5;color:#f5eaff;font-variant-numeric:tabular-nums;}
+  .neon-stat small{font-size:.64rem;line-height:1.4;color:#d9c9e6;}
+  .neon-stat .stat-icon{position:absolute;right:6px;top:3px;font-size:.8rem;opacity:.8;}
+  .neon-stat.stat-new{color:#4ef19c;border-color:rgba(45,218,122,.35);}
+  .neon-stat.stat-drop{color:#ff737f;border-color:rgba(255,87,109,.35);}
+  .neon-stat.stat-saved{color:#65ddff;border-color:rgba(66,196,255,.35);}
+  @media(max-width:360px){.neon-stats{gap:4px;margin-inline:8px}.neon-stat small{font-size:.58rem}}
+  @media(prefers-reduced-motion:reduce){.bn-item,.u-card{transition:none!important}}
 </style>
 </head>
 <body class="show-user">
@@ -646,6 +686,12 @@
       <div class="chip on" data-sort="block">بر اساس بلوک</div>
       <div class="chip" data-sort="price">بر اساس قیمت</div>
       <div class="chip" data-sort="time">بر اساس زمان</div>
+    </div>
+    <div class="neon-stats" id="exploreStats" aria-label="آمار فایل‌ها">
+      <div class="neon-stat"><span class="stat-icon">▥</span><strong id="statTotal">۰</strong><small>کل فایل‌ها</small></div>
+      <div class="neon-stat stat-new"><span class="stat-icon">✧</span><strong id="statNew">۰</strong><small>جدید امروز</small></div>
+      <div class="neon-stat stat-drop"><span class="stat-icon">↘</span><strong id="statDrops">۰</strong><small>کاهش قیمت</small></div>
+      <div class="neon-stat stat-saved"><span class="stat-icon">✓</span><strong id="statSaved">۰</strong><small>ذخیره‌شده</small></div>
     </div>
     <div class="u-list" id="uList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
@@ -3038,6 +3084,17 @@ function render(){
   } else {
     sorted = [...visible].sort((a,b) => a.zone - b.zone || (a.block ?? Infinity) - (b.block ?? Infinity));
   }
+
+  // Update four lightweight counters from the already-loaded records.
+  // Never claim a property is urgent or matched without verified evidence.
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  document.getElementById('statTotal').textContent = grouped.length.toLocaleString('fa-IR');
+  document.getElementById('statNew').textContent = grouped.filter(l => {
+    const time = Date.parse(l.createdAt || '');
+    return Number.isFinite(time) && time >= dayAgo;
+  }).length.toLocaleString('fa-IR');
+  document.getElementById('statDrops').textContent = grouped.filter(l => !!l.priceDrop).length.toLocaleString('fa-IR');
+  document.getElementById('statSaved').textContent = savedListingIds.size.toLocaleString('fa-IR');
 
   const uList = document.getElementById('uList');
   const pageItems = sorted.slice(0, exploreVisibleCount);

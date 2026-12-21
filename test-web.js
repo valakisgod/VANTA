@@ -300,5 +300,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'متراژ و اتاق و قیمت و تلفن بله تا نمایش حفظ شوند');
 }
 
+// Neon dashboard counters must reflect real records, not mock design numbers.
+{
+  for (const id of ['exploreStats','statTotal','statNew','statDrops','statSaved']){
+    assert(html.includes('id="' + id + '"'), 'آمار داشبورد وجود داشته باشد: ' + id);
+  }
+  assert(html.includes("grouped.filter(l => !!l.priceDrop)") &&
+    html.includes("savedListingIds.size.toLocaleString('fa-IR')"),
+    'آمار کاهش قیمت و ذخیره‌شده از داده واقعی محاسبه شود');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
