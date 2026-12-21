@@ -3637,7 +3637,7 @@ function repetitionBadge(count){
   const n = Math.max(1, Number(count) || 1);
   if(n >= 7) return '<span class="dup-badge" style="background:#b91c1c;color:#fff">پرتکرار</span>';
   if(n >= 3) return '<span class="dup-badge" style="background:#facc15;color:#352600">تکرار</span>';
-  return '<span class="dup-badge" style="background:#16a34a;min-width:42px;min-height:14px" role="img" aria-label="کمتر از سه بار انتشار"></span>';
+  return '<span class="dup-badge" style="background:#16a34a;width:12px;height:12px;min-width:12px;padding:0;border-radius:50%;box-sizing:border-box" role="img" aria-label="کمتر از سه بار انتشار"></span>';
 }
 function listingCardHtml(l){
   const n = l.uploadCount || 1;
