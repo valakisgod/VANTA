@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('assert').strict;
+const fs=require('fs');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+assert(html.includes('id="propertyReviewModal"'));
+assert(html.includes('getIdToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null'));
+assert(html.includes('publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }))'));
+assert(html.includes("if(!canEdit || !propertyReviewCandidate || !document.getElementById('propertyReviewConfirm').checked)"));
+assert(html.includes("const PROPERTY_LINK_API_BASE = '';"),'endpoint must not be guessed');
+assert(html.includes("body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId})"));
+assert(html.includes("reviewButton.classList.toggle('hidden',!canEdit || !event)"));
+console.log('Manual property review UI checks passed');
