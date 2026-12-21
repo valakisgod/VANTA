@@ -1036,6 +1036,37 @@ try {
     #manualPanel .manual-selection-legend{gap:7px;font-size:.59rem}
     .manual-summary-item>span{font-size:.52rem}
   }
+
+  /* Mobile performance/touch pass: navigation stays legible, with fewer
+     expensive rasterized glows and 48–60px actual button hitboxes. */
+  body.show-user .neon-dock{
+    box-shadow:0 4px 14px rgba(8,3,18,.52),inset 0 1px rgba(210,144,255,.13);
+  }
+  body.show-user .neon-dock .dock-item{
+    width:100%;min-height:60px;padding:8px 1px;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;user-select:none;
+  }
+  body.show-user .neon-dock .dock-item svg,
+  body.show-user .neon-dock .dock-item span{pointer-events:none;}
+  body.show-user .neon-dock .dock-item.on{text-shadow:none;background:rgba(129,40,181,.21);}
+  body.show-user .neon-dock .dock-item.on svg{filter:none;}
+  #manualPanel .manual-zone-chips button{min-height:44px;touch-action:manipulation;}
+  #manualPanel .manual-expand-blocks{min-height:44px;touch-action:manipulation;}
+  #manualPanel .manual-block-card{box-shadow:none;}
+  #manualPanel .manual-grid.small button.manual-block-btn{box-shadow:none;}
+  #manualPanel .manual-grid.small button.manual-block-btn.selected{
+    box-shadow:inset 0 0 3px rgba(195,83,248,.26);
+  }
+  #manualPanel .manual-back-button{min-height:44px;}
+  #manualPanel .manual-action-row button{min-height:48px;}
+  body.show-user #ghadirAreaFilters .chip,
+  body.show-user #ghadirSortFilters .chip{min-height:44px;touch-action:manipulation;}
+  body.show-user .today-shortcuts button{min-height:44px;}
+  body.show-user .pager-btns button{min-height:44px;}
+  @media(max-width:350px){
+    body.show-user .neon-dock .dock-item{min-height:60px;}
+    #manualPanel .manual-zone-chips button{font-size:.62rem;}
+  }
 </style>
 </head>
 <body class="show-user">
@@ -1832,32 +1863,52 @@ let maps = [], selectedMapId = null;
 let mapView = { scale: 1, x: 0, y: 0 };
 const MAP_MIN_SCALE = 1, MAP_MAX_SCALE = 6;
 
-function selectNavTab(tab){ setUserTab(tab); }
-
-function setUserTab(tab){
+// Mobile navigation: change visible panels and selected tab immediately, then
+// render the expensive destinations AFTER the browser can paint the new tab.
+// Rapid taps cancel stale work, so an old screen cannot steal the next tap.
+let navRenderGeneration = 0;
+let navRenderPending = false;
+function selectNavTab(tab){ setUserTab(tab, true); }
+function renderActiveTab(tab){
+  if (tab === 'explore') render();
+  else if (tab === 'today') renderToday();
+  else if (tab === 'manual') renderManual();
+  else if (tab === 'buyers') renderBuyers();
+  else if (tab === 'ghadir') renderGhadir();
+  else if (tab === 'saved') renderSaved();
+  else if (tab === 'map') renderMapPanel();
+}
+function setUserTab(tab, deferHeavyRender = false){
   if (tab === 'events') tab = 'explore';
   userTab = tab;
-  // The five approved dock items remain; extra routes live in Today shortcuts.
+  const generation = ++navRenderGeneration;
   document.querySelectorAll('#neonDock .dock-item').forEach(button => {
-    const active=button.dataset.tab===tab;
+    const active = button.dataset.tab === tab;
     button.classList.toggle('on',active);
-    button.setAttribute('aria-current',active?'page':'false');
+    button.setAttribute('aria-current',active ? 'page' : 'false');
   });
-  document.getElementById('todayPanel').classList.toggle('hidden', tab!=='today');
-  document.getElementById('explorePanel').classList.toggle('hidden', tab!=='explore');
-  document.getElementById('manualPanel').classList.toggle('hidden', tab!=='manual');
-  document.getElementById('buyersPanel').classList.toggle('hidden', tab!=='buyers');
-  document.getElementById('ghadirPanel').classList.toggle('hidden', tab!=='ghadir');
-  document.getElementById('savedPanel').classList.toggle('hidden', tab!=='saved');
-  document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
-  if (tab === 'explore'){ render(); }
-  if (tab === 'today'){ renderToday(); }
-  if (tab === 'manual'){ renderManual(); }
-  if (tab === 'buyers'){ renderBuyers(); }
-  if (tab === 'ghadir'){ renderGhadir(); }
-  if (tab === 'saved'){ renderSaved(); }
-  if (tab === 'map'){ renderMapPanel(); }
+  document.getElementById('todayPanel').classList.toggle('hidden', tab !== 'today');
+  document.getElementById('explorePanel').classList.toggle('hidden', tab !== 'explore');
+  document.getElementById('manualPanel').classList.toggle('hidden', tab !== 'manual');
+  document.getElementById('buyersPanel').classList.toggle('hidden', tab !== 'buyers');
+  document.getElementById('ghadirPanel').classList.toggle('hidden', tab !== 'ghadir');
+  document.getElementById('savedPanel').classList.toggle('hidden', tab !== 'saved');
+  document.getElementById('mapPanel').classList.toggle('hidden', tab !== 'map');
 
+  navRenderPending = false;
+  // Explorer was responsive already. Keep its rendering behavior unchanged.
+  if (!deferHeavyRender || tab === 'explore'){
+    renderActiveTab(tab);
+    return;
+  }
+  navRenderPending = true;
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      if (generation !== navRenderGeneration || tab !== userTab) return;
+      navRenderPending = false;
+      renderActiveTab(tab);
+    }, 0);
+  });
 }
 
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
@@ -2583,6 +2634,27 @@ function manualBack(){
 const MANUAL_BLOCK_COUNT = 140;
 const MANUAL_PREVIEW_BLOCK_COUNT = 40;
 
+// Index grouped listings once per dataset, not every time the user taps a
+// numbered block. This also keeps cards out of the DOM until "show files".
+let manualIndexCache = null;
+function getManualIndex(){
+  const grouped = getListingView().grouped;
+  if (manualIndexCache && manualIndexCache.source === grouped) return manualIndexCache;
+  const byZone = new Map(), allBlocks = new Map();
+  for (const l of grouped){
+    const zone = Number(l.zone), block = Number(l.block);
+    if (!Number.isInteger(zone) || zone < 1 || zone > 5 || !Number.isInteger(block)) continue;
+    if (!byZone.has(zone)) byZone.set(zone, new Map());
+    const zoneBlocks = byZone.get(zone);
+    if (!zoneBlocks.has(block)) zoneBlocks.set(block, []);
+    zoneBlocks.get(block).push(l);
+    if (!allBlocks.has(block)) allBlocks.set(block, []);
+    allBlocks.get(block).push(l);
+  }
+  manualIndexCache = { source: grouped, byZone, allBlocks };
+  return manualIndexCache;
+}
+
 function renderManual(){
   if (userTab !== 'manual') return;
   const zoneGridEl = document.getElementById('manualZoneGrid');
@@ -2591,11 +2663,10 @@ function renderManual(){
   if (!zoneGridEl || !blockWrapEl || !resultsWrapEl) return;
 
   const zoneLabel = manualZone === null ? 'همه زون‌ها' : 'زون ' + Number(manualZone).toLocaleString('fa-IR');
-  const grouped = getListingView().grouped;
-  const phase11 = grouped.filter(l => Number(l.zone) >= 1 && Number(l.zone) <= 5);
-  const zoneListings = manualZone === null ? phase11 : phase11.filter(l => Number(l.zone) === manualZone);
-  const occupied = new Set(zoneListings.map(l => Number(l.block)));
-  const picked = manualBlock === null ? [] : zoneListings.filter(l => Number(l.block) === manualBlock);
+  const index = getManualIndex();
+  const zoneBlocks = manualZone === null ? index.allBlocks : (index.byZone.get(manualZone) || new Map());
+  const occupied = new Set(zoneBlocks.keys());
+  const picked = manualBlock === null ? [] : (zoneBlocks.get(manualBlock) || []);
   const count = picked.length;
   const fa = n => Number(n).toLocaleString('fa-IR');
   const stage = manualResultsVisible ? 2 : manualBlock !== null ? 1 : 0;
@@ -2618,25 +2689,51 @@ function renderManual(){
   if (summaryBlock) summaryBlock.textContent = manualBlock === null ? '—' : fa(manualBlock);
   if (summaryCount) summaryCount.textContent = fa(count);
 
-  zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
-    const current = z === manualZone;
-    const label = z === null ? 'همه' : 'زون ' + fa(z);
-    return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
-  }).join('');
+  // Don't detach the tapped zone button unless the zone actually changed.
+  if (zoneGridEl._pffZoneValue !== manualZone || zoneGridEl._pffZoneValue === undefined){
+    zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
+      const current = z === manualZone;
+      const label = z === null ? 'همه' : 'زون ' + fa(z);
+      return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
+    }).join('');
+    zoneGridEl._pffZoneValue = manualZone;
+  }
 
   blockWrapEl.classList.toggle('hidden',manualResultsVisible);
   resultsWrapEl.classList.toggle('hidden',!manualResultsVisible);
   if (!manualResultsVisible){
     const limit = manualShowAllBlocks ? MANUAL_BLOCK_COUNT : MANUAL_PREVIEW_BLOCK_COUNT;
-    let buttons = '';
-    for (let b=1;b<=limit;b++){
-      const has = occupied.has(b);
-      const selected = manualBlock === b;
-      const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل') + (selected ? '، انتخاب‌شده' : '');
-      buttons += `<button type="button" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
-    }
     const grid = document.getElementById('manualBlockGrid');
-    if (grid) grid.innerHTML = buttons;
+    // Keep 40/140 existing buttons alive on a tap; update only the two
+    // selected states. Recreate the grid only when zone, data or expansion changes.
+    if (grid){
+      const prev = grid._pffGrid;
+      const rebuild = !prev || prev.source !== index || prev.zone !== manualZone ||
+        prev.expanded !== manualShowAllBlocks;
+      if (rebuild){
+        let buttons = '';
+        for (let b=1;b<=limit;b++){
+          const has = occupied.has(b);
+          const selected = manualBlock === b;
+          const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل');
+          buttons += `<button type="button" data-block="${b}" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
+        }
+        grid.innerHTML = buttons;
+        grid._pffGrid = { source:index, zone:manualZone, expanded:manualShowAllBlocks, selected:manualBlock };
+      } else if (prev.selected !== manualBlock) {
+        const update = (block, selected) => {
+          if (block === null || block > limit) return;
+          const button = grid.querySelector('button[data-block="' + block + '"]');
+          if (button && button.classList){
+            button.classList.toggle('selected', selected);
+            button.setAttribute('aria-pressed',String(selected));
+          }
+        };
+        update(prev.selected,false);
+        update(manualBlock,true);
+        prev.selected = manualBlock;
+      }
+    }
     const more = document.getElementById('manualExpandBlocks');
     if (more){
       more.classList.toggle('expanded',manualShowAllBlocks);
@@ -3243,29 +3340,40 @@ function countDupKeys(listings){
 // Archived publication records are metadata only; they never become live cards.
 // Exclude any archived ID still present in live listings to avoid double counting.
 let publicationHistory = [];
-function archivedPublicationsFor(docs){
-  const key = dedupKey(docs[0]);
+// Build publication lookup ONCE per grouping. Former code scanned every live
+// listing and every publication record for each individual property card (O(N²)).
+function createPublicationLookup(){
   const liveIds = new Set(allListings.map(l => String(l.id)));
+  const byKey = new Map();
+  for (const h of publicationHistory){
+    if (!byKey.has(h.identityKey)) byKey.set(h.identityKey, []);
+    byKey.get(h.identityKey).push(h);
+  }
+  return { liveIds, byKey };
+}
+function archivedPublicationsFor(docs, lookup){
+  if (!publicationHistory.length || !docs.length) return [];
+  const key = dedupKey(docs[0]);
+  const index = lookup || createPublicationLookup();
   // Similar listing details are not proof that Bale and WhatsApp refer to
   // the same property. Only attach historical events across sources when
   // both sides carry the same explicit stable propertyId.
   const sourceOf = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
   const groupSources = new Set(docs.map(sourceOf));
-  return publicationHistory.filter(h => {
-    if (liveIds.has(String(h.originalId))) return false;
-    const historySource = sourceOf(h);
-    const sameSource = groupSources.has(historySource);
+  return (index.byKey.get(key) || []).filter(h => {
+    if (index.liveIds.has(String(h.originalId))) return false;
+    const sameSource = groupSources.has(sourceOf(h));
     if (!sameSource) {
       const id = typeof h.propertyId === 'string' ? h.propertyId.trim().toLowerCase() : '';
       if (!id || !docs.some(d => typeof d.propertyId === 'string' && d.propertyId.trim().toLowerCase() === id)) return false;
       if (h.zone != null && docs[0].zone != null && String(h.zone) !== String(docs[0].zone)) return false;
       if (h.block != null && docs[0].block != null && String(h.block) !== String(docs[0].block)) return false;
     }
-    return h.identityKey === key;
+    return true; // identityKey already matched by the index
   });
 }
-function withPublicationHistory(group, docs){
-  const history = archivedPublicationsFor(docs);
+function withPublicationHistory(group, docs, lookup){
+  const history = archivedPublicationsFor(docs, lookup);
   if (!history.length) return group;
   const count = history.reduce((n,h) => n + Math.max(1, Number(h.uploadCount || 1)), group.uploadCount);
   const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
@@ -3301,7 +3409,8 @@ function groupListings(list){
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(l);
   }
-  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs));
+  const lookup = publicationHistory.length ? createPublicationLookup() : null;
+  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs, lookup));
 }
 
 function listingCardHtml(l){
@@ -3966,17 +4075,27 @@ document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
 // علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
 // همین باعث می‌شه حتی اگه هیچ فایل جدیدی هم ثبت نشه، درست سرِ نیمه‌شب پاک‌سازی انجام بشه.
 let lastCleanupCheckMinute = null;
+// Construct expensive locale formatters once, not 2x every second on a phone.
+const PFF_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone:'Asia/Tehran', hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'
+});
+const PFF_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone:'Asia/Tehran', dateStyle:'full'
+});
+let pffClockDateMinute = -1;
 function tickClock(){
-  const now = new Date();
-  // ساعتِ دیجیتالِ سبز: اعدادِ انگلیسی، HH:MM:SS — برای همین از en-US با hour12:false استفاده می‌کنیم
-  // (نه fa-IR که اعدادِ فارسی می‌ده)، چون نوعِ دیتا (زمانِ تهران) دست‌نخورده می‌مونه، فقط نمایشش انگلیسیه.
-  const timeFmt = new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Tehran', hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
-  document.getElementById('clockTime').textContent = timeFmt.format(now);
-  // تاریخ همون دیتای قبلی (شمسی) رو نگه می‌داره، فقط دیزاینش با ساعتِ دیجیتالِ بالاش هماهنگ شده.
-  const dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:'Asia/Tehran', dateStyle:'full'});
-  document.getElementById('clockDate').textContent = dateFmt.format(now);
-  checkAlarms();
-  const minuteKey = Math.floor(Date.now() / 60000);
+  const now = new Date(), minuteKey = Math.floor(now.getTime() / 60000);
+  if (!document.hidden){
+    const time = document.getElementById('clockTime');
+    if (time) time.textContent = PFF_TIME_FORMATTER.format(now);
+    // The date changes only on midnight; refreshing per minute is sufficient.
+    if (minuteKey !== pffClockDateMinute){
+      const date = document.getElementById('clockDate');
+      if (date) date.textContent = PFF_DATE_FORMATTER.format(now);
+      pffClockDateMinute = minuteKey;
+    }
+  }
+  checkAlarms(); // must keep running every second for reminders
   if (minuteKey !== lastCleanupCheckMinute){
     lastCleanupCheckMinute = minuteKey;
     runAutoCleanup();
@@ -4243,7 +4362,9 @@ function scheduleListingRender(){
   listingRenderPending = true;
   requestAnimationFrame(() => {
     listingRenderPending = false;
-    // Render whichever panel is active NOW, not when the update arrived.
+    // A just-tapped tab has an already-scheduled render after the paint.
+    // Avoid a competing Firebase render that blocks the navigation feedback.
+    if (navRenderPending) return;
     if (userTab === 'explore') render();
     else if (userTab === 'manual') renderManual();
     else if (userTab === 'saved') renderSaved();
@@ -4434,9 +4555,10 @@ const TODAY_SECTION_LIMIT = 5;
 const TODAY_CHEAP_PCT = -10;
 const TODAY_LATE_KEEP_DAYS = 7;   // یادآوریِ زنگ‌نخوره‌ی قدیمی‌تر از این دیگه «پیگیریِ امروز» نیست (وگرنه همیشه بالای لیست می‌موند)
 
-function buildTodaySummary({ listings, rules, alarms, nowMs, buyersFor, cmpFor, tagsFor }){
+function buildTodaySummary({ listings, grouped, rules, alarms, nowMs, buyersFor, cmpFor, tagsFor }){
   const since = nowMs - TODAY_WINDOW_MS;
-  const groups = groupListings((listings || []).filter(l => !l.archived));
+  // Reuse cached live groups when called from the UI; keep standalone callers intact.
+  const groups = grouped || groupListings((listings || []).filter(l => !l.archived));
   const fresh = groups.filter(l => { const t = new Date(l.createdAt).getTime(); return !isNaN(t) && t >= since; })
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const byZone = {};
@@ -4466,14 +4588,14 @@ function todaySectionHtml(title, items, renderItem, total){
 function goExploreNewest(){
   sortMode = 'time';
   document.querySelectorAll('#sortFilters .chip').forEach(c => { const on = c.dataset.sort === 'time'; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on)); });
-  setUserTab('explore'); render();
+  setUserTab('explore');
 }
 
 function renderToday(){
   if (userTab !== 'today') return;
   const box = document.getElementById('todayBody');
   if (!box) return;
-  const S = buildTodaySummary({ listings: allListings, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
+  const S = buildTodaySummary({ listings: allListings, grouped: getListingView().grouped, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
   const zoneLine = Object.keys(S.byZone).sort().map(z => `${zoneLabel(z === 'kuhsar' || z === 'ghadir' ? z : +z)}: ${S.byZone[z]}`).join(' · ');
   let html = `<div class="today-hero">
     <span class="today-hero-icon" aria-hidden="true">▦</span>
