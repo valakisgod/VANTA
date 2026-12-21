@@ -340,7 +340,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     html.includes("onclick=\"selectNavTab('saved')\"") &&
     html.includes("onclick=\"selectNavTab('map')\""),
     'منوهای ذخیره‌ها و نقشه از خانه قابل استفاده باشند');
-  assert(html.includes("saved ? '♥' : '♡'") && html.includes('aria-pressed='),
+  assert(grab('listingCardHtml').includes('savedHeartSvg()') &&
+    grab('listingCardHtml').includes('aria-pressed=') && grab('listingCardHtml').includes('toggleSaveListing(this.dataset.saveListing)'),
     'ذخیره با قلب و وضعیت قابل دسترس نمایش داده شود');
 }
 // Detail features are extracted from original text without inventing missing fields.
@@ -488,8 +489,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 {
   assert(html.includes('id="buyersCount"') && html.includes('class="buyers-intro"'),
     'خواهان‌ها سربرگ و شمارنده واقعی داشته باشند');
-  assert(html.includes("saved ? '♥' : '♡'") &&
-    html.includes('aria-pressed=') && html.includes('toggleSaveBuyer('),
+  assert(grab('buyerCardHtml').includes('savedHeartSvg()') &&
+    grab('buyerCardHtml').includes('aria-pressed=') && grab('buyerCardHtml').includes('toggleSaveBuyer(this.dataset.saveBuyer)'),
     'قلب ذخیره خواهان همان رفتار قبلی را حفظ کند');
   assert(html.includes('class="detail-info buyer-detail-head"'),
     'جزئیات خواهان با طراحی مشترک نمایش داده شود');
