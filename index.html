@@ -1036,6 +1036,37 @@ try {
     #manualPanel .manual-selection-legend{gap:7px;font-size:.59rem}
     .manual-summary-item>span{font-size:.52rem}
   }
+
+  /* Mobile performance/touch pass: navigation stays legible, with fewer
+     expensive rasterized glows and 48–60px actual button hitboxes. */
+  body.show-user .neon-dock{
+    box-shadow:0 4px 14px rgba(8,3,18,.52),inset 0 1px rgba(210,144,255,.13);
+  }
+  body.show-user .neon-dock .dock-item{
+    width:100%;min-height:60px;padding:8px 1px;touch-action:manipulation;
+    -webkit-tap-highlight-color:transparent;user-select:none;
+  }
+  body.show-user .neon-dock .dock-item svg,
+  body.show-user .neon-dock .dock-item span{pointer-events:none;}
+  body.show-user .neon-dock .dock-item.on{text-shadow:none;background:rgba(129,40,181,.21);}
+  body.show-user .neon-dock .dock-item.on svg{filter:none;}
+  #manualPanel .manual-zone-chips button{min-height:44px;touch-action:manipulation;}
+  #manualPanel .manual-expand-blocks{min-height:44px;touch-action:manipulation;}
+  #manualPanel .manual-block-card{box-shadow:none;}
+  #manualPanel .manual-grid.small button.manual-block-btn{box-shadow:none;}
+  #manualPanel .manual-grid.small button.manual-block-btn.selected{
+    box-shadow:inset 0 0 3px rgba(195,83,248,.26);
+  }
+  #manualPanel .manual-back-button{min-height:44px;}
+  #manualPanel .manual-action-row button{min-height:48px;}
+  body.show-user #ghadirAreaFilters .chip,
+  body.show-user #ghadirSortFilters .chip{min-height:44px;touch-action:manipulation;}
+  body.show-user .today-shortcuts button{min-height:44px;}
+  body.show-user .pager-btns button{min-height:44px;}
+  @media(max-width:350px){
+    body.show-user .neon-dock .dock-item{min-height:60px;}
+    #manualPanel .manual-zone-chips button{font-size:.62rem;}
+  }
 </style>
 </head>
 <body class="show-user">
@@ -4044,17 +4075,27 @@ document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
 // علاوه بر هر بار که لیست فایل‌ها آپدیت می‌شه (در init)، اینجا هم هر دقیقه چک می‌کنیم —
 // همین باعث می‌شه حتی اگه هیچ فایل جدیدی هم ثبت نشه، درست سرِ نیمه‌شب پاک‌سازی انجام بشه.
 let lastCleanupCheckMinute = null;
+// Construct expensive locale formatters once, not 2x every second on a phone.
+const PFF_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone:'Asia/Tehran', hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'
+});
+const PFF_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone:'Asia/Tehran', dateStyle:'full'
+});
+let pffClockDateMinute = -1;
 function tickClock(){
-  const now = new Date();
-  // ساعتِ دیجیتالِ سبز: اعدادِ انگلیسی، HH:MM:SS — برای همین از en-US با hour12:false استفاده می‌کنیم
-  // (نه fa-IR که اعدادِ فارسی می‌ده)، چون نوعِ دیتا (زمانِ تهران) دست‌نخورده می‌مونه، فقط نمایشش انگلیسیه.
-  const timeFmt = new Intl.DateTimeFormat('en-US', {timeZone:'Asia/Tehran', hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'});
-  document.getElementById('clockTime').textContent = timeFmt.format(now);
-  // تاریخ همون دیتای قبلی (شمسی) رو نگه می‌داره، فقط دیزاینش با ساعتِ دیجیتالِ بالاش هماهنگ شده.
-  const dateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {timeZone:'Asia/Tehran', dateStyle:'full'});
-  document.getElementById('clockDate').textContent = dateFmt.format(now);
-  checkAlarms();
-  const minuteKey = Math.floor(Date.now() / 60000);
+  const now = new Date(), minuteKey = Math.floor(now.getTime() / 60000);
+  if (!document.hidden){
+    const time = document.getElementById('clockTime');
+    if (time) time.textContent = PFF_TIME_FORMATTER.format(now);
+    // The date changes only on midnight; refreshing per minute is sufficient.
+    if (minuteKey !== pffClockDateMinute){
+      const date = document.getElementById('clockDate');
+      if (date) date.textContent = PFF_DATE_FORMATTER.format(now);
+      pffClockDateMinute = minuteKey;
+    }
+  }
+  checkAlarms(); // must keep running every second for reminders
   if (minuteKey !== lastCleanupCheckMinute){
     lastCleanupCheckMinute = minuteKey;
     runAutoCleanup();
