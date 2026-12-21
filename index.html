@@ -1834,6 +1834,7 @@ async function refreshAuth(){
   authKey = key;
   if (changed && authInitDone){
     attachSavedListener();
+    syncPublicationListener();
     render(); renderBuyers();
   }
   return changed;
@@ -3493,6 +3494,31 @@ function countDupKeys(listings){
 // Archived publication records are metadata only; they never become live cards.
 // Exclude any archived ID still present in live listings to avoid double counting.
 let publicationHistory = [];
+let publicationUnsubscribe = null, publicationOwner = null, publicationGeneration = 0;
+function syncPublicationListener(){
+  const owner = db && canEdit && userId ? userId : null;
+  if (owner === publicationOwner && (publicationUnsubscribe || !owner)) return;
+  const generation = ++publicationGeneration;
+  if (publicationUnsubscribe) publicationUnsubscribe();
+  publicationUnsubscribe = null;
+  publicationOwner = owner;
+  publicationHistory = [];
+  listingViewCache = null;
+  if (!owner) { scheduleListingRender(); return; }
+  publicationUnsubscribe = db.collection('listing_publications').onSnapshot(snap => {
+    if (generation !== publicationGeneration) return;
+    publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
+    listingViewCache = null;
+    scheduleListingRender();
+  }, err => {
+    if (generation !== publicationGeneration) return;
+    publicationUnsubscribe = null;
+    publicationHistory = [];
+    listingViewCache = null;
+    scheduleListingRender();
+    console.warn('Publication history unavailable:', err);
+  });
+}
 // Build publication lookup ONCE per grouping. Former code scanned every live
 // listing and every publication record for each individual property card (O(N²)).
 function createPublicationLookup(){
@@ -4467,7 +4493,7 @@ async function fetchBaleListings(){
 
 // Gate 018 — فایل‌های Operator همراه با متن اصلی پیام واتساپ.
 // کارت‌ها فقط فیلدهای ساختاریافته را نشان می‌دهند؛ raw فقط در جزئیات نمایش داده می‌شود.
-let operatorUnsubscribe = null;
+let operatorUnsubscribe = null, operatorRetryAt = 0, operatorRetryDelay = 60000;
 // Compare mapped records without allocating one giant JSON string for every poll.
 function sameOperatorListings(previous, incoming){
   if (previous.length !== incoming.length) return false;
@@ -4498,8 +4524,10 @@ function operatorTimestamp(value, fallback = null){
   return fallback;
 }
 function fetchOperatorListings(){
-  if (!db || operatorUnsubscribe) return;
+  if (!db || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    operatorRetryDelay = 60000;
+    operatorRetryAt = 0;
     const incomingOperatorListings = (snap.docs || []).map(d => {
       const f = d.data() || {};
       return {
@@ -4517,6 +4545,9 @@ function fetchOperatorListings(){
     }
   }, e => {
     operatorUnsubscribe = null;
+    const quota = e && e.code === 'resource-exhausted';
+    operatorRetryAt = Date.now() + Math.max(operatorRetryDelay, quota ? 15 * 60000 : 0);
+    operatorRetryDelay = Math.min(15 * 60000, operatorRetryDelay * 2);
     console.error('خطا در خواندن فایل‌های Operator:', e);
   });
 }
@@ -4580,16 +4611,7 @@ async function init(){
 
   // Read only: a missing collection or restrictive rules must never break listings.
   // Subscribe only for editors; no archive documents are ever shown as active listings.
-  if (canEdit){
-    db.collection('listing_publications').onSnapshot(
-      snap => {
-        publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
-        listingViewCache = null;
-        scheduleListingRender();
-      },
-      err => console.warn('Publication history unavailable:', err)
-    );
-  }
+  syncPublicationListener();
 
   let listingsSnapshotLoaded = false;
   db.collection('listings').orderBy('createdAt','desc').onSnapshot(
