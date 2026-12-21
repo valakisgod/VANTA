@@ -2738,7 +2738,10 @@ function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
   const reviewButton=document.getElementById('propertyReviewOpenButton');
-  const event=publicationHistory.find(h=>String(h.originalId)===String(doc.id));
+  // Only a trusted explicit source/document identifier can select a history
+  // event. Similar address, price or phone must never select another unit.
+  const event=publicationHistory.find(h=>String(h.originalId)===String(doc.id)) ||
+    publicationHistory.find(h=>String(h.id)===String(doc.id));
   reviewButton.classList.toggle('hidden',!canEdit || !event);
   reviewButton.dataset.publicationId=event ? String(event.id) : '';
 
