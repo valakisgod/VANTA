@@ -126,7 +126,8 @@ const http = require('http');
 const PORT = process.env.PORT || 3000;
 http.createServer(async (req, res) => {
   if (req.url === '/api/admin/property-links') {
-    return handleAdminPropertyLink(req, res, {db, auth:admin.auth()});
+    return handleAdminPropertyLink(req, res, {db, auth:admin.auth(),
+      allowedOrigins:(process.env.ADMIN_PROPERTY_LINK_ORIGINS || '').split(',').map(s=>s.trim()).filter(Boolean)});
   }
   if (req.method === 'POST' && req.url === '/api/operator/v1/leads') {
     if (!OPERATOR_BRIDGE_KEY || req.headers['x-operator-key'] !== OPERATOR_BRIDGE_KEY) {

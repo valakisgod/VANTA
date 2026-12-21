@@ -24,17 +24,21 @@ const auth={verifyIdToken:async (token,revoked)=>{
  if(token!=='good')throw Error('Firebase ID token has expired');
  return {email:'valakisgod@gmail.com',email_verified:true};
 }};
-async function call(method,authorization,body){
+async function call(method,authorization,body,origin){
  const req={
-   method,headers:{...(authorization?{authorization}:{}),'content-length':String(Buffer.byteLength(body))},
+   method,headers:{...(origin?{origin}:{}),...(authorization?{authorization}:{}),'content-length':String(Buffer.byteLength(body))},
    async *[Symbol.asyncIterator](){yield Buffer.from(body);},
  };
  const res={writeHead(status){this.status=status;},end(text){this.body=JSON.parse(text);}};
- await handleAdminPropertyLink(req,res,{db,auth});
+ await handleAdminPropertyLink(req,res,{db,auth,allowedOrigins:['https://pardis.example']});
  return res;
 }
 (async()=>{
  const body=JSON.stringify({firstId:ids[0],secondId:ids[1],propertyId:'unit_12345678'});
+ assert.equal((await call('OPTIONS',null,'','https://evil.example')).status,403);
+ assert.equal((await call('POST','Bearer good',body,'https://evil.example')).status,403);
+ assert.equal((await call('OPTIONS',null,'','https://pardis.example')).status,204);
+ assert.equal(writes,0);
  assert.equal((await call('POST',null,body)).status,401);
  assert.equal((await call('GET','Bearer good',body)).status,405);
  assert.equal((await call('POST','Bearer good','{}')).status,400);

@@ -1,11 +1,22 @@
 'use strict';
 const { linkPropertyPublicationsWithToken } = require('./admin-property-link-auth');
 
-async function handleAdminPropertyLink(req, res, {db, auth}) {
+async function handleAdminPropertyLink(req, res, {db, auth, allowedOrigins = []}) {
+  // Explicit origin allowlist: never reflect an arbitrary browser Origin.
+  const origin=typeof req.headers.origin==='string' ? req.headers.origin : '';
+  const allowed=Array.isArray(allowedOrigins) && allowedOrigins.includes(origin);
+  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Origin'};
+  if(allowed) {
+    headers['Access-Control-Allow-Origin']=origin;
+    headers['Access-Control-Allow-Methods']='POST, OPTIONS';
+    headers['Access-Control-Allow-Headers']='Authorization, Content-Type';
+  }
   const reply=(status,body)=>{
-    res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+    res.writeHead(status,headers);
     res.end(JSON.stringify(body));
   };
+  if(origin && !allowed) return reply(403,{ok:false,error:'origin-not-allowed'});
+  if(req.method==='OPTIONS') return reply(204,{});
   if (req.method !== 'POST') return reply(405,{ok:false,error:'method-not-allowed'});
   const header=req.headers.authorization;
   if (typeof header !== 'string' || !/^Bearer [^\s]+$/.test(header)) {
