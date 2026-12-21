@@ -4641,12 +4641,11 @@ function operatorTimestamp(value, fallback = null){
   return fallback;
 }
 function fetchOperatorListings(){
-  if (!db || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
+  if (!db || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
     const sourceState=snapshotLiveState(snap);markAtlasSource('operator',sourceState);
     if(sourceState!=='server'&&!snap.docs?.length&&operatorListings.length)return;
-    operatorRetryDelay = 60000;
-    operatorRetryAt = 0;
+    if(sourceState==='server'){operatorRetryDelay=60000;operatorRetryAt=0;}
     const incomingOperatorListings = (snap.docs || []).map(d => {
       const f = d.data() || {};
       return {
@@ -4665,8 +4664,7 @@ function fetchOperatorListings(){
   }, e => {
     markAtlasSource('operator','error');
     operatorUnsubscribe = null;
-    const quota = e && e.code === 'resource-exhausted';
-    operatorRetryAt = Date.now() + Math.max(operatorRetryDelay, quota ? 15 * 60000 : 0);
+    operatorRetryAt = Date.now() + listingRetryWait(e,operatorRetryDelay);
     operatorRetryDelay = Math.min(15 * 60000, operatorRetryDelay * 2);
     console.error('خطا در خواندن فایل‌های Operator:', e);
   }, {includeMetadataChanges:true});
@@ -4709,6 +4707,44 @@ function mergeListingSources(){
   scheduleListingRender();
 }
 
+// A terminated Firestore listener must be recreated; a healthy listener handles
+// ordinary network reconnects itself. Reuse the existing 60-second refresh cycle.
+function listingRetryWait(error,delay){
+ const code=String(error?.code||'');
+ return /(?:^|\/)(resource-exhausted|permission-denied|unauthenticated|failed-precondition)$/.test(code)?900000:Math.min(900000,Math.max(60000,delay));
+}
+let ownListener=null,ownRetryAt=0,ownRetryDelay=60000;
+function fetchOwnListings(){
+ if(!db||!atlasOnline||ownListener||Date.now()<ownRetryAt)return;
+ const token={unsubscribe:null};
+ ownListener=token;
+ let loaded=false;
+ function fail(error){
+  if(ownListener!==token)return;
+  ownListener=null;
+  ownRetryAt=Date.now()+listingRetryWait(error,ownRetryDelay);
+  ownRetryDelay=Math.min(900000,ownRetryDelay*2);
+  if(typeof token.unsubscribe==='function'){try{token.unsubscribe();}catch(_){}}
+  markAtlasSource('own','error');setHeaderConnection(false);
+  console.warn('Manual listing listener will retry:',error?.code||'unknown');
+ }
+ try{
+  token.unsubscribe=db.collection('listings').orderBy('createdAt','desc').onSnapshot(snap=>{
+   if(ownListener!==token)return;
+   const sourceState=snapshotLiveState(snap);markAtlasSource('own',sourceState);
+   if(sourceState==='server'){ownRetryAt=0;ownRetryDelay=60000;}
+   if(sourceState!=='server'&&!snap.docs?.length&&ownListings.length){loaded=false;return;}
+   setHeaderConnection(sourceState==='server'?true:null);
+   const unchanged=loaded&&typeof snap.docChanges==='function'&&snap.docChanges().length===0;
+   loaded=true;
+   if(unchanged)return;
+   ownListings=snap.docs.map(d=>({id:d.id,...d.data()}));
+   mergeListingSources();
+   if(savedIdsLoaded)runAutoCleanup();
+  },fail,{includeMetadataChanges:true});
+  if(ownListener!==token&&typeof token.unsubscribe==='function')token.unsubscribe();
+ }catch(error){fail(error);}
+}
 async function init(){
   // منتظرِ backend (Firebase: شاملِ ورودِ ناشناسِ خودکار) می‌مونیم؛ null یعنی اتصال برقرار نشد.
   backend = await window.__backendReady;
@@ -4734,25 +4770,7 @@ async function init(){
   // Subscribe only for editors; no archive documents are ever shown as active listings.
   syncPublicationListener();
 
-  let listingsSnapshotLoaded = false;
-  db.collection('listings').orderBy('createdAt','desc').onSnapshot(
-    snap => {
-      // Ignore metadata-only snapshots after the first load, when supported.
-      // Custom backend shims without docChanges keep their existing behavior.
-      const sourceState=snapshotLiveState(snap);markAtlasSource('own',sourceState);
-      if(sourceState!=='server'&&!snap.docs?.length&&ownListings.length){listingsSnapshotLoaded=false;return;}
-      setHeaderConnection(sourceState==='server'?true:null);
-      const unchanged = listingsSnapshotLoaded && typeof snap.docChanges === 'function'
-        && snap.docChanges().length === 0;
-      listingsSnapshotLoaded = true;
-      if (unchanged) return;
-      ownListings = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-      mergeListingSources();
-      if (savedIdsLoaded) runAutoCleanup();
-    },
-    err => { markAtlasSource('own','error');setHeaderConnection(false); document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; },
-    {includeMetadataChanges:true}
-  );
+  fetchOwnListings();
 
   // آگهی‌هایی که سرویسِ خودکارِ بله توی Firestoreِ جدا ذخیره می‌کنه، جدا از دیتابیسِ خودِ این
   // صفحه خونده می‌شن (چون «db» اینجا شیمِ Firestoreِ پروژه‌ی خودِ برنامه است و این کالکشن باید بدونِ ورود هم خونده بشه) و بعد کنارِ
@@ -4761,7 +4779,7 @@ async function init(){
   if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
   fetchBaleListings();
   fetchOperatorListings();
-  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchBaleListings();fetchOperatorListings();}}}
+  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchOwnListings();fetchBaleListings();fetchOperatorListings();}}}
   setInterval(refreshExistingSources,60000);
   document.addEventListener('visibilitychange',refreshExistingSources);
   window.addEventListener('offline',()=>setAtlasOnline(false));
