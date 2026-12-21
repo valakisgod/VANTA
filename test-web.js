@@ -352,5 +352,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l)'),
     'فیلتر برچسب و تازگی روی نتایج کوهسار و غدیر اعمال شود');
 }
+// Today dashboard uses actual summary counters, not mock design figures.
+{
+  assert(html.includes('class="today-hero"') && html.includes('امروز در پردیس فایل'),
+    'سربرگ امروز مطابق طراحی جدید باشد');
+  for(const key of ['fresh','drops','matches','cheap']){
+    assert(html.includes("${S."+key+".length.toLocaleString('fa-IR')}"),
+      'آمار واقعی امروز نمایش داده شود: '+key);
+  }
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
