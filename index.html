@@ -4407,11 +4407,13 @@ function saveBaleCache(){
 let baleQueryBroken = false, baleLegacyAt = 0, baleRetryAt = 0;
 async function fetchBaleListingsLegacy(){
   try {
+    const token = await backend?.auth?.getIdToken();
+    if (!token) return;
     let docs = []; let pageToken = '';
     for (let i = 0; i < 10; i++){ // حداکثر ۱۰ صفحه (۳۰۰۰ آگهی) — بیشتر از این لازم نمی‌شه
       const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents/bale_listings?pageSize=300`
         + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
-      const res = await fetch(url);
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       docs = docs.concat(data.documents || []);
@@ -4446,13 +4448,15 @@ async function fetchBaleListings(){
     return await fetchBaleListingsLegacy();
   }
   try {
+    const token = await backend?.auth?.getIdToken();
+    if (!token) return;
     const nowMs = Date.now();
     const floorIso = new Date(nowMs - BALE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
     let since = (baleLastCreated && baleLastCreated > floorIso) ? baleLastCreated : floorIso;
     const url = `https://firestore.googleapis.com/v1/projects/${BALE_FIRESTORE_PROJECT}/databases/(default)/documents:runQuery`;
     let changed = false;
     for (let i = 0; i < 20; i++){
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(baleQueryBody(since, BALE_QUERY_LIMIT)) });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(baleQueryBody(since, BALE_QUERY_LIMIT)) });
       if (!res.ok){
         if (res.status === 429 || res.status >= 500) baleRetryAt = Date.now() + 15 * 60 * 1000;
         else if (res.status === 400) baleQueryBroken = true;
