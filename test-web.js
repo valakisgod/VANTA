@@ -614,8 +614,13 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(renders.join(',')==='today',
     'رندر قدیمی انتخاب دستی لغو و فقط صفحه آخر ساخته شود');
   navCtx.selectNavTab('explore');
-  assert(renders.join(',')==='today,explore' && !get('explorePanel').classList.contains('hidden'),
-    'اکسپلور مثل قبل به صورت فوری رندر شود');
+  assert(renders.join(',')==='today' && !get('explorePanel').classList.contains('hidden') && navButtons[0].attributes['aria-current']==='page',
+    'اکسپلور فوراً فعال شود و رندر پس از بازخورد لمس انجام شود');
+  frames.splice(0).forEach(cb=>cb());
+  timers.splice(0).forEach(cb=>cb());
+  assert(renders.join(',')==='today,explore', 'اکسپلور پس از بازخورد دقیقاً یک بار رندر شود');
+  navCtx.selectNavTab('explore');
+  assert(frames.length===0 && timers.length===0 && renders.join(',')==='today,explore', 'لمس مجدد منوی فعال رندر اضافی ایجاد نکند');
 }
 
 // History lookup must remain source-safe and indexed even for larger input.
