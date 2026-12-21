@@ -27,7 +27,7 @@ function load(names, ctx) {
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
-const ctx = load(['buildTodaySummary', 'groupListings', 'createPublicationLookup', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'parsePriceToMillions', 'adMatchesRule', 'describeRule', 'fsValueToJs', 'fsFieldsToObj', 'baleQueryBody', 'parseRunQuery', 'mapBaleDoc', 'repairLegacyBaleContactPrice', 'mergeBale', 'lastSeenOf', 'daysSince', 'isStale', 'matchesFresh', 'staleBadgeHtml', 'timeLineHtml', 'relTime', 'tehranMidnightTimestamp', 'followUpTime', 'floorLabel', 'zoneLabel', 'followUpLabel', 'normalizeNumbers', 'normalizeChars', 'extractTags', 'displayTags', 'listingTags', 'matchesTags', 'tagsHtml', 'dedupKey', 'unitId', 'getBlockStats', 'medianOf', 'fmtMillions', 'priceVsBlock', 'cmpBadgeHtml', 'cmpDetailHtml'],
+const ctx = load(['buildTodaySummary', 'groupListings', 'createPublicationLookup', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'parsePriceToMillions', 'adMatchesRule', 'describeRule', 'fsValueToJs', 'fsFieldsToObj', 'baleQueryBody', 'parseRunQuery', 'mapBaleDoc', 'repairLegacyBaleContactPrice','sourcePriceText','sourceMeterPriceText', 'mergeBale', 'lastSeenOf', 'daysSince', 'isStale', 'matchesFresh', 'staleBadgeHtml', 'timeLineHtml', 'relTime', 'tehranMidnightTimestamp', 'followUpTime', 'floorLabel', 'zoneLabel', 'followUpLabel', 'normalizeNumbers', 'normalizeChars', 'extractTags', 'displayTags', 'listingTags', 'matchesTags', 'tagsHtml', 'dedupKey', 'unitId', 'getBlockStats', 'medianOf', 'fmtMillions', 'priceVsBlock', 'cmpBadgeHtml', 'cmpDetailHtml'],
   { allListings: [], esc: x => String(x), Intl, Date, Math });
 const L = (o) => Object.assign({ id: Math.random(), zone: 3, block: 12, floor: 1, direction: 'شمالی', price: 6000, phone: '0912', createdAt: '2026-10-01T00:00:00Z' }, o);
 const setAll = (arr) => { ctx.allListings = arr; };   // آرایه‌ی تازه = کش باطل می‌شه، مثل mergeListingSources
@@ -300,7 +300,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 
 // Bale live Firestore fields must survive mapping to the listing UI.
 {
-  const baleCtx = load(['mapBaleDoc','repairLegacyBaleContactPrice','normalizeNumbers','normalizeChars'], { fsFieldsToObj: fields => Object.fromEntries(
+  const baleCtx = load(['mapBaleDoc','repairLegacyBaleContactPrice','sourcePriceText','sourceMeterPriceText','normalizeNumbers','normalizeChars'], { fsFieldsToObj: fields => Object.fromEntries(
     Object.entries(fields).map(([k,v])=>[k,v.integerValue != null ? Number(v.integerValue) : v.stringValue])
   ) });
   const doc = baleCtx.mapBaleDoc({
@@ -898,16 +898,24 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const bad={id:'bale_example',source:'bale',zone:2,block:69,floor:3,price:912,priceText:'0912',phone:null,
     priceDrop:{from:9700,to:912},raw:'فاز 11 زون 2 بلوک 69\nطبقه 3 جنوب غربی\n۹ صافی\n0912 345 67 89'};
   const fixed=ctx.repairLegacyBaleContactPrice(bad);
-  assert(fixed.id===bad.id&&fixed.raw===bad.raw&&fixed.price===9000&&fixed.priceText==='9'&&fixed.phone==='09123456789'&&!fixed.priceDrop,'Historical safi/phone correction keeps ID and original text and drops false discount');
+  assert(fixed.id===bad.id&&fixed.raw===bad.raw&&fixed.price===9000&&fixed.priceText==='۹ صافی'&&fixed.phone==='09123456789'&&!fixed.priceDrop,'Historical safi/phone correction keeps ID and original text and drops false discount');
   assert(bad.price===912&&bad.phone===null,'Historical source object is not mutated');
   const commercial=ctx.repairLegacyBaleContactPrice({...bad,raw:'زون 4 جنوبی\nهمکف\n28 متر\nمتری 850\n0912 01234 56'});
-  assert(commercial.phone==='09120123456'&&commercial.price===null&&commercial.priceText===null,'Historical commercial price remains unknown instead of guessing total');
+  assert(commercial.phone==='09120123456'&&commercial.price===null&&commercial.priceText==='متری 850','Historical commercial price remains unknown instead of guessing total');
   const valid={...bad,price:9700,priceText:'9/700'};
   assert(ctx.repairLegacyBaleContactPrice(valid)===valid,'Valid existing price not overwritten');
   const ambiguous={...bad,raw:bad.raw+'\n0935 222 33 44'};
   assert(ctx.repairLegacyBaleContactPrice(ambiguous)===ambiguous,'Multiple contact numbers not assigned by guess');
   const record=ctx.mapBaleDoc({name:'x/bad',fields:{zone:{integerValue:'2'},block:{integerValue:'69'},price:{integerValue:'912'},priceText:{stringValue:'0912'},raw:{stringValue:bad.raw}}});
   assert(record.price===9000&&record.phone==='09123456789','Actual Bale document mapper corrects historical price/phone before grouping');
+}
+// UI must use the original written quote, never format its calculation value.
+{
+  const c={};vm.createContext(c);vm.runInContext(grab('priceShown'),c);
+  assert(c.priceShown({price:9000,priceText:'۹ صافی'})==='۹ صافی','Display exact safi quote');
+  assert(c.priceShown({price:null,priceText:'متری ۸۵۰'})==='متری ۸۵۰','Display per-meter quote without a total');
+  assert(c.priceShown({price:9000})==='','No invented display amount when source text is missing');
+  assert(grab('flushAtlasLiveCounts').includes("price:String(priceShown(l)||'')")&&html.includes('قیمت: ${esc(price)}'),'Map and detail use price label instead of numeric conversion');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
