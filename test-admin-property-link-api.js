@@ -21,6 +21,7 @@ const db={
 };
 const auth={verifyIdToken:async (token,revoked)=>{
  verified++;assert.equal(revoked,true);
+ if(token==='expired-code'){const err=Error('expired');err.code='auth/id-token-expired';throw err;}
  if(token!=='good')throw Error('Firebase ID token has expired');
  return {email:'valakisgod@gmail.com',email_verified:true};
 }};
@@ -42,12 +43,14 @@ async function call(method,authorization,body,origin){
  assert.equal((await call('POST',null,body)).status,401);
  assert.equal((await call('GET','Bearer good',body)).status,405);
  assert.equal((await call('POST','Bearer good','{}')).status,400);
+ assert.equal((await call('POST','Bearer good','{bad-json')).status,400);
+ assert.equal((await call('POST','Bearer expired-code',body)).status,403);
  assert.equal((await call('POST','Bearer bad',body)).status,403);
  assert.equal(writes,0);
  const ok=await call('POST','Bearer good',body);
  assert.equal(ok.status,200);assert.equal(ok.body.ok,true);assert.equal(writes,2);
  const conflict=await call('POST','Bearer good',JSON.stringify({firstId:ids[0],secondId:ids[1],propertyId:'unit_87654321'}));
  assert.equal(conflict.status,409);
- assert.equal(verified,3);
+ assert.equal(verified,4);
  console.log('Admin property link HTTP API tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
