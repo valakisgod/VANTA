@@ -727,6 +727,35 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   const chosen=badges.find(b=>b.f===2);
   assert(m.hitOrbitLiveBadge(chosen.x,chosen.y,badges).f===2&&!m.hitOrbitLiveBadge(350,400,badges),'Badge taps target the corresponding floor');
   assert(m.layoutOrbitLiveBadges(visible,new Map(),360,600,2).length===0,'No badges without live counts');
+  // ORBIT performance: pause the covered map, coalesce paints and release transient buffers.
+  const scheduled=new Map();let seq=0,atlasPaints=0,towerPaints=0;
+  const perf={frame:0,oframe:0,atlasRenderPaused:false,orbit:{hidden:false},
+    requestAnimationFrame:cb=>{scheduled.set(++seq,cb);return seq;},
+    cancelAnimationFrame:id=>scheduled.delete(id),
+    renderCanvas:()=>atlasPaints++,paintOrbit:()=>towerPaints++,
+    moved:false,op:new Map(),faces:[{}],outline:[{}],orbitLiveBadges:[{}],
+    origin:[10,20],oc:{width:720,height:1280}};
+  const tick=()=>{const list=[...scheduled.values()];scheduled.clear();list.forEach(cb=>cb());};
+  vm.createContext(perf);
+  vm.runInContext(['apply','pauseAtlasForOrbit','resumeAtlasAfterOrbit','orbitDraw','orbitFullDetail','orbitEndPointer','releaseOrbitRender'].map(take).join('\n'),perf);
+  perf.apply();perf.pauseAtlasForOrbit();perf.apply();tick();
+  assert(atlasPaints===0&&perf.frame===0,'Covered ATLAS cancels pending frame and ignores further redraw requests');
+  perf.resumeAtlasAfterOrbit();perf.apply();tick();
+  assert(atlasPaints===1,'Returning to ATLAS paints the latest state exactly once');
+  perf.orbitDraw();perf.orbitDraw();tick();
+  assert(towerPaints===1,'ORBIT coalesces repeated draw requests');
+  perf.op.set(1,[]);perf.op.set(2,[]);perf.moved=true;
+  assert(!perf.orbitFullDetail(),'Active rotation or pinch skips only decorative detail');
+  perf.orbitEndPointer(1);
+  assert(!perf.orbitFullDetail()&&scheduled.size===0,'Remaining pointer keeps gesture mode active');
+  perf.orbitEndPointer(2);perf.orbitEndPointer(2);
+  assert(perf.orbitFullDetail()&&scheduled.size===1,'Last pointer release or cancellation restores full quality once');
+  tick();
+  perf.orbitDraw();perf.orbit.hidden=true;perf.releaseOrbitRender();tick();
+  assert(perf.oc.width===1&&perf.oc.height===1&&perf.faces.length===0&&perf.outline.length===0&&perf.orbitLiveBadges.length===0&&scheduled.size===0&&towerPaints===2,'Closing ORBIT cancels pending draw and releases canvas and transient geometry');
+  perf.orbitDraw();tick();
+  assert(towerPaints===2,'Hidden tower does not repaint');
+
 
 }
 // LIVE bridge: batch bursts, suppress identical payloads, and stop while off.
