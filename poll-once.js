@@ -69,11 +69,20 @@ async function fetchUpdates(offset) {
 // آگهی «تازه» یعنی: نه همین سند از قبل وجود داشته (اجرای دوباره‌ی همون پیام)، و نه آگهیِ
 // هم‌کلیدی (همون زون/بلوک/طبقه/قیمت/تلفن) قبلاً از یه گروهِ دیگه یا پیامِ دیگه اومده —
 // تا یه فایل که چند جا تکرار می‌شه، چند اعلانِ تکراری نسازه.
-async function isNewAd(docId, key) {
+// Keep the existing identity key for history; compare complete content for admission.
+function contentKey(ad) {
+  const raw = String(ad.raw || '').normalize('NFKC')
+    .replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)))
+    .replace(/ي/g,'ی').replace(/ك/g,'ک')
+    .replace(/(?<=\d)[,٬](?=\d)/g,'')
+    .replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d\ufe0f]/gu,'');
+  return JSON.stringify([dedupKey(ad),ad.area??null,ad.rooms??null,[...(ad.tags||[])].sort(),raw]);
+}
+async function isNewAd(docId, key, ad) {
   const same = await listingsCol.doc(docId).get();
   if (same.exists) return false;
-  const dup = await listingsCol.where('dedupKey', '==', key).limit(2).get();
-  return !dup.docs.some(d => d.id !== docId);
+  const dup = await listingsCol.where('dedupKey', '==', key).get();
+  return !dup.docs.some(d => contentKey(d.data()) === contentKey(ad));
 }
 
 // آگهی‌های قبلیِ هم‌بلوک (از آگهی‌های خودکارِ بله و فایل‌هایی که ادمین توی برنامه ثبت کرده) برای
@@ -147,12 +156,18 @@ async function processMessage(msg, newAds) {
   }
 
   const batch = db.batch();
+  const accepted = [];
+  const seen = new Set();
   for (let i = 0; i < ads.length; i++) {
     const ad = ads[i];
     const docId = `${chat.id}_${msg.message_id}_${i}`;
     const key = dedupKey(ad);
     let drop = null;
-    if (await isNewAd(docId, key)) {
+    const signature = contentKey(ad);
+    if (seen.has(signature) || !(await isNewAd(docId, key, ad))) continue;
+    seen.add(signature);
+    accepted.push({docId,ad});
+    {
       if (ad.block != null && ad.floor != null && ad.price != null) {
         try { drop = findPriceDrop(ad, await previousInBlock(ad.block, docId)); }
         catch (e) { console.error('بررسیِ کاهش قیمت ناموفق بود:', e.message); }
@@ -191,10 +206,10 @@ async function processMessage(msg, newAds) {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
   }
-  for (let i = 0; i < ads.length; i++) rememberInBlock(`${chat.id}_${msg.message_id}_${i}`, ads[i]);
-  await batch.commit();
-  console.log(`${ads.length} آگهی از گروه «${chat.title || chat.id}» ذخیره شد.`);
-  return ads.length;
+  if (accepted.length) await batch.commit();
+  for (const {docId,ad} of accepted) rememberInBlock(docId, ad);
+  console.log(`${accepted.length} آگهی از گروه «${chat.title || chat.id}» ذخیره شد.`);
+  return accepted.length;
 }
 
 (async () => {
