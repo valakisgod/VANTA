@@ -72,8 +72,14 @@ const AD2 = 'زون 4\nبلوک 7\nطبقه 7 ش ش\nقیمت 7800\n09194101244'
     const store = { 'push_tokens/A': { ads: true } };
     await run({ store, updates: [msg(1, 10, AD1)] });
     const r = await run({ store, updates: [msg(5, 12, AD1, -200)] });
-    assert(Object.keys(store).filter(k => k.startsWith('bale_listings/')).length === 2, 'نسخه‌ی گروهِ دوم هم ذخیره شود');
+    assert(Object.keys(store).filter(k => k.startsWith('bale_listings/')).length === 1, 'نسخه‌ی تکراری گروه دوم ذخیره نشود');
     assert(r.sent.length === 0, 'آگهیِ تکراری اعلان نسازد، فرستاده‌ها: ' + r.sent.length);
+  }
+  {
+    const store = {};
+    await run({store,updates:[msg(1,10,AD1),msg(2,11,AD1.replace('5200','۵٬۲۰۰')+' 🔥',-200),msg(3,12,AD1+'\nپارکینگ دارد'),msg(4,13,AD1.replace('5200','5100'))]});
+    assert(Object.keys(store).filter(k=>k.startsWith('bale_listings/')).length===3,'تغییر قیمت و توضیحات پذیرفته شود ولی قالب تکراری نه');
+    assert(Object.keys(store).filter(k=>k.startsWith('listing_publications/')).length===3,'تکرار سند تاریخچه جدید نسازد');
   }
   // ۳) همان پیام دوباره پردازش شود (ری‌استارت) → اعلانِ تکراری نه
   {
