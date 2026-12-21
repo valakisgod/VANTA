@@ -3009,6 +3009,10 @@ function stripPhoneNumbers(text){
   return text.replace(new RegExp(phoneRe.source,'g'),' ');
 }
 // Preserve the written price token; numeric amount is for calculations only.
+function sourceMeterPriceText(raw){
+  const m=String(raw||'').match(/متری[ \t]*[:：]?[ \t]*[۰-۹٠-٩0-9]+(?:[\/.,٬٫][۰-۹٠-٩0-9]+)?(?:[ \t]*(?:میلیون(?:[ \t]+تومان)?|تومان))?/);
+  return m?m[0]:null;
+}
 function sourcePriceText(raw,token){
   if(!token||!raw)return token;
   const offsets=[];let flat='';
@@ -3162,7 +3166,7 @@ function trimSeparatorLines(lines){
 // قیمت را عیناً همان‌طور که در متن آمده (مثل 7350 یا 7/350) برمی‌گرداند، به‌اضافه‌ی عددِ
 // معادلش (به میلیون تومان) که فقط برای مرتب‌سازی و آمار استفاده می‌شود، نه برای نمایش.
 function parsePrice(text){
-  text=stripPhoneNumbers(text);
+  text=stripPhoneNumbers(text).replace(/متری[ \t]*[:：]?[ \t]*\d+(?:[\/.,]\d+)?/g,' ');
   const explicit=parseExplicitSafi(text);
   if(explicit.price!==null)return explicit;
   const slash = text.match(priceSlashRe);
@@ -3247,6 +3251,7 @@ function extractAds(rawText, opts = {}){
     let { price, priceText } = parsePrice(rec.lines.join('\n'));
     if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
     if(priceText!=null)priceText=sourcePriceText(rec.raw,priceText);
+    else priceText=sourceMeterPriceText(rec.raw);
     let direction = null;
     for (const [re,label] of dirMap){ if (re.test(joined)){ direction = label; break; } }
     const zoneVal = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : +zm[1]);
@@ -4500,7 +4505,7 @@ function repairLegacyBaleContactPrice(l){
   // Only an explicit total (safi) authorizes recovery here. Otherwise unknown,
   // never turn a per-meter quote or an unrelated number into a sale price.
   const explicit=raw.replace(/(?<!\d)(09(?:[ \t\u00a0-]*\d){9})(?!\d)/g,' ').match(/(?<![\d/.,])([1-9]\d?)[ \t]*(?:صافی|ص)(?![آ-ی])/);
-  return {...l,phone:[...numbers][0],price:explicit?Number(explicit[1])*1000:null,priceText:explicit?sourcePriceText(l.raw,explicit[0]):null,priceDrop:null};
+  return {...l,phone:[...numbers][0],price:explicit?Number(explicit[1])*1000:null,priceText:explicit?sourcePriceText(l.raw,explicit[0]):sourceMeterPriceText(l.raw),priceDrop:null};
 }
 function mapBaleDoc(d){
   const f = fsFieldsToObj(d.fields || {});
