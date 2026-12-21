@@ -554,6 +554,21 @@
   .bn-label{font-size:.58rem;letter-spacing:-.15px;}
   .bn-ic{font-size:1.12rem;}
   @media(max-width:360px){.bn-label{font-size:.53rem}.bottom-nav{width:calc(100% - 12px)}}
+  /* Compact neon property details: no fabricated features or images. */
+  #detailModal{background:rgba(6,3,14,.84);}
+  .detail-box{background:linear-gradient(155deg,#21102f,#100a1c);border:1px solid rgba(188,82,250,.58);
+    box-shadow:0 0 22px rgba(134,35,206,.22);color:#f4e9ff;}
+  .detail-head{background:linear-gradient(100deg,#27123d,#140a25);border-bottom:1px solid rgba(183,76,244,.4);}
+  .detail-info{border:1px solid rgba(177,77,239,.36);border-radius:16px;
+    background:linear-gradient(140deg,rgba(117,35,157,.16),rgba(17,10,30,.25));padding:14px;}
+  .detail-feature-section{margin:14px 0;padding:14px;border:1px solid rgba(191,82,249,.5);
+    border-radius:17px;background:linear-gradient(145deg,#261337,#160d26);}
+  .detail-feature-section h3{margin:0 0 12px;font-size:1rem;color:#f1d6ff;}
+  .detail-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .detail-feature{display:flex;flex-direction:column;gap:4px;padding:12px 10px;
+    border-radius:13px;border:1px solid rgba(171,81,226,.32);background:rgba(8,4,19,.4);}
+  .detail-feature span{color:#c6a9da;font-size:.78rem;}
+  .detail-feature b{color:#f6e8ff;font-size:.95rem;}
 </style>
 </head>
 <body class="show-user">
@@ -2803,6 +2818,50 @@ function listingCardHtml(l){
       ${timeLineHtml(l)}</div></div>`;
 }
 
+// Conservative, local-only evidence from the original ad text.
+// Missing or ambiguous features are omitted, never guessed.
+function detailTextFeatures(raw){
+  const text=String(raw||'').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک')
+    .replace(/[‌‍]/g,' ').replace(/[۰-۹٠-٩]/g,ch=>{
+      const fa='۰۱۲۳۴۵۶۷۸۹',ar='٠١٢٣٤٥٦٧٨٩';
+      return String(fa.includes(ch)?fa.indexOf(ch):ar.indexOf(ch));
+    });
+  const result=[];
+  const presence=[
+    ['پارکینگ',/پارکینگ|پاركينگ/i],
+    ['انباری',/انباری/i],
+    ['آسانسور',/آسانسور/i],
+    ['بالکن',/بالکن|تراس/i]
+  ];
+  for(const [label,re] of presence){
+    const hits=[...text.matchAll(new RegExp(re.source,'gi'))];
+    if(!hits.length)continue;
+    let yes=false,no=false;
+    for(const hit of hits){
+      const before=text.slice(Math.max(0,hit.index-22),hit.index);
+      const after=text.slice(hit.index+hit[0].length,hit.index+hit[0].length+18);
+      const neg=/(?:بدون|فاقد|ندارد|نداره|نیست|نمیباشد|نمی باشد)\s*$/.test(before)||
+        /^\s*(?:ندارد|نداره|نیست|نمیباشد|نمی باشد)/.test(after);
+      if(neg)no=true;else yes=true;
+    }
+    if(yes!==no)result.push([label,yes?'دارد':'ندارد']);
+  }
+  const deed=text.match(/سند\s*(?:تک\s*برگ|شش\s*دانگ|قولنامه\s*ای|قولنامه‌ای|عرصه\s*و\s*اعیان)/i);
+  if(deed)result.push(['سند',deed[0].replace(/^سند\s*/,'').trim()]);
+  const years=[...text.matchAll(/(?:سال\s*ساخت|ساخت)\s*[:：]?\s*(13\d{2}|14\d{2})\b/g)].map(m=>m[1]);
+  if(years.length && years.every(y=>y===years[0]))result.push(['سال ساخت',years[0]]);
+  if(/(?:فروش\s*فوری|فوری\s*فروش|فایل\s*فوری)/.test(text))result.push(['فروش','فوری']);
+  if(/(?:قابل\s*معاوضه|معاوضه\s*می\s*شود|معاوضه\s*دارد)/.test(text))result.push(['معاوضه','ذکر شده']);
+  if(/(?:واحد\s*تخلیه|ملک\s*تخلیه|تخلیه\s*است)/.test(text))result.push(['وضعیت','تخلیه']);
+  return result;
+}
+function detailFeaturesHtml(raw){
+  const features=detailTextFeatures(raw);
+  if(!features.length)return '';
+  return '<section class="detail-feature-section"><h3>✧ ویژگی‌های بیشتر</h3><div class="detail-feature-grid">'+
+    features.map(([label,value])=>'<div class="detail-feature"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>').join('')+
+    '</div></section>';
+}
 function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
@@ -2836,6 +2895,7 @@ function showDetail(id){
       ${doc.priceDrop ? `<div class="price" style="color:#2f8f5b;">📉 کاهش قیمت: از ${esc(doc.priceDrop.fromText)} به ${esc(doc.priceDrop.toText)}</div>` : ''}
       ${g.phone ? `<div class="phone"><a href="tel:${esc(g.phone)}">📞 ${esc(g.phone)}</a></div>` : ''}
     </div>
+    ${detailFeaturesHtml(g.raw || doc.raw)}
     ${cmpDetailHtml(doc)}
     ${isStale(g) ? `<div class="dup-note">⏳ از آخرین تأیید این فایل ${daysSince(lastSeenOf(g))} روز گذشته؛ شاید دیگه موجود نباشه.</div>` : ''}
     <div class="detail-label">یادآوریِ پیگیری (زنگ بزن ببین هنوز هست؟)</div>
