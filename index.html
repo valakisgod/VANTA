@@ -7,6 +7,11 @@
 <meta name="theme-color" content="#0D0F17">
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
+<script>
+try {
+  document.documentElement.dataset.theme = localStorage.getItem('pardis-theme') === 'light' ? 'light' : 'dark';
+} catch (_) { document.documentElement.dataset.theme = 'dark'; }
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -109,44 +114,6 @@
   .bn-item.on{color:var(--brass-400);}
   .bn-item.on .bn-ic{transform:translateY(-1px);}
 
-  /* کتابخانه‌ی تزئینیِ بالای صفحه: قفسه‌ها دور تا دورِ همون پنجره‌ی گرد و جغدِ عینکیِ قبلی،
-     به‌علاوه‌ی یه چراغ مطالعه‌ی نخ‌کشیدنی و یه نقشه‌ی کوچیک لای کتاب‌ها */
-  .roof-scene{display:flex; justify-content:center; margin:-4px 0 4px; perspective:600px;}
-  .roof-scene svg{width:340px; max-width:100%; height:auto; overflow:visible;}
-  .roof-float{transform-origin:110px 64px; animation:roofSway 6s ease-in-out infinite;}
-  @keyframes roofSway{
-    0%,100%{transform:rotateY(0deg) translateY(0);}
-    50%{transform:rotateY(4deg) translateY(-2px);}
-  }
-  .twinkle, .owl-pupil{transform-box:fill-box; transform-origin:center;}
-  .twinkle{animation:twinkle 2.4s ease-in-out infinite;}
-  .twinkle.d1{animation-delay:0s;} .twinkle.d2{animation-delay:.4s;}
-  .twinkle.d3{animation-delay:.8s;} .twinkle.d4{animation-delay:1.2s;}
-  .twinkle.d5{animation-delay:1.6s;}
-  @keyframes twinkle{0%,100%{opacity:.25; transform:scale(.7);} 50%{opacity:1; transform:scale(1.15);}}
-  .roof-owl{animation:owlBob 3.6s ease-in-out infinite;}
-  @keyframes owlBob{0%,100%{transform:translate(110px,70px) rotate(0deg);} 50%{transform:translate(110px,68px) rotate(-1.5deg);}}
-  .owl-pupil{animation:owlBlink 5s ease-in-out infinite;}
-  @keyframes owlBlink{0%,92%,100%{transform:scaleY(1);} 95%{transform:scaleY(.1);}}
-
-  /* آسمونِ پشتِ پنجره: پیش‌فرض روزه، زیر data-theme=dark (یا سیستم تاریک) شبانه‌ی پرستاره می‌شه */
-  .window-sky-night, .roof-stars{opacity:0; transition:opacity .6s ease;}
-  .roof-sun{opacity:1; transition:opacity .6s ease;}
-  :root[data-theme="dark"] .window-sky-night, :root[data-theme="dark"] .roof-stars{opacity:1;}
-  :root[data-theme="dark"] .roof-sun{opacity:0;}
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) .window-sky-night, :root:not([data-theme="light"]) .roof-stars{opacity:1;}
-    :root:not([data-theme="light"]) .roof-sun{opacity:0;}
-  }
-
-  /* چراغ مطالعه: نخش رو که می‌کشی (کلیک/لمس) هم روشن‌خاموش خودش عوض می‌شه هم مودِ کل برنامه */
-  .lamp-pull{cursor:pointer;}
-  .lamp-pull .lamp-pull-rod{transition:transform .15s ease;}
-  #lampGroup.pulling .lamp-pull-rod{transform:translateY(4px);}
-  .lamp-glow{opacity:0; transition:opacity .35s ease;}
-  .lamp-bulb{fill:#8f8064; transition:fill .35s ease;}
-  #lampGroup.lamp-on .lamp-glow{opacity:.85;}
-  #lampGroup.lamp-on .lamp-bulb{fill:#ffd977;}
   .u-filters{display:flex; gap:8px; padding:12px 14px; overflow-x:auto;}
   .u-search{padding:12px 14px 0;}
   .u-search input{width:100%; padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:var(--surface);
@@ -665,16 +632,6 @@
   .buyer-detail-title{display:flex;gap:9px;align-items:center;color:#e8bcff;font-size:1.05rem}
   .buyer-detail-title span{font-size:1.5rem}
   .buyer-detail-head{border-color:#9549c4!important}
-  /* Static inline skyline replaces the heavy animated owl scene. */
-  .skyline-brand{display:flex;flex-direction:column;align-items:center;gap:0;
-    margin:2px auto 8px;max-width:320px;pointer-events:none}
-  .skyline-brand svg{width:min(78vw,270px);height:auto;max-height:88px;
-    filter:drop-shadow(0 0 8px rgba(177,70,247,.35))}
-  .skyline-caption{font:700 .61rem system-ui,sans-serif;letter-spacing:2px;
-    color:#d5a0f4;margin-top:-3px}
-  .u-top .clock-widget{margin:0 auto 8px}
-  .u-top-row h1{font-size:1.04rem}
-  @media(max-width:360px){.skyline-brand svg{width:205px}.skyline-caption{font-size:.53rem}}
   /* Reference-inspired five-tab purple neon dock. SVG icons, no animation loops. */
   #userView{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
   .neon-dock{position:fixed;z-index:90;bottom:calc(10px + env(safe-area-inset-bottom,0px));
@@ -694,6 +651,76 @@
   .neon-dock .dock-item:focus-visible{outline:2px solid #efb4ff;outline-offset:1px}
   @media(max-width:350px){.neon-dock{width:calc(100% - 10px);padding-inline:2px}
     .neon-dock .dock-item span{font-size:.55rem}.neon-dock .dock-item svg{width:22px;height:22px}}
+
+  /* PFF hero: static cropped artwork from the approved reference.
+     No decorative animation, canvases, or extra header controls. */
+  :root[data-theme="light"]{
+    --ink:#2c2039; --walnut-900:#190f29; --walnut-800:#29183c;
+    --walnut-700:#453056; --oak-500:#8550c4; --oak-400:#9c65d4;
+    --brass-400:#813dc0; --brass-300:#a875de; --brass-600:#622a99;
+    --panel-tint:#e7dbee; --bg:#eee7f5; --surface:#f9f4fc;
+    --text:#30223f; --sub:#6b577a; --line:rgba(82,40,120,.20);
+    --shadow:rgba(52,29,79,.16); --accent-ink:#fff;
+  }
+  body.show-user .pardis-header{
+    isolation:isolate; display:block; position:relative; overflow:hidden;
+    width:calc(100% - 20px); min-height:142px; height:142px; margin:9px auto 13px;
+    padding:0; border-radius:24px;
+    border:1px solid rgba(177,67,227,.42);
+    background:radial-gradient(ellipse at 29% 27%,#40116b 0%,#1d0b32 35%,#080510 80%);
+    box-shadow:inset 0 1px rgba(255,255,255,.1),0 8px 20px rgba(15,5,28,.2);
+    color:#f9f1ff; direction:rtl;
+  }
+  .pardis-header-art{
+    position:absolute; left:0; top:0; width:60%; height:100%; object-fit:fill;
+    pointer-events:none; user-select:none;
+    -webkit-mask-image:linear-gradient(to right,#000 64%,rgba(0,0,0,.92) 78%,transparent 100%);
+    mask-image:linear-gradient(to right,#000 64%,rgba(0,0,0,.92) 78%,transparent 100%);
+  }
+  .pardis-header-copy{
+    position:absolute; z-index:1; top:35px; right:14px; max-width:58%;
+    display:flex; flex-direction:column; align-items:flex-start; text-align:right;
+    text-shadow:0 2px 6px #05020a;
+  }
+  .pardis-header-title{display:flex; align-items:center; gap:7px; color:#fff;}
+  .pardis-header-title strong{font-size:clamp(1.05rem,5vw,1.35rem);font-weight:900;white-space:nowrap;line-height:1.55}
+  .pardis-header-title svg{width:29px;height:34px;flex-shrink:0;fill:none;stroke:#c16cff;stroke-width:1.7;filter:drop-shadow(0 0 3px #8d32dd)}
+  .pardis-header-subtitle{font-size:.77rem;line-height:1.45;color:#d9c4e6;padding-right:36px}
+  .pardis-header-status{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.69rem;color:#cbb6dc;white-space:nowrap}
+  .pardis-header-status strong{font-weight:700;color:#e8c8fb}
+  .pardis-header-status .status-dot{width:10px;height:10px;border-radius:50%;background:#cba04f;flex:none;box-shadow:0 0 5px #cba04f66}
+  .pardis-header-status .status-dot[data-state="connected"]{background:#25e95b;box-shadow:0 0 6px #25e95b80}
+  .pardis-header-status .status-dot[data-state="disconnected"]{background:#fa6276;box-shadow:0 0 5px #fa627680}
+  .theme-toggle{
+    position:absolute;z-index:3;top:11px;right:11px;display:grid;place-items:center;
+    width:37px;height:37px;padding:7px;border-radius:50%;border:1px solid #73548d;
+    background:linear-gradient(150deg,#241333,#100b20);color:#fff;
+    box-shadow:inset 0 1px rgba(255,255,255,.2),0 1px 5px rgba(0,0,0,.55);
+    cursor:pointer;touch-action:manipulation;
+  }
+  .theme-toggle svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .theme-toggle .sun-icon{display:none}
+  :root[data-theme="light"] .theme-toggle .moon-icon{display:none}
+  :root[data-theme="light"] .theme-toggle .sun-icon{display:block;color:#ffdea0}
+  .theme-toggle:focus-visible{outline:2px solid #dcb4ff;outline-offset:3px}
+  .today-toolbar{padding:10px 14px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .today-toolbar .clock-widget{max-width:100%;border-color:var(--line)}
+  :root[data-theme="light"] .today-toolbar .clock-widget{box-shadow:0 2px 9px var(--shadow)}
+  .today-toolbar .clock-date{font-size:.62rem}
+  .today-shortcuts{display:flex;gap:7px}
+  .today-shortcuts button{font:600 .72rem inherit;font-family:inherit;border:1px solid var(--brass-400);
+    background:var(--surface);color:var(--text);border-radius:11px;padding:8px 10px;cursor:pointer}
+  .today-shortcuts button:focus-visible{outline:2px solid var(--brass-300);outline-offset:2px}
+  @media(max-width:365px){
+    body.show-user .pardis-header{height:128px;min-height:128px;border-radius:19px}
+    .pardis-header-copy{top:32px;right:11px;max-width:59%}
+    .pardis-header-title{gap:4px}
+    .pardis-header-title svg{width:23px;height:27px}
+    .pardis-header-title strong{font-size:1.02rem}
+    .pardis-header-subtitle{padding-right:27px;font-size:.67rem}
+    .pardis-header-status{font-size:.6rem;gap:4px}
+    .theme-toggle{width:34px;height:34px;top:8px;right:8px}
+  }
 </style>
 </head>
 <body class="show-user">
@@ -702,51 +729,24 @@
 
 <!-- ============ USER (mobile) ============ -->
 <div id="userView" class="hidden">
-  <div class="u-top">
-    <div class="skyline-brand" aria-label="نماد برج‌های پردیس">
-      <svg viewBox="0 0 320 96" role="img" aria-label="برج‌های بنفش پردیس" focusable="false">
-        <defs>
-          <linearGradient id="skylineFill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stop-color="#6e2aa5"/><stop offset="1" stop-color="#251137"/>
-          </linearGradient>
-        </defs>
-        <path d="M12 85H308" stroke="#a857e5" stroke-width="2" opacity=".8"/>
-        <g fill="url(#skylineFill)" stroke="#b65bf4" stroke-width="1.5">
-          <path d="M29 85V41H50V30H72V85Z"/>
-          <path d="M79 85V24H94V15H113V24H127V85Z"/>
-          <path d="M135 85V43H153V35H171V85Z"/>
-          <path d="M179 85V26H195V13H214V26H232V85Z"/>
-          <path d="M241 85V46H258V35H281V85Z"/>
-        </g>
-        <g fill="#e2a8ff" opacity=".85">
-          <path d="M40 49h6v7h-6zm14 0h6v7h-6zm-14 17h6v7h-6zm14 0h6v7h-6zM91 33h6v7h-6zm17 0h6v7h-6zM91 49h6v7h-6zm17 0h6v7h-6zM91 65h6v7h-6zm17 0h6v7h-6zM144 51h6v7h-6zm14 0h6v7h-6zM190 34h6v7h-6zm18 0h6v7h-6zM190 51h6v7h-6zm18 0h6v7h-6zM190 68h6v7h-6zm18 0h6v7h-6zM252 52h6v7h-6zm15 0h6v7h-6z"/>
-        </g>
-        <path d="M145 18L160 5l15 13" fill="none" stroke="#d891ff" stroke-width="2" opacity=".8"/>
-      </svg>
-      <span class="skyline-caption">PARDIS · FILE FINDER</span>
-    </div>
-    <div class="clock-widget">
-      <div class="clock-digital" id="clockTime" dir="ltr">--:--:--</div>
-      <div class="clock-date" id="clockDate">—</div>
-    </div>
-    <div class="u-top-row">
-      <h1>فاز ۱۱ پردیس</h1>
-      <button class="nav-burger" onclick="toggleNavMenu()">☰</button>
-      <div class="nav-menu hidden" id="navMenu" role="navigation" aria-label="بخش‌های برنامه">
-        <button id="navExplore" onclick="selectNavTab('explore')">⌕ اکسپلور</button>
-        <button id="navToday" onclick="selectNavTab('today')">◷ امروز</button>
-        <button id="navManual" onclick="selectNavTab('manual')">▦ انتخاب دستی</button>
-        <button id="navGhadir" onclick="selectNavTab('ghadir')">♜ کوهسار و غدیر</button>
-        <button id="navBuyers" onclick="selectNavTab('buyers')">♧ خواهان</button>
-        <button id="navMore" onclick="toggleNavMore(event)" aria-expanded="false">✧ بیشتر <span aria-hidden="true">⌄</span></button>
-        <div id="navMoreItems" class="nav-more-items hidden">
-          <button id="navSaved" onclick="selectNavTab('saved')">♡ ذخیره‌ها</button>
-          <button id="navMap" onclick="selectNavTab('map')">⌖ نقشه</button>
-        </div>
+  <header class="u-top pardis-header" aria-label="سربرگ پردیس فایل">
+    <img class="pardis-header-art" src="assets/pardis-header-skyline.webp" alt="" aria-hidden="true" width="164" height="128" decoding="async" fetchpriority="high">
+    <div class="pardis-header-copy">
+      <div class="pardis-header-title">
+        <svg viewBox="0 0 30 36" aria-hidden="true"><path d="M3 32V13L15 3l12 10v19M8 32V16l7-6 7 6v16M3 18h24M11 22v-4h8v4M11 27h8M12 32v-5h6v5M1 33h28"/></svg>
+        <strong>پردیس فایل</strong>
+      </div>
+      <span class="pardis-header-subtitle">فاز ۱۱ پردیس</span>
+      <div class="pardis-header-status" aria-live="polite">
+        <span class="status-dot" id="headerStatusDot" data-state="connecting" aria-hidden="true"></span>
+        <span>دریافت آگهی‌ها: <strong id="headerConnectionState">در حال اتصال</strong></span>
       </div>
     </div>
-  </div>
-
+    <button type="button" class="theme-toggle" id="themeToggle" aria-label="فعال کردن حالت روز" aria-pressed="true" onclick="toggleLamp()">
+      <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 14.4A9.2 9.2 0 0 1 9.6 3.3 9.4 9.4 0 1 0 20.7 14.4Z"/></svg>
+      <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+    </button>
+  </header>
 
   <nav class="neon-dock" id="neonDock" aria-label="منوی اصلی برنامه">
     <button type="button" class="dock-item on" data-tab="explore" aria-label="اکسپلور" aria-current="page" onclick="selectNavTab('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m8 14 2-5 5-2-2 5-5 2Z"/></svg><span>اکسپلور</span></button>
@@ -756,7 +756,13 @@
     <button type="button" class="dock-item" data-tab="today" aria-label="خانه" aria-current="false" onclick="selectNavTab('today')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg><span>خانه</span></button>
   </nav>
 
-  <div id="todayPanel" class="hidden"><div id="todayBody"></div></div>
+  <div id="todayPanel" class="hidden">
+    <div class="today-toolbar">
+      <div class="clock-widget"><div class="clock-digital" id="clockTime" dir="ltr">--:--:--</div><div class="clock-date" id="clockDate">—</div></div>
+      <div class="today-shortcuts"><button type="button" onclick="selectNavTab('saved')">♡ ذخیره‌ها</button><button type="button" onclick="selectNavTab('map')">⌖ نقشه</button></div>
+    </div>
+    <div id="todayBody"></div>
+  </div>
 
   <div id="explorePanel">
     <div class="u-search"><input id="searchInput" placeholder="جستجو: بلوک، طبقه، جهت، قیمت، شماره تماس…" oninput="onSearchInput(this.value)"></div>
@@ -1081,60 +1087,30 @@ if (!window.__backend && window.__resolveBackend){
 // کتابخانه‌ی بالای صفحه: کتاب‌های هر قفسه به‌جای صدها <rect> دستی، همین‌جا
 // با یه تابع ساده ساخته می‌شن — هم کدش کوتاه‌تره هم ردیف‌ها یکدست می‌مونن.
 // ---------------------------------------------------------------------
-const BOOK_COLORS = ['#8b3a3a','#3a6b5c','#c79a5b','#4a5a8b','#6b4226','#b0503f','#5c7a3a','#9c6b3e'];
-function buildShelfRow(groupId, x0, width, topY, bottomY, count){
-  const g = document.getElementById(groupId);
-  if (!g) return;
-  const gap = 1.3;
-  const bookW = (width - gap * (count - 1)) / count;
-  const maxH = bottomY - topY;
-  let x = x0, html = '';
-  for (let i = 0; i < count; i++){
-    const h = maxH - ((i * 37 + groupId.length * 7) % 6);
-    const color = BOOK_COLORS[(i + groupId.length) % BOOK_COLORS.length];
-    if (i % 5 === 4){
-      // هر چند کتاب یکی رو کج تکیه می‌دیم، مثل قفسه‌ی واقعی
-      const cx = x + bookW / 2;
-      html += `<g transform="translate(${cx.toFixed(1)},${bottomY}) rotate(-9)"><rect x="${(-bookW/2).toFixed(1)}" y="${(-h).toFixed(1)}" width="${bookW.toFixed(1)}" height="${h.toFixed(1)}" rx=".6" fill="${color}" stroke="#2a1810" stroke-width=".5"/></g>`;
-    } else {
-      html += `<rect x="${x.toFixed(1)}" y="${(bottomY-h).toFixed(1)}" width="${bookW.toFixed(1)}" height="${h.toFixed(1)}" rx=".6" fill="${color}" stroke="#2a1810" stroke-width=".5"/>`;
-    }
-    x += bookW + gap;
-  }
-  g.innerHTML = html;
-}
-function buildBookshelf(){
-  buildShelfRow('shelfBooksLeftTop', 7, 68, 4, 21, 6);
-  buildShelfRow('shelfBooksLeftMid', 7, 68, 26, 42, 6);
-  buildShelfRow('shelfBooksLeftBot', 7, 55, 46, 61, 5);
-  buildShelfRow('shelfBooksRightTop', 145, 68, 4, 21, 6);
-  buildShelfRow('shelfBooksRightMid', 145, 68, 26, 42, 6);
-  buildShelfRow('shelfBooksRightBot', 164, 49, 46, 61, 4);
-}
-buildBookshelf();
-
-// ---------------------------------------------------------------------
-// چراغ مطالعه: کشیدن نخش (کلیک/لمس) هم خودِ چراغ رو روشن/خاموش می‌کنه هم
-// کل برنامه رو بینِ مودِ روشن و تاریک جابه‌جا می‌کنه — و چون آسمونِ پشتِ
-// پنجره هم با همین data-theme کنترل می‌شه (بالا، در CSS)، خودکار از صبح
-// به شب (یا برعکس) عوض می‌شه.
-// ---------------------------------------------------------------------
-let lampOn = !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+// Lightweight theme toggle: night is the default, day is muted lavender.
+let lampOn = document.documentElement.dataset.theme === 'light';
 function applyLampVisual(){
-  const lampGroup = document.getElementById('lampGroup');
-  if (lampGroup) lampGroup.classList.toggle('lamp-on', lampOn);
+  const toggle = document.getElementById('themeToggle');
+  if (toggle){
+    toggle.setAttribute('aria-label', lampOn ? 'فعال کردن حالت شب' : 'فعال کردن حالت روز');
+    toggle.setAttribute('aria-pressed', String(!lampOn));
+    toggle.title = lampOn ? 'حالت شب' : 'حالت روز';
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', lampOn ? '#eee7f5' : '#0b0816');
 }
 function toggleLamp(){
   lampOn = !lampOn;
-  document.documentElement.setAttribute('data-theme', lampOn ? 'light' : 'dark');
+  document.documentElement.dataset.theme = lampOn ? 'light' : 'dark';
+  try { localStorage.setItem('pardis-theme', lampOn ? 'light' : 'dark'); } catch (_) {}
   applyLampVisual();
-  const lampGroup = document.getElementById('lampGroup');
-  if (lampGroup){
-    lampGroup.classList.add('pulling');
-    setTimeout(() => lampGroup.classList.remove('pulling'), 150);
-  }
 }
-document.documentElement.setAttribute('data-theme', lampOn ? 'light' : 'dark');
+function setHeaderConnection(connected){
+  const label = document.getElementById('headerConnectionState');
+  const dot = document.getElementById('headerStatusDot');
+  if (label) label.textContent = connected === true ? 'متصل' : connected === false ? 'قطع' : 'در حال اتصال';
+  if (dot) dot.dataset.state = connected === true ? 'connected' : connected === false ? 'disconnected' : 'connecting';
+}
 applyLampVisual();
 
 let db = null, canEdit = false, allListings = [], ownListings = [], baleListings = [], operatorListings = [], allBuyers = [], zoneFilter = '', searchQuery = '', sortMode = 'block';
@@ -1436,36 +1412,12 @@ let maps = [], selectedMapId = null;
 let mapView = { scale: 1, x: 0, y: 0 };
 const MAP_MIN_SCALE = 1, MAP_MAX_SCALE = 6;
 
-function toggleNavMenu(){
-  document.getElementById('navMenu').classList.toggle('hidden');
-}
-document.addEventListener('click', e => {
-  const menu = document.getElementById('navMenu');
-  if (!menu || menu.classList.contains('hidden')) return;
-  if (e.target.closest('.nav-menu') || e.target.closest('.nav-burger')) return;
-  menu.classList.add('hidden');
-});
-
-function toggleNavMore(event){
-  event.stopPropagation();
-  const panel=document.getElementById('navMoreItems');
-  const opened=panel.classList.toggle('hidden')===false;
-  document.getElementById('navMore').setAttribute('aria-expanded',String(opened));
-}
-function selectNavTab(tab){
-  setUserTab(tab);
-  document.getElementById('navMenu').classList.add('hidden');
-}
+function selectNavTab(tab){ setUserTab(tab); }
 
 function setUserTab(tab){
   if (tab === 'events') tab = 'explore';
   userTab = tab;
-  // دکمه‌های نوارِ پایین (اکسپلور/انتخاب دستی/کوهسار و غدیر/خواهان)
-  for (const [id,section] of [['navExplore','explore'],['navToday','today'],
-    ['navManual','manual'],['navGhadir','ghadir'],['navBuyers','buyers'],
-    ['navSaved','saved'],['navMap','map']]) {
-    document.getElementById(id).classList.toggle('on',tab===section);
-  }
+  // The five approved dock items remain; extra routes live in Today shortcuts.
   document.querySelectorAll('#neonDock .dock-item').forEach(button => {
     const active=button.dataset.tab===tab;
     button.classList.toggle('on',active);
@@ -3823,6 +3775,7 @@ async function init(){
   // منتظرِ backend (Firebase: شاملِ ورودِ ناشناسِ خودکار) می‌مونیم؛ null یعنی اتصال برقرار نشد.
   backend = await window.__backendReady;
   db = backend ? (backend.db || null) : null;
+  if (!db) setHeaderConnection(false);
   await refreshAuth();
 
   document.getElementById('notReady').classList.add('hidden');
@@ -3861,11 +3814,12 @@ async function init(){
         && snap.docChanges().length === 0;
       listingsSnapshotLoaded = true;
       if (unchanged) return;
+      setHeaderConnection(true);
       ownListings = snap.docs.map(d => ({ id:d.id, ...d.data() }));
       mergeListingSources();
       if (savedIdsLoaded) runAutoCleanup();
     },
-    err => { document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
+    err => { setHeaderConnection(false); document.getElementById('uList').innerHTML = '<div class="empty">خطا در اتصال به داده‌ها: '+err.code+'</div>'; }
   );
 
   // آگهی‌هایی که سرویسِ خودکارِ بله توی Firestoreِ جدا ذخیره می‌کنه، جدا از دیتابیسِ خودِ این
