@@ -325,5 +325,23 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes("document.getElementById('bnHome').classList.toggle('on', tab==='today')"),
     'وضعیت فعال دکمه خانه با صفحه امروز هماهنگ باشد');
 }
+// Detail features are extracted from original text without inventing missing fields.
+{
+  const c=load(['detailTextFeatures'],{});
+  const get=raw=>Object.fromEntries(c.detailTextFeatures(raw));
+  const present=get('زون ۱ بلوک ۲۳ پارکینگ اختصاصی، انباری، آسانسور، سند تک برگ، ساخت ۱۴۰۲، فروش فوری');
+  assert(present['پارکینگ']==='دارد' && present['انباری']==='دارد' &&
+    present['آسانسور']==='دارد' && present['سند']==='تک برگ' &&
+    present['سال ساخت']==='1402' && present['فروش']==='فوری',
+    'ویژگی‌های صریح از متن اصلی استخراج شوند');
+  const absent=get('بدون پارکینگ، انباری ندارد، فاقد آسانسور');
+  assert(absent['پارکینگ']==='ندارد' && absent['انباری']==='ندارد' &&
+    absent['آسانسور']==='ندارد','عبارت‌های منفی به دارد تبدیل نشوند');
+  const unknown=get('زون ۱ بلوک ۲۳ طبقه ۳ قیمت ۹۸۵۰');
+  assert(Object.keys(unknown).length===0,'ویژگی ناموجود حدس زده نشود');
+  const ambiguous=get('پارکینگ دارد اما بدون پارکینگ هم نوشته شده');
+  assert(!Object.hasOwn(ambiguous,'پارکینگ'),'تناقض در متن نمایش داده نشود');
+  assert(!html.includes('>نکات مهم</h3>'),'بخش نکات مهم به طرح اضافه نشود');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
