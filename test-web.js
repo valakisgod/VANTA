@@ -382,7 +382,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 }
 // Today dashboard uses actual summary counters, not mock design figures.
 {
-  assert(html.includes('class="today-hero"') && html.includes('امروز در پردیس فایل'),
+  assert(html.includes('class="today-hero"') && html.includes('امروز در VANTA'),
     'سربرگ امروز مطابق طراحی جدید باشد');
   for(const key of ['fresh','drops','matches','cheap']){
     assert(html.includes("${S."+key+".length.toLocaleString('fa-IR')}"),
@@ -506,7 +506,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 // Approved reference hero is static, with one and only one action: day/night.
 {
   const header = html.slice(html.indexOf('<header class="u-top pardis-header"'), html.indexOf('</header>') + 9);
-  assert(header.includes('پردیس فایل') && header.includes('فاز ۱۱ پردیس'),
+  assert(header.includes('VANTA') && header.includes('فاز ۱۱ پردیس'),
     'عنوان فارسی و موقعیت فاز ۱۱ در سربرگ بماند');
   assert(header.includes('assets/pardis-header-skyline.webp'),
     'تصویر سبکِ مرجع به جای آسمان‌خراش SVG قبلی استفاده شود');
