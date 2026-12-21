@@ -569,6 +569,26 @@
     border-radius:13px;border:1px solid rgba(171,81,226,.32);background:rgba(8,4,19,.4);}
   .detail-feature span{color:#c6a9da;font-size:.78rem;}
   .detail-feature b{color:#f6e8ff;font-size:.95rem;}
+  /* Compact hamburger replaces bottom tabs; the extra two links float inside More. */
+  #bottomNav{display:none!important}
+  .nav-menu{min-width:215px;max-width:min(280px,calc(100vw - 30px));padding:8px;
+    background:linear-gradient(145deg,#28143c,#110a20);border:1px solid #8e3fc5;
+    border-radius:18px;box-shadow:0 12px 30px #0009,0 0 16px #a02ad033}
+  .nav-menu button{color:#f5e8ff;border-radius:11px;margin:2px 0;
+    background:transparent;font-size:.88rem}
+  .nav-menu button.on,.nav-menu button:hover{background:#7826a8;color:#fff}
+  .nav-more-items{display:flex;gap:6px;padding:4px 2px 6px}
+  .nav-more-items.hidden{display:none}
+  .nav-more-items button{flex:1;min-width:0;text-align:center;padding:9px 5px;
+    border:1px solid #904ac0;background:#311745;border-radius:12px;font-size:.75rem}
+  .save-btn{z-index:2;display:grid;place-items:center;min-width:34px;min-height:34px;
+    font-size:1.55rem;color:#c978ff;opacity:1;border:1px solid #873dc0;
+    background:#231035;border-radius:11px;text-shadow:0 0 8px #ae41ff}
+  .save-btn.saved{color:#ff425e;background:#3c1026;border-color:#ff5571;text-shadow:0 0 8px #ff4160}
+  .listing-actions:empty{display:none}
+  .listing-actions .listing-call{max-width:180px}
+  .u-card{cursor:pointer}
+  @media(max-width:500px){#userView{padding-bottom:env(safe-area-inset-bottom,0px)}}
 </style>
 </head>
 <body class="show-user">
@@ -687,10 +707,17 @@
     <div class="u-top-row">
       <h1>فاز ۱۱ پردیس</h1>
       <button class="nav-burger" onclick="toggleNavMenu()">☰</button>
-      <div class="nav-menu hidden" id="navMenu">
-        <button id="navToday" onclick="selectNavTab('today')">☀️ امروز</button>
-        <button id="navSaved" onclick="selectNavTab('saved')">ذخیره‌ها</button>
-        <button id="navMap" onclick="selectNavTab('map')">نقشه</button>
+      <div class="nav-menu hidden" id="navMenu" role="navigation" aria-label="بخش‌های برنامه">
+        <button id="navExplore" onclick="selectNavTab('explore')">⌕ اکسپلور</button>
+        <button id="navToday" onclick="selectNavTab('today')">◷ امروز</button>
+        <button id="navManual" onclick="selectNavTab('manual')">▦ انتخاب دستی</button>
+        <button id="navGhadir" onclick="selectNavTab('ghadir')">♜ کوهسار و غدیر</button>
+        <button id="navBuyers" onclick="selectNavTab('buyers')">♧ خواهان</button>
+        <button id="navMore" onclick="toggleNavMore(event)" aria-expanded="false">✧ بیشتر <span aria-hidden="true">⌄</span></button>
+        <div id="navMoreItems" class="nav-more-items hidden">
+          <button id="navSaved" onclick="selectNavTab('saved')">♡ ذخیره‌ها</button>
+          <button id="navMap" onclick="selectNavTab('map')">⌖ نقشه</button>
+        </div>
       </div>
     </div>
   </div>
@@ -787,14 +814,7 @@
   </div>
 
   <!-- ============ نوارِ پایینِ صفحه: منوی اصلیِ برنامه ============ -->
-  <nav class="bottom-nav" id="bottomNav">
-    <button class="bn-item on" id="bnExplore" onclick="selectNavTab('explore')"><span class="bn-ic">🧭</span><span class="bn-label">اکسپلور</span></button>
-    <button class="bn-item" id="bnManual" onclick="selectNavTab('manual')"><span class="bn-ic">🗂️</span><span class="bn-label">انتخاب دستی</span></button>
-    <button class="bn-item" id="bnGhadir" onclick="selectNavTab('ghadir')"><span class="bn-ic">⛰️</span><span class="bn-label">کوهسار و غدیر</span></button>
-    <button class="bn-item" id="bnBuyers" onclick="selectNavTab('buyers')"><span class="bn-ic">🙋</span><span class="bn-label">خواهان</span></button>
-    <button class="bn-item" id="bnHome" onclick="selectNavTab('today')"><span class="bn-ic">⌂</span><span class="bn-label">خانه</span></button>
-  </nav>
-</div>
+/div>
 
 <!-- ============ انتخابگر تاریخ و ساعت شمسی (برای آلارم) ============ -->
 <div id="jalaliPickerModal" class="hidden">
@@ -1385,6 +1405,12 @@ document.addEventListener('click', e => {
   menu.classList.add('hidden');
 });
 
+function toggleNavMore(event){
+  event.stopPropagation();
+  const panel=document.getElementById('navMoreItems');
+  const opened=panel.classList.toggle('hidden')===false;
+  document.getElementById('navMore').setAttribute('aria-expanded',String(opened));
+}
 function selectNavTab(tab){
   setUserTab(tab);
   document.getElementById('navMenu').classList.add('hidden');
@@ -1394,15 +1420,11 @@ function setUserTab(tab){
   if (tab === 'events') tab = 'explore';
   userTab = tab;
   // دکمه‌های نوارِ پایین (اکسپلور/انتخاب دستی/کوهسار و غدیر/خواهان)
-  document.getElementById('bnExplore').classList.toggle('on', tab==='explore');
-  document.getElementById('bnManual').classList.toggle('on', tab==='manual');
-  document.getElementById('bnGhadir').classList.toggle('on', tab==='ghadir');
-  document.getElementById('bnBuyers').classList.toggle('on', tab==='buyers');
-  document.getElementById('bnHome').classList.toggle('on', tab==='today');
-  // دکمه‌های منوی همبرگریِ بالا (ذخیره‌ها، رویدادها، نقشه)
-  document.getElementById('navToday').classList.toggle('on', tab==='today');
-  document.getElementById('navSaved').classList.toggle('on', tab==='saved');
-  document.getElementById('navMap').classList.toggle('on', tab==='map');
+  for (const [id,section] of [['navExplore','explore'],['navToday','today'],
+    ['navManual','manual'],['navGhadir','ghadir'],['navBuyers','buyers'],
+    ['navSaved','saved'],['navMap','map']]) {
+    document.getElementById(id).classList.toggle('on',tab===section);
+  }
   document.getElementById('todayPanel').classList.toggle('hidden', tab!=='today');
   document.getElementById('explorePanel').classList.toggle('hidden', tab!=='explore');
   document.getElementById('manualPanel').classList.toggle('hidden', tab!=='manual');
@@ -2802,7 +2824,7 @@ function listingCardHtml(l){
   const dial = String(l.phone || '').replace(/[^0-9+]/g, '');
   const callable = /^\+?[0-9]{7,15}$/.test(dial);
   return `<div class="u-card" onclick="showDetail('${esc(l.id)}')">
-      <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')">🔖</button>
+      <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')" aria-label="${saved ? 'حذف از ذخیره‌ها' : 'ذخیره فایل'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
       <div class="u-card-body">
       <h3>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'} ${dupBadge}${mediaBadge}${baleBadge}${dropBadge}${staleBadgeHtml(l)}${statusBadgeHtml(l)}</h3>
       <div class="meta">${floorLabel(l.floor)?('طبقه '+floorLabel(l.floor)+' · '):''}${l.area?('متراژ '+esc(l.area)+' · '):''}${l.rooms?('اتاق '+esc(l.rooms)+' · '):''}${esc(l.direction||'')}</div>
@@ -2811,8 +2833,6 @@ function listingCardHtml(l){
       ${tagsHtml(l)}
       ${l.phone ? `<div class="phone">📞 ${esc(l.phone)}</div>` : ''}
       <div class="listing-actions">
-        <button type="button" class="listing-action" onclick="event.stopPropagation();showDetail('${esc(l.id)}')">ⓘ جزئیات</button>
-        <button type="button" class="listing-action" onclick="event.stopPropagation();toggleSaveListing('${esc(l.id)}')">${saved ? '✓ ذخیره شد' : '♧ ذخیره'}</button>
         ${callable ? `<a class="listing-action listing-call" href="tel:${esc(dial)}" onclick="event.stopPropagation()">☎ تماس</a>` : ''}
       </div>
       ${timeLineHtml(l)}</div></div>`;
