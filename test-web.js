@@ -381,14 +381,29 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('class="detail-info buyer-detail-head"'),
     'جزئیات خواهان با طراحی مشترک نمایش داده شود');
 }
-// Static skyline replaces the former owl artwork without altering clock/menu.
+// Approved reference hero is static, with one and only one action: day/night.
 {
-  assert(html.includes('class="skyline-brand"') && html.includes('PARDIS · FILE FINDER'),
-    'نماد برج‌های پردیس جایگزین سربرگ قبلی باشد');
-  assert(!html.includes('class="roof-scene"') && !html.includes('class="roof-owl"'),
-    'جغد متحرک از DOM حذف شود');
-  assert(html.includes('id="clockTime"') && html.includes('id="navMenu"'),
-    'ساعت و منوی اصلی حفظ شوند');
+  const header = html.match(/<header class="u-top pardis-header"[\\s\\S]*?<\\/header>/)?.[0] || '';
+  assert(header.includes('پردیس فایل') && header.includes('فاز ۱۱ پردیس'),
+    'عنوان فارسی و موقعیت فاز ۱۱ در سربرگ بماند');
+  assert(header.includes('assets/pardis-header-skyline.webp'),
+    'تصویر سبکِ مرجع به جای آسمان‌خراش SVG قبلی استفاده شود');
+  assert((header.match(/<button\\b/g) || []).length === 1 && header.includes('id="themeToggle"'),
+    'سربرگ دقیقاً یک دکمه، فقط برای تغییر تم، داشته باشد');
+  assert(!header.includes('nav-burger') && !header.includes('navMenu') && !header.includes('bell'),
+    'منو و اعلان از سربرگ حذف شوند');
+  assert(!html.includes('class="roof-scene"') && !html.includes('class="skyline-brand"'),
+    'طرح‌های سنگین و جایگزین قبلی از DOM حذف شوند');
+  assert(html.includes('id="clockTime"') && html.includes('id="clockDate"') &&
+    html.includes('class="today-shortcuts"'),
+    'ساعت و مسیرهای بیشتر به خانه منتقل شوند');
+  assert(html.includes("localStorage.setItem('pardis-theme'") &&
+    html.includes("document.documentElement.dataset.theme"),
+    'تم انتخاب‌شده ذخیره شود');
+  assert(html.includes('--bg:#eee7f5') && html.includes('data-theme="light"'),
+    'تم روز سفید خیلی ملایم با ته‌رنگ بنفش باشد');
+  assert(fs.statSync(__dirname + '/assets/pardis-header-skyline.webp').size < 100000,
+    'تصویر سربرگ زیر ۱۰۰ کیلوبایت باشد');
 }
 // Avoid rebuilding large DOM trees for hidden panels.
 {
@@ -406,8 +421,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   }
   assert(html.includes("button.dataset.tab===tab") && html.includes("button.setAttribute('aria-current'"),
     'وضعیت دکمه فعال همراه با تب عوض شود');
-  assert(html.includes('id="navSaved"') && html.includes('id="navMap"'),
-    'ذخیره‌ها و نقشه همچنان در منوی بیشتر در دسترس باشند');
+  assert(html.includes('onclick="selectNavTab(\\'saved\\')"') && html.includes('onclick="selectNavTab(\\'map\\')"'),
+    'ذخیره‌ها و نقشه همچنان از میانبرهای خانه در دسترس باشند');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
