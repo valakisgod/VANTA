@@ -4,6 +4,8 @@
 
 **Real estate discovery and intelligence**
 
+[Open VANTA](https://valakisgod.github.io/vanta/)
+
 وانتا، برنامه جست‌وجو و مدیریت آگهی‌های ملکی، با تمرکز فعلی بر پردیس فاز ۱۱ است.
 
 ## امکانات
