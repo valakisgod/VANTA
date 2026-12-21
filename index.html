@@ -621,6 +621,33 @@
   #todayPanel .today-note,#todayPanel .today-row{border-radius:13px;border:1px solid #673c87;
     background:#1b102a;color:#e4d5f0;padding:10px 12px;margin:7px 0}
   @media(max-width:350px){#todayPanel{padding-inline:8px}#todayPanel .today-tiles{gap:7px}}
+  /* Three-step manual selection: compact neon grid, no extra data requests. */
+  #manualPanel{padding:10px 12px 24px}
+  .manual-intro{display:flex;align-items:center;gap:12px;padding:14px 15px;margin-bottom:12px;
+    background:linear-gradient(125deg,#391451,#160b27);border:1px solid #9141be;border-radius:18px;color:#f5e6ff}
+  .manual-intro>span{font-size:1.9rem;color:#d994ff}
+  .manual-intro strong,.manual-intro small{display:block}
+  .manual-intro small{font-size:.72rem;color:#cbb3db;margin-top:3px}
+  .manual-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0 16px}
+  .manual-steps span{padding:9px 3px;text-align:center;border-radius:15px;
+    border:1px solid #53346a;background:#1a1027;color:#9c8aac;font-size:.74rem}
+  .manual-steps .active{color:#fff;border-color:#b958f1;background:#7623a9;box-shadow:0 0 10px #b237e955}
+  .manual-steps .done{color:#d8b6ee;border-color:#8344a9}
+  #manualPanel .manual-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  #manualPanel .manual-grid.small{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+  #manualPanel .manual-grid button{min-width:0;border:1px solid #7842a0;
+    background:linear-gradient(135deg,#2c173e,#170d25);color:#eedeff;border-radius:14px;
+    padding:13px 4px;box-shadow:none}
+  #manualPanel .manual-grid.small button{padding:11px 2px;font-size:.83rem}
+  #manualPanel .manual-grid button.has-listings{border-color:#a954e5;box-shadow:inset 0 -2px #9344c6}
+  #manualPanel .manual-grid button.has-listings::after{content:'●';color:#40d88b;font-size:.65rem;margin-right:4px}
+  #manualPanel .manual-zone-btn{display:flex;align-items:center;justify-content:space-around;min-height:70px}
+  .manual-zone-symbol{font-size:1.4rem;color:#d490f6}
+  .manual-selection-title{font-size:.95rem;font-weight:700;color:#eac8ff;padding:8px 3px}
+  .manual-selection-legend{display:flex;gap:14px;font-size:.72rem;color:#c9b5d8;margin:2px 3px 12px}
+  .manual-selection-legend span:first-child{color:#64e3a1}
+  #manualPanel .mini-back{margin-bottom:10px;border-radius:12px;border:1px solid #8e45ba;color:#ead2ff}
+  @media(max-width:350px){#manualPanel{padding-inline:7px}#manualPanel .manual-grid.small{gap:4px}}
 </style>
 </head>
 <body class="show-user">
@@ -785,13 +812,18 @@
   </div>
 
   <div id="manualPanel" class="hidden">
+    <div class="manual-intro"><span aria-hidden="true">▦</span><div><strong>انتخاب دستی فایل</strong><small>ابتدا زون و سپس بلوک را انتخاب کنید</small></div></div>
+    <div class="manual-steps" aria-label="مراحل انتخاب"><span id="manualStepZone" class="active">۱ · زون</span><span id="manualStepBlock">۲ · بلوک</span><span id="manualStepFiles">۳ · فایل‌ها</span></div>
     <div id="manualZoneGrid" class="manual-grid"></div>
     <div id="manualBlockWrap" class="hidden">
       <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
+      <div class="manual-selection-title" id="manualBlockTitle"></div>
+      <div class="manual-selection-legend"><span>● دارای فایل</span><span>○ بدون فایل</span></div>
       <div class="manual-grid small" id="manualBlockGrid"></div>
     </div>
     <div id="manualResultsWrap" class="hidden">
       <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
+      <div class="manual-selection-title" id="manualResultsTitle"></div>
       <div class="u-filters tag-filters" id="manualTagFilters"></div>
       <div class="u-list" id="manualList"></div>
     </div>
@@ -2172,11 +2204,21 @@ function renderManual(){
   const blockWrapEl = document.getElementById('manualBlockWrap');
   const resultsWrapEl = document.getElementById('manualResultsWrap');
   if (!zoneGridEl) return;   // هنوز رندر اول انجام نشده
+  const step = manualZone === null ? 0 : manualBlock === null ? 1 : 2;
+  for(const [index,id] of ['manualStepZone','manualStepBlock','manualStepFiles'].entries()){
+    const el=document.getElementById(id);
+    if(el){el.classList.toggle('active',index===step);el.classList.toggle('done',index<step);}
+  }
+  const blockTitle=document.getElementById('manualBlockTitle');
+  if(blockTitle)blockTitle.textContent=manualZone===null?'':'زون '+manualZone+' · انتخاب بلوک';
+  const resultsTitle=document.getElementById('manualResultsTitle');
+  if(resultsTitle)resultsTitle.textContent=manualBlock===null?'':'زون '+manualZone+' · بلوک '+manualBlock;
+
 
   if (manualZone === null){
     zoneGridEl.classList.remove('hidden'); blockWrapEl.classList.add('hidden'); resultsWrapEl.classList.add('hidden');
     if (!zoneGridEl.dataset.built){
-      zoneGridEl.innerHTML = [1,2,3,4,5].map(z => `<button onclick="selectManualZone(${z})">زون ${z}</button>`).join('');
+      zoneGridEl.innerHTML = [1,2,3,4,5].map(z => `<button class="manual-zone-btn" onclick="selectManualZone(${z})"><span class="manual-zone-symbol" aria-hidden="true">▥</span><strong>زون ${z}</strong><span aria-hidden="true">‹</span></button>`).join('');
       zoneGridEl.dataset.built = '1';
     }
     return;
