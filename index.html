@@ -1239,6 +1239,13 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   body.show-user .today-shortcuts button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:12px;background:var(--surface);color:var(--brass-300);border:1px solid var(--brass-400);touch-action:manipulation;}
   body.show-user .today-shortcuts button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   body.show-user .today-shortcuts button:active{background:var(--brass-600);color:#fff;}
+ .block-map{padding:12px;color:var(--text);background:var(--surface);border-radius:16px;margin:12px;}
+ .block-map-zones,.block-map-tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;}
+ .block-map button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:44px;}
+ .block-map button[aria-pressed=true]{background:#7929b7;color:white;}
+ #blockMapSearch{min-width:80px;width:110px;}
+ #blockMapSvg{display:block;width:100%;height:340px;background:#21152e;border-radius:12px;touch-action:none;}
+ #blockMapStatus{font-size:.8rem;margin:8px 0;}
 </style>
 </head>
 <body class="show-user">
@@ -1456,6 +1463,16 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   <!-- ============ نقشه: مدیر می‌تونه چند مدل نقشه آپلود کنه (از پنلِ مدیریت)، کاربر بینِ
        مدل‌ها جابه‌جا می‌شه و با زوم/جابه‌جایی (مثلِ نقشه‌های گوگل‌مپ) نقشه‌خوانی می‌کنه. ============ -->
   <div id="mapPanel" class="hidden">
+    <section id="blockMap" class="block-map">
+      <h3>نقشه تعاملی فاز ۱۱</h3>
+      <label>داده نقشه (JSON) <input id="blockMapImport" type="file" accept=".json,application/json"></label>
+      <div id="blockMapStatus" role="status">فایل داده نقشه را انتخاب کنید.</div>
+      <div id="blockMapZones" class="block-map-zones"></div>
+      <div class="block-map-tools"><input id="blockMapSearch" placeholder="مثلاً 2B46" aria-label="شناسه بلوک"><button type="button" id="blockMapFind">جستجو</button><button type="button" id="blockMapPlus">+</button><button type="button" id="blockMapMinus">−</button></div>
+      <svg id="blockMapSvg" viewBox="0 0 1684 1191" aria-label="موقعیت نسبی بلوک‌ها"></svg>
+      <div id="blockMapResults"></div>
+    </section>
+    <details><summary>نقشه‌های تصویری قبلی</summary>
     <div class="u-filters hidden" id="mapTypeChips"></div>
     <div id="mapEmpty" class="empty">هنوز نقشه‌ای توسط مدیر ثبت نشده.</div>
     <div class="map-viewer hidden" id="mapViewerWrap">
@@ -1470,6 +1487,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
       </div>
       <div class="map-hint">برای جابه‌جایی بکش، برای زوم چرخِ ماوس یا پینچِ دوانگشتی رو استفاده کن؛ دابل‌تپ هم زوم می‌کنه.</div>
     </div>
+    </details>
   </div>
 
   <!-- ============ نوارِ پایینِ صفحه: منوی اصلیِ برنامه ============ -->
@@ -4103,7 +4121,53 @@ function renderGhadir(){
 
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
+
+let blockMapData=null, blockMapZone=1, blockMapSelected=null, blockMapView=null;
+function validateBlockMap(d){
+  if(!d || !Number.isFinite(d.width)||!Number.isFinite(d.height)||d.width<=0||d.height<=0||!Array.isArray(d.blocks)||d.blocks.length>2000) throw Error('داده نامعتبر');
+  const seen=new Set();
+  for(const b of d.blocks){
+    if(!Number.isInteger(b.zone)||b.zone<1||b.zone>5||!Number.isInteger(b.block)||b.block<0||b.id!==b.zone+'B'+b.block||seen.has(b.id)||!Number.isFinite(b.x)||!Number.isFinite(b.y)||b.x<0||b.y<0||b.x>d.width||b.y>d.height) throw Error('شناسه یا مختصات نامعتبر');
+    seen.add(b.id);
+  }
+  return {width:d.width,height:d.height,blocks:d.blocks.map(({id,zone,block,x,y})=>({id,zone,block,x,y}))};
+}
+function blockMapFit(){
+ const a=blockMapData.blocks.filter(b=>b.zone===blockMapZone);if(!a.length)return;
+ const x=Math.min(...a.map(b=>b.x))-24,y=Math.min(...a.map(b=>b.y))-24;
+ blockMapView=[x,y,Math.max(...a.map(b=>b.x))-x+24,Math.max(...a.map(b=>b.y))-y+24];
+}
+function blockMapApply(){if(blockMapView)document.getElementById('blockMapSvg').setAttribute('viewBox',blockMapView.join(' '));}
+function renderBlockMap(){
+ const svg=document.getElementById('blockMapSvg'),status=document.getElementById('blockMapStatus');if(!svg||!blockMapData)return;
+ const groups=new Map();
+ for(const l of getListingView().grouped){const k=String(l.zone)+'B'+String(l.block);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l);}
+ const a=blockMapData.blocks.filter(b=>b.zone===blockMapZone);
+ status.textContent=a.length+' بلوک • موقعیت نسبی PDF، تأیید جغرافیایی نشده';
+ document.getElementById('blockMapZones').innerHTML=[1,2,3,4,5].map(z=>'<button type="button" data-zone="'+z+'" aria-pressed="'+(z===blockMapZone)+'">زون '+z+'</button>').join('');
+ svg.innerHTML=a.map(b=>{const n=(groups.get(b.id)||[]).length;return '<g data-block="'+b.id+'" role="button" tabindex="0" aria-label="'+b.id+'، '+n+' فایل" transform="translate('+b.x+' '+b.y+')"><rect x="-9" y="-7" width="18" height="14" rx="3" fill="'+(b.id===blockMapSelected?'#c06aff':n?'#8042b6':'#49365d')+'" stroke="#b899d4" stroke-width=".6"/><text text-anchor="middle" y="2" font-size="5.5" fill="white" pointer-events="none">'+b.id+'</text>'+(n?'<text x="9" y="-8" font-size="7" fill="#e9ceff" pointer-events="none">'+n+'</text>':'')+'</g>';}).join('');
+ if(!blockMapView)blockMapFit();blockMapApply();
+ const items=groups.get(blockMapSelected)||[];
+ document.getElementById('blockMapResults').innerHTML=blockMapSelected?'<h3>'+blockMapSelected+' — '+items.length+' فایل</h3>'+(items.length?items.map(listingCardHtml).join(''):'<div class="empty">فایلی موجود نیست.</div>'):'';
+}
+(function(){
+ const svg=document.getElementById('blockMapSvg');if(!svg)return;
+ try{const raw=localStorage.getItem('pff-block-map-v1');if(raw)blockMapData=validateBlockMap(JSON.parse(raw));}catch(e){}
+ document.getElementById('blockMapImport').addEventListener('change',async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('فایل بیش از حد بزرگ است');blockMapData=validateBlockMap(JSON.parse(await f.text()));blockMapView=null;blockMapSelected=null;try{localStorage.setItem('pff-block-map-v1',JSON.stringify(blockMapData));}catch(e){}renderBlockMap();}catch(e){document.getElementById('blockMapStatus').textContent='خطا در خواندن داده نقشه';}});
+ document.getElementById('blockMapZones').addEventListener('click',e=>{const b=e.target.closest('[data-zone]');if(!b)return;blockMapZone=Number(b.dataset.zone);blockMapSelected=null;blockMapView=null;renderBlockMap();});
+ function select(id){if(!blockMapData)return;const b=blockMapData.blocks.find(b=>b.id===id);if(!b){document.getElementById('blockMapStatus').textContent='بلوک یافت نشد';return;}if(blockMapZone!==b.zone){blockMapZone=b.zone;blockMapView=null;}blockMapSelected=id;renderBlockMap();}
+ document.getElementById('blockMapFind').onclick=()=>select(document.getElementById('blockMapSearch').value.trim().toUpperCase());
+ function zoom(f){if(!blockMapView)return;const [x,y,w,h]=blockMapView;if(w*f<25||w*f>4000)return;blockMapView=[x+w*(1-f)/2,y+h*(1-f)/2,w*f,h*f];blockMapApply();}
+ document.getElementById('blockMapPlus').onclick=()=>zoom(.75);document.getElementById('blockMapMinus').onclick=()=>zoom(1/.75);
+ let drag=null;
+ svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,id:e.target.closest('[data-block]')?.dataset.block,moved:false};svg.setPointerCapture(e.pointerId);});
+ svg.addEventListener('pointermove',e=>{if(!drag||!blockMapView)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<5)return;drag.moved=true;const m=svg.getScreenCTM();if(!m)return;blockMapView[0]-=dx/m.a;blockMapView[1]-=dy/m.d;drag.x=e.clientX;drag.y=e.clientY;blockMapApply();});
+ svg.addEventListener('pointerup',()=>{if(drag&&!drag.moved&&drag.id)select(drag.id);drag=null;});svg.addEventListener('pointercancel',()=>drag=null);
+ svg.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const id=e.target.closest('[data-block]')?.dataset.block;if(id){e.preventDefault();select(id);}}});
+})();
+
 function renderMapPanel(){
+  renderBlockMap();
   const chipsEl = document.getElementById('mapTypeChips');
   const emptyEl = document.getElementById('mapEmpty');
   const wrapEl = document.getElementById('mapViewerWrap');
@@ -4620,6 +4684,7 @@ function scheduleListingRender(){
     else if (userTab === 'saved') renderSaved();
     else if (userTab === 'today') renderToday();
     else if (userTab === 'ghadir') renderGhadir();
+    else if (userTab === 'map') renderBlockMap();
   });
 }
 // Exact text evidence, not merely similar unit attributes, permits cross-source suppression.
