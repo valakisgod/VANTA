@@ -381,5 +381,14 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('class="detail-info buyer-detail-head"'),
     'جزئیات خواهان با طراحی مشترک نمایش داده شود');
 }
+// Static skyline replaces the former owl artwork without altering clock/menu.
+{
+  assert(html.includes('class="skyline-brand"') && html.includes('PARDIS · FILE FINDER'),
+    'نماد برج‌های پردیس جایگزین سربرگ قبلی باشد');
+  assert(!html.includes('class="roof-scene"') && !html.includes('class="roof-owl"'),
+    'جغد متحرک از DOM حذف شود');
+  assert(html.includes('id="clockTime"') && html.includes('id="navMenu"'),
+    'ساعت و منوی اصلی حفظ شوند');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
