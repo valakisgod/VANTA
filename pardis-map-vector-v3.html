@@ -90,6 +90,10 @@ button{cursor:pointer;flex:none}button:active{transform:scale(.97)}button.active
 @media(prefers-reduced-motion:reduce){#orbitOpen .orbit-eye{animation:none}}
 #liveCount{display:block;color:var(--text);font-size:12px;margin-top:4px}#liveCount[hidden]{display:none}#liveToggle{font-size:10px}
  .live-cards{position:absolute;z-index:6;display:flex;gap:6px;overflow:auto;scrollbar-width:none;direction:rtl;pointer-events:auto}.live-cards[hidden],#orbitUnknown[hidden]{display:none!important}.live-card{box-sizing:border-box;flex:0 0 118px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:8px;display:grid;gap:4px;font-size:11px;color:var(--text);text-align:right}.live-card b{color:var(--text);overflow-wrap:anywhere}.live-card button{min-height:32px;font-size:11px;padding:3px 8px}#atlasCards{left:48px;right:48px;bottom:85px;max-height:35%}#orbitCards{right:60px;top:24%;max-height:48%;width:128px;flex-direction:column}#orbitCards .live-card{flex:0 0 auto}#orbitUnknown{position:absolute;bottom:78px;right:12px;z-index:4;font-size:11px;border-radius:20px}#orbitFloors button.has-live{border:1px solid var(--accent);color:var(--text);font-size:10px}#orbit.clean #orbitCards,#orbit.clean #orbitUnknown{visibility:hidden}
+/* LIVE V2.1: compact cards, no extra render loop. */
+.live-card{padding:7px;gap:3px;line-height:1.45}.live-card button{height:34px;min-height:34px;border-radius:10px;background:var(--header)}
+#orbitCards{width:min(128px,38vw);max-height:48%;overscroll-behavior:contain;touch-action:pan-y}#atlasCards{overscroll-behavior:contain;touch-action:pan-x}
+#orbitFloors button.has-live.active{color:#fff;border-color:#e7b5ff}
 </style>
 </head><body><div class="app"><header class="head"><div class="top"><strong>PARDIS ATLAS</strong><button id="atlasInfo" aria-label="اطلاعات نقشه">ⓘ</button><button id="theme" aria-label="تغییر رنگ نقشه">☼</button><button id="atlasBack" aria-label="بازگشت">↩</button></div><div class="caption">شکل ساختمان‌ها و خطوط مسیرها مستقیماً از لایه‌های اتوکد استخراج شده‌اند.</div><div class="controls" id="zones"><button type="button" class="active" data-zone="0">همه</button><button type="button" data-zone="1">۱</button><button type="button" data-zone="2">۲</button><button type="button" data-zone="3">۳</button><button type="button" data-zone="4">۴</button><button type="button" data-zone="5">۵</button></div><div class="controls" id="atlasSearch"><input id="query" placeholder="مثلاً 2B46" aria-label="شناسه بلوک" inputmode="text"><button id="find" aria-label="جستجو">⌕</button></div><div id="atlasTools"><button id="liveToggle" aria-label="نمایش فایل‌های موجود" aria-pressed="false" title="فایل‌های موجود">LIVE</button><button id="reset" aria-label="نمای کلی">⌂</button><button id="depthMode" aria-pressed="false" title="ارتفاع نمایشی و تقریبی">3D</button><span id="stat">۵۶۶ بلوک</span></div><div id="atlasInfoPanel" hidden>نقشه برداری فاز ۱۱ · منبع: pardismap.ir<br>هندسه استخراج‌شده از PDF اتوکد؛ مختصات GPS و تطبیق نهایی تأیید نشده‌اند.</div></header>
 <main class="map" id="map"><canvas id="gestureCanvas" aria-hidden="true"></canvas><svg id="drawing" xmlns="http://www.w3.org/2000/svg" width="1684" height="1191" viewBox="0 0 1684 1191" aria-label="نقشه برداری فاز یازده">
@@ -213,8 +217,11 @@ window.addEventListener('resize',()=>{if(typeof orbit!=='undefined'&&!orbit.hidd
 const orbit=document.getElementById('orbit'),oc=document.getElementById('orbitCanvas'),og=oc.getContext('2d');
 let ob=null,outline=[],angle=.65,tilt=.42,oz=1,of=0,ou=-1,oframe=0,faces=[],op=new Map(),moved=false,origin=null;
 const floorBox=document.getElementById('orbitFloors'),unitBox=document.getElementById('orbitUnits');
+let orbitFloorCounts=new Map();
+function orbitSelectLiveFloor(f){orbitSelect(f);orbitLiveFloor=liveEnabled&&(orbitFloorCounts.get(f)||0)>0?f:null;refreshLiveCards();}
+function dismissOrbitLiveCards(){if(document.getElementById('orbitCards').hidden)return false;orbitLiveFloor=null;refreshLiveCards();return true;}
 function orbitSelect(f,u=-1){of=f;ou=u;document.getElementById('orbitFloorLabel').textContent=f===0?'همکف':'طبقه '+f;for(const b of floorBox.children)b.classList.toggle('active',Number(b.dataset.floor)===f);for(const b of unitBox.children)b.classList.toggle('active',Number(b.dataset.unit)===u);orbitDraw();}
-for(let i=0;i<15;i++){const b=document.createElement('button');b.textContent=i===0?'G':i;b.dataset.floor=i;b.onclick=()=>{orbitSelect(i);orbitLiveFloor=i;refreshLiveCards();};floorBox.append(b);}
+for(let i=0;i<15;i++){const b=document.createElement('button');b.textContent=i===0?'G':i;b.dataset.floor=i;b.onclick=()=>orbitSelectLiveFloor(i);floorBox.append(b);}
 for(let i=0;i<4;i++){const b=document.createElement('button');b.textContent='واحد '+['A','B','C','D'][i];b.dataset.unit=i;b.onclick=()=>orbitSelect(of,i);unitBox.append(b);}
 function orbitDraw(){if(oframe||orbit.hidden)return;oframe=requestAnimationFrame(()=>{oframe=0;paintOrbit();});}
 function paintOrbit(){
@@ -238,7 +245,7 @@ function paintOrbit(){
 
  const lite=document.body.classList.contains('light');
  for(const face of faces){
- const {p,f,a,b,z}=face;const active=f===of;
+ const {p,f,a,b,z}=face;const active=f===of;const hasLive=liveEnabled&&(orbitFloorCounts.get(f)||0)>0;
  if(face.roof){
  poly(p,(lite?'#c3a9dc':'#a083c4'),'#79559c');
  const inset=outline.map(v=>[v[0]*.91,v[1]*.91]);
@@ -253,18 +260,18 @@ function paintOrbit(){
  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
  const light=.5+.5*Math.cos(Math.atan2(dy,dx)+angle+.8);
  const shade=(base,delta)=>'rgb('+base.map(v=>Math.max(0,Math.min(255,Math.round(v+delta)))).join(',')+')';
- const wall=active?shade([183,106,255],(light-.5)*24):shade((lite?[160,128,193]:[103,69,135]),(light-.5)*50);
- poly(p,wall,active?'#e7b5ff':'#9471b1');
+ const wall=active?shade([183,106,255],(light-.5)*24):hasLive?shade((lite?[151,75,209]:[142,74,201]),(light-.5)*30):shade((lite?[160,128,193]:[103,69,135]),(light-.5)*50);
+ poly(p,wall,active?'#e7b5ff':hasLive?'#cfa0f4':'#9471b1');
  if(len<.65)continue;
  const q=(t,out=0)=>[a[0]+dx*t+dy/len*out,a[1]+dy*t-dx/len*out];
  const rect=(u,v,lo,hi,out=0)=>[project(q(u,out),z+lo),project(q(v,out),z+lo),project(q(v,out),z+hi),project(q(u,out),z+hi)];
- poly(rect(0,1,0,.15),active?'#d7a3ff':(lite?'#8f70af':'#51366d'));
+ poly(rect(0,1,0,.15),active?'#d7a3ff':hasLive?'#bc82f1':(lite?'#8f70af':'#51366d'));
  const count=Math.max(1,Math.min(5,Math.round(len/1.3)));
  for(let j=0;j<count;j++){
  const u=(j+.17)/count,v=(j+.83)/count,m=(u+v)/2;
  const entrance=f===0&&len>2.8&&j===Math.floor(count/2);
- poly(rect(u,v,entrance?.08:.58,2.18),active?'#e6c6ff':(lite?'#d8c2ed':'#9475b6'));
- poly(rect(u+.045/count,v-.045/count,entrance?.12:.69,2.08),active?'#f3d9ff':shade((lite?[102,76,137]:[185,162,223]),(light-.5)*22));
+ poly(rect(u,v,entrance?.08:.58,2.18),active?'#e6c6ff':hasLive?'#d8b0fb':(lite?'#d8c2ed':'#9475b6'));
+ poly(rect(u+.045/count,v-.045/count,entrance?.12:.69,2.08),active?'#f3d9ff':hasLive?'#ecd4ff':shade((lite?[102,76,137]:[185,162,223]),(light-.5)*22));
  if(k>2.5){
  poly(rect(m-.018/count,m+.018/count,entrance?.12:.69,2.08),'#77558f');
  poly(rect(u+.045/count,v-.045/count,1.35,1.40),'#77558f');
@@ -314,7 +321,7 @@ document.getElementById('orbitReset').onclick=()=>{angle=.65;tilt=.42;oz=1;orbit
 oc.addEventListener('pointerdown',e=>{oc.setPointerCapture(e.pointerId);if(!op.size){moved=false;origin=[e.clientX,e.clientY];}else moved=true;op.set(e.pointerId,[e.clientX,e.clientY]);});
 oc.addEventListener('pointermove',e=>{const prev=op.get(e.pointerId);if(!prev)return;const other=[...op.entries()].find(([id])=>id!==e.pointerId)?.[1];op.set(e.pointerId,[e.clientX,e.clientY]);if(other){oz=Math.max(.65,Math.min(2.2,oz*Math.hypot(e.clientX-other[0],e.clientY-other[1])/Math.max(1,Math.hypot(prev[0]-other[0],prev[1]-other[1]))));moved=true;}else{if(Math.hypot(e.clientX-origin[0],e.clientY-origin[1])>5)moved=true;if(moved){angle+=(e.clientX-prev[0])*.012;tilt=Math.max(0,Math.min(Math.PI/2,tilt+(e.clientY-prev[1])*.012));}}orbitDraw();});
 function inside(x,y,p){let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])hit=!hit;}return hit;}
-oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const face=[...faces].reverse().find(f=>inside(e.clientX-r.left,e.clientY-r.top,f.p));if(orbit.classList.contains('clean'))orbit.classList.remove('clean');else if(face)orbitSelect(face.f);else orbit.classList.toggle('clean');}op.delete(e.pointerId);});
+oc.addEventListener('pointerup',e=>{if(!moved&&op.size===1){const r=oc.getBoundingClientRect();const face=[...faces].reverse().find(f=>inside(e.clientX-r.left,e.clientY-r.top,f.p));if(orbit.classList.contains('clean'))orbit.classList.remove('clean');else if(face)orbitSelectLiveFloor(face.f);else if(!dismissOrbitLiveCards())orbit.classList.toggle('clean');}op.delete(e.pointerId);});
 for(const ev of ['pointercancel','lostpointercapture'])oc.addEventListener(ev,e=>op.delete(e.pointerId));
 document.getElementById('orbitFloorLabel').parentElement.addEventListener('click',()=>orbit.classList.toggle('units-open'));
 document.getElementById('orbitFloorLabel').parentElement.setAttribute('role','button');
@@ -327,11 +334,11 @@ let liveRows=[],atlasCardsOpen=false,orbitLiveFloor=null;
 function refreshLiveCards(){
  const atlas=document.getElementById('atlasCards'),panel=document.getElementById('orbitCards'),unknown=document.getElementById('orbitUnknown');
  const rows=liveEnabled?liveRows.filter(r=>r.block===selected):[];
- const counts=new Map();for(const r of rows)counts.set(r.floor,(counts.get(r.floor)||0)+1);
+ const counts=new Map();for(const r of rows)counts.set(r.floor,(counts.get(r.floor)||0)+1);orbitFloorCounts=counts;
  for(const b of floorBox.children){const f=Number(b.dataset.floor),n=counts.get(f)||0;b.textContent=(f===0?'G':f)+(n?' · '+n:'');b.classList.toggle('has-live',!!n);}
  unknown.hidden=orbit.hidden||!counts.get(null);unknown.textContent='بدون طبقه · '+(counts.get(null)||0);
- function fill(el,list){el.replaceChildren();el.hidden=!list.length;for(const r of list){const card=document.createElement('article');card.className='live-card';const price=document.createElement('b');price.textContent=r.price||'قیمت نامشخص';const specs=document.createElement('span');specs.textContent=r.specs;const floor=document.createElement('span');floor.textContent=r.floor===null?'طبقه نامشخص':r.floor===0?'همکف':'طبقه '+r.floor;const btn=document.createElement('button');btn.textContent='جزئیات';btn.onclick=()=>parent.postMessage({type:'pff-live-detail',id:r.id},'*');card.append(price,specs,floor,btn);el.append(card);}}
- fill(atlas,orbit.hidden&&atlasCardsOpen?rows:[]);fill(panel,!orbit.hidden&&orbitLiveFloor!==null?rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)):[]);
+ function fill(el,list){el.replaceChildren();el.hidden=!list.length;for(const r of list){const card=document.createElement('article');card.className='live-card';const price=document.createElement('b');price.textContent=r.price||'قیمت نامشخص';const specs=document.createElement('span');specs.textContent=r.specs;const floor=document.createElement('span');floor.textContent=r.floor===null?'طبقه نامشخص':r.floor===0?'همکف':'طبقه '+r.floor;const btn=document.createElement('button');btn.textContent='جزئیات';btn.onclick=()=>parent.postMessage({type:'pff-live-detail',id:r.id},'*');card.append(price,specs);if(el===atlas)card.append(floor);card.append(btn);el.append(card);}}
+ fill(atlas,orbit.hidden&&atlasCardsOpen?rows:[]);fill(panel,!orbit.hidden&&orbitLiveFloor!==null?rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)):[]);orbitDraw();
 }
 document.getElementById('orbitUnknown').onclick=()=>{orbitLiveFloor='unknown';refreshLiveCards();};
 function updateLiveCount(){const el=document.getElementById('liveCount');el.hidden=!selected||!liveEnabled;el.textContent=liveReady?((liveCounts.get(selected)||0).toLocaleString('fa-IR')+' فایل بارگذاری‌شده'):'در انتظار اطلاعات فایل‌ها';}
