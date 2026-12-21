@@ -659,6 +659,53 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(m.groupListings([docs[0]])[0].uploadCount===1,
     'تاریخچه منبع بی‌ارتباط بدون شناسه مشترک به فایل نچسبد');
 }
+// PARDIS LIVE V2.1: exercise the map's own syntax and live card helpers.
+{
+  const mapHtml=fs.readFileSync(__dirname+'/pardis-map-vector-v3.html','utf8');
+  for(const [,source] of mapHtml.matchAll(/<script>([\s\S]*?)<\/script>/gi)) new vm.Script(source);
+  const take=name=>{
+    const i=mapHtml.indexOf('function '+name+'(');
+    if(i<0)throw new Error('Missing map helper: '+name);
+    const start=mapHtml.indexOf('{',i);
+    let depth=0;
+    for(let k=start;k<mapHtml.length;k++){
+      if(mapHtml[k]==='{')depth++;
+      if(mapHtml[k]==='}'&&--depth===0)return mapHtml.slice(i,k+1);
+    }
+    throw new Error('Unclosed map helper: '+name);
+  };
+  const makeEl=()=>({hidden:true,children:[],textContent:'',classList:{toggle(){}},append(...nodes){this.children.push(...nodes)},replaceChildren(){this.children=[]}});
+  const els={atlasCards:makeEl(),orbitCards:makeEl(),orbitUnknown:makeEl()};
+  const selectedFloors=[],messages=[];
+  const m={document:{getElementById:id=>els[id],createElement:makeEl},
+    floorBox:{children:Array.from({length:15},(_,i)=>({...makeEl(),dataset:{floor:String(i)}}))},
+    orbit:{hidden:false},selected:'1B1',liveEnabled:true,atlasCardsOpen:true,orbitLiveFloor:null,
+    orbitFloorCounts:new Map(),orbitDraw(){},orbitSelect:f=>selectedFloors.push(f),
+    parent:{postMessage:x=>messages.push(x)},
+    liveRows:[{id:'a',block:'1B1',floor:0,price:'1',specs:'87 متر'},
+      {id:'b',block:'1B1',floor:0,price:'2',specs:'90 متر'},
+      {id:'c',block:'1B1',floor:7},{id:'u',block:'1B1',floor:null},
+      {id:'other',block:'1B2',floor:7}]};
+  vm.createContext(m);
+  vm.runInContext(['refreshLiveCards','orbitSelectLiveFloor','dismissOrbitLiveCards'].map(take).join('\n'),m);
+  m.refreshLiveCards();
+  assert(m.orbitFloorCounts.get(0)===2&&m.orbitFloorCounts.get(7)===1&&m.orbitFloorCounts.get(null)===1,'LIVE floor counts include ground and unknown, exclude other blocks');
+  assert(!els.orbitUnknown.hidden&&els.orbitCards.hidden,'Unknown floor remains independently accessible; no cards on initial entry');
+  m.orbitSelectLiveFloor(0);
+  assert(!els.orbitCards.hidden&&els.orbitCards.children.length===2&&selectedFloors[0]===0,'Ground floor opens its own two cards');
+  els.orbitCards.children[0].children.at(-1).onclick();
+  assert(messages[0].id==='a'&&messages[0].type==='pff-live-detail','Compact card routes to original listing');
+  assert(m.dismissOrbitLiveCards()&&els.orbitCards.hidden&&m.orbitLiveFloor===null,'Background closes cards without changing selected floor');
+  assert(!m.dismissOrbitLiveCards(),'Empty panel does not consume subsequent background tap');
+  m.orbitSelectLiveFloor(5);
+  assert(els.orbitCards.hidden,'Empty floor has no cards');
+  m.orbitLiveFloor='unknown';m.refreshLiveCards();
+  assert(els.orbitCards.children.length===1,'Unknown floor cards do not mix with numbered floors');
+  m.liveEnabled=false;m.refreshLiveCards();
+  assert(m.orbitFloorCounts.size===0&&els.orbitCards.hidden&&els.orbitUnknown.hidden,'LIVE off clears markers and cards');
+  m.liveEnabled=true;m.orbit.hidden=true;m.refreshLiveCards();
+  assert(els.atlasCards.children.length===4&&els.orbitCards.hidden,'ATLAS still shows all selected block files');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
 
