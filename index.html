@@ -2716,7 +2716,11 @@ function listingCardHtml(l){
 function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
-  const same = allListings.filter(d => dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
+  // Detail view must use the same source boundary as the listing cards.
+  // Similar Bale/WhatsApp attributes alone do not prove a shared property.
+  const sourceOfDetail = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+  const same = allListings.filter(d => sourceOfDetail(d) === sourceOfDetail(doc) &&
+    dedupKey(d) === dedupKey(doc) && (!d.archived || d.id === doc.id));
   const g = withPublicationHistory(buildGroup(same), same);
   const price = priceShown(g);
   const uploadsHtml = g.uploadCount > 1
