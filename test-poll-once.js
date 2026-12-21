@@ -54,6 +54,13 @@ const AD2 = 'زون 4\nبلوک 7\nطبقه 7 ش ش\nقیمت 7800\n09194101244'
     assert(r.sent.length === 1 && r.sent[0].tokens.join() === 'A', 'یک اعلان فقط برای مشترکِ ads: ' + JSON.stringify(r.sent.map(s => s.tokens)));
     assert(r.sent[0].data.title.includes('2 آگهی'), 'عنوانِ جمع: ' + r.sent[0].data.title);
     assert(store['_meta/bale_bot'].lastUpdateId === 11, 'offset ذخیره شود');
+    const events = Object.keys(store).filter(k => k.startsWith('listing_publications/bale_'));
+    assert(events.length === 2, 'هر پیام بله یک رویداد انتشار مستقل داشته باشد');
+    const event = store['listing_publications/bale_-100_1_0'];
+    assert(event && event.zone === 3 && event.block === 12 && event.floor === 2 &&
+      event.price === 5200 && event.phone === '09121234567' && event.source === 'bale',
+      'مشخصات قابل بررسی در تاریخچه انتشار بله نگهداری شوند');
+    assert(event && !Object.hasOwn(event, 'propertyId'), 'شناسه ملک بدون مدرک ساخته نشود');
   }
   // ۲) همان آگهی دوباره از گروهِ دیگر (هم‌کلید) → ذخیره می‌شود ولی اعلانِ تکراری نمی‌رود
   {
