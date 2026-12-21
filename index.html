@@ -1834,6 +1834,7 @@ async function refreshAuth(){
   authKey = key;
   if (changed && authInitDone){
     attachSavedListener();
+    syncPublicationListener();
     render(); renderBuyers();
   }
   return changed;
@@ -3493,6 +3494,31 @@ function countDupKeys(listings){
 // Archived publication records are metadata only; they never become live cards.
 // Exclude any archived ID still present in live listings to avoid double counting.
 let publicationHistory = [];
+let publicationUnsubscribe = null, publicationOwner = null, publicationGeneration = 0;
+function syncPublicationListener(){
+  const owner = db && canEdit && userId ? userId : null;
+  if (owner === publicationOwner && (publicationUnsubscribe || !owner)) return;
+  const generation = ++publicationGeneration;
+  if (publicationUnsubscribe) publicationUnsubscribe();
+  publicationUnsubscribe = null;
+  publicationOwner = owner;
+  publicationHistory = [];
+  listingViewCache = null;
+  if (!owner) { scheduleListingRender(); return; }
+  publicationUnsubscribe = db.collection('listing_publications').onSnapshot(snap => {
+    if (generation !== publicationGeneration) return;
+    publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
+    listingViewCache = null;
+    scheduleListingRender();
+  }, err => {
+    if (generation !== publicationGeneration) return;
+    publicationUnsubscribe = null;
+    publicationHistory = [];
+    listingViewCache = null;
+    scheduleListingRender();
+    console.warn('Publication history unavailable:', err);
+  });
+}
 // Build publication lookup ONCE per grouping. Former code scanned every live
 // listing and every publication record for each individual property card (O(N²)).
 function createPublicationLookup(){
@@ -4580,16 +4606,7 @@ async function init(){
 
   // Read only: a missing collection or restrictive rules must never break listings.
   // Subscribe only for editors; no archive documents are ever shown as active listings.
-  if (canEdit){
-    db.collection('listing_publications').onSnapshot(
-      snap => {
-        publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
-        listingViewCache = null;
-        scheduleListingRender();
-      },
-      err => console.warn('Publication history unavailable:', err)
-    );
-  }
+  syncPublicationListener();
 
   let listingsSnapshotLoaded = false;
   db.collection('listings').orderBy('createdAt','desc').onSnapshot(
