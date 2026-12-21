@@ -1228,6 +1228,14 @@ body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;ou
 .pff-detail-actions .detail-save-btn.saved{color:#ef405f;border-color:#ef405f}
 .saved-sync-status{margin:8px 12px;padding:8px 10px;color:var(--muted);font-size:.8rem;border:1px solid var(--line);border-radius:10px;}
 .stat-saved[role=button]{cursor:pointer}
+</style><style>
+/* Small map shortcut at the physical bottom-left of every property card. */
+body.show-user .listing-card-footer{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;direction:rtl;}
+body.show-user .listing-card-footer .time{flex:1;min-width:0;}
+body.show-user .listing-card-footer .listing-map-pin{flex:0 0 36px;width:36px;height:36px;min-width:36px;min-height:36px;display:grid;place-items:center;padding:7px;border:0;border-radius:10px;background:transparent;color:var(--pff-control-text,#c978ff);cursor:pointer;touch-action:manipulation;}
+body.show-user .listing-map-pin svg{display:block;width:21px;height:21px;pointer-events:none;}
+body.show-user .listing-map-pin.unavailable{opacity:.42}
+body.show-user .listing-map-pin:focus-visible{outline:2px solid currentColor;outline-offset:1px;}
 </style></head>
 <body class="show-user">
 
@@ -3750,7 +3758,7 @@ function listingCardHtml(l){
       <div class="listing-actions">
         ${callable ? `<a class="listing-action listing-call" href="tel:${esc(dial)}" onclick="event.stopPropagation()">☎ تماس</a>` : ''}
       </div>
-      ${timeLineHtml(l)}</div></div>`;
+      <div class="listing-card-footer">${timeLineHtml(l)}${listingMapPinHtml(l)}</div></div></div>`;
 }
 
 // Conservative, local-only evidence from the original ad text.
@@ -3844,7 +3852,7 @@ function showDetail(id){
     </div>
     <div class="hint" id="followUpDone"></div>
     ${uploadsHtml}
-    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" class="detail-save-btn${savedListingIds.has(String(g.id))?' saved':''}" data-save-listing="${esc(g.id)}" aria-pressed="${savedListingIds.has(String(g.id))}" onclick="toggleSaveListing(this.dataset.saveListing)">${savedListingIds.has(String(g.id))?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
+    <div class="pff-detail-card pff-detail-actions"><button type="button" data-map-listing="${esc(doc.id)}" onclick="openListingMap(this.dataset.mapListing)">نمایش نقشه</button><button type="button" class="detail-save-btn${savedListingIds.has(String(g.id))?' saved':''}" data-save-listing="${esc(g.id)}" aria-pressed="${savedListingIds.has(String(g.id))}" onclick="toggleSaveListing(this.dataset.saveListing)">${savedListingIds.has(String(g.id))?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
   // متن اصلی با textContent گذاشته می‌شود تا هر چیزی داخلش بود به‌صورت متن ساده نمایش داده شود
   document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
   document.getElementById('detailModal').classList.remove('hidden');
@@ -4183,6 +4191,7 @@ function renderGhadir(){
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
 let atlasLiveRequested=false,atlasLivePending=false,atlasLiveSignature=null;
+let atlasListingTarget=null,atlasFocusSequence=0;
 let atlasOnline=navigator.onLine!==false;
 const atlasSourceState={own:'pending',operator:'pending',bale:'pending'};
 let atlasBaleConfirmedAt=0;
@@ -4229,17 +4238,54 @@ function flushAtlasLiveCounts(){
 window.addEventListener('message',e=>{
  const frame=document.getElementById('phase11MapFrame');
  if(!frame||e.source!==frame.contentWindow)return;
- if(e.data?.type==='pff-live-detail'){if(atlasLiveRequested&&typeof e.data.id==='string'&&getListingView().grouped.some(l=>String(l.id)===e.data.id)){showDetail(e.data.id);document.getElementById('detailModal').style.zIndex='2147483647';}return;}
+ if(e.data?.type==='pff-listing-focus-result'){handleListingMapResult(e.data);return;}
+ if(e.data?.type==='pff-live-detail'){const id=e.data.id;if(userTab==='map'&&typeof id==='string'&&((atlasListingTarget?.row.id===id&&allListings.some(l=>String(l.id)===id&&!l.archived))||(atlasLiveRequested&&getListingView().grouped.some(l=>String(l.id)===id)))){showDetail(id);document.getElementById('detailModal').style.zIndex='2147483647';}return;}
  if(e.data?.type==='pff-live-request'){atlasLiveRequested=true;sendAtlasLiveCounts(true);return;}
  if(e.data?.type==='pff-live-stop'){atlasLiveRequested=false;atlasLiveSignature=null;return;}
- if(e.data?.type==='pff-atlas-close'){atlasLiveRequested=false;atlasLiveSignature=null;document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
- else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden'))document.body.classList.add('pff-orbit-full');
+ if(e.data?.type==='pff-atlas-close'){closeListingMap();}
+ else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden')){document.body.classList.add('pff-orbit-full');sendListingMapFocus(frame);}
  else if(e.data?.type==='pff-orbit'&&e.data.active===true)document.body.classList.add('pff-orbit-full');
 });
+function listingMapTarget(l){
+ if(!l||l.archived)return null;
+ const z=String(l.zone??''),b=String(l.block??''),f=String(l.floor??'').trim();
+ if(!/^[1-5]$/.test(z)||!/^\d{1,3}$/.test(b)||Number(b)<1)return null;
+ return {id:String(l.id),block:z+'B'+Number(b),floor:/^(?:[0-9]|1[0-4])$/.test(f)?Number(f):null,price:String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'};
+}
+function listingMapPinHtml(l){
+ const available=!!listingMapTarget(l);
+ const label=available?'موقعیت این آگهی روی نقشه':'موقعیت دقیق روی نقشه نامشخص است';
+ return `<button type="button" class="listing-map-pin${available?'':' unavailable'}" data-map-listing="${esc(l.id)}" aria-label="${label}" title="${label}" onclick="event.stopPropagation();openListingMap(this.dataset.mapListing)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg></button>`;
+}
+function openListingMap(id){
+ const l=allListings.find(x=>String(x.id)===String(id)&&!x.archived);
+ const row=listingMapTarget(l);
+ if(!row){alert('موقعیت دقیق این آگهی روی نقشه موجود نیست.');return;}
+ const returnTab=userTab==='map'?(atlasListingTarget?.returnTab||'today'):userTab;
+ atlasListingTarget={request:++atlasFocusSequence,row,returnTab,pending:true};
+ closeDetail();setUserTab('map');
+}
+function sendListingMapFocus(frame){
+ const target=atlasListingTarget;
+ if(!target||!target.pending||!frame?.contentWindow||userTab!=='map')return;
+ frame.contentWindow.postMessage({type:'pff-listing-focus',request:target.request,row:target.row},'*');
+}
+function closeListingMap(){
+ const returnTab=atlasListingTarget?.returnTab||'today';
+ atlasListingTarget=null;atlasLiveRequested=false;atlasLiveSignature=null;
+ document.body.classList.remove('pff-orbit-full');
+ setUserTab(returnTab==='map'?'today':returnTab);
+}
+function handleListingMapResult(data){
+ const target=atlasListingTarget;
+ if(!target||!target.pending||data.request!==target.request||userTab!=='map')return;
+ target.pending=false;
+ if(data.ok!==true){closeListingMap();alert('بلوک این آگهی در نقشه فعلی موجود نیست.');}
+}
 function renderMapPanel(){
   const frame = document.getElementById("phase11MapFrame");
   if (frame && !frame.hasAttribute("src")) frame.src = "./pardis-map-vector-v3.html";
-  if(frame){document.body.classList.add("pff-orbit-full");frame.contentWindow?.postMessage({type:"pff-atlas-open"},"*");}
+  if(frame){document.body.classList.add("pff-orbit-full");frame.contentWindow?.postMessage({type:"pff-atlas-open"},"*");sendListingMapFocus(frame);}
   const chipsEl = document.getElementById('mapTypeChips');
   const emptyEl = document.getElementById('mapEmpty');
   const wrapEl = document.getElementById('mapViewerWrap');
