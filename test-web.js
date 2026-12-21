@@ -365,15 +365,90 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
       'آمار واقعی امروز نمایش داده شود: '+key);
   }
 }
-// Manual selection retains the original real-listing result flow.
+// Manual screen reproduces the reference while retaining real listing selection.
 {
-  for(const id of ['manualStepZone','manualStepBlock','manualStepFiles','manualBlockTitle','manualResultsTitle']){
-    assert(html.includes('id="' + id + '"'),'مراحل انتخاب دستی: '+id);
+  const area=html.slice(html.indexOf('<div id="manualPanel"'),html.indexOf('<div id="buyersPanel"'));
+  for(const id of ['manualStepZone','manualStepBlock','manualStepFiles','manualBlockTitle','manualResultsTitle',
+    'manualBlockGrid','manualZoneGrid','manualShowFiles','manualExpandBlocks',
+    'manualSummaryZone','manualSummaryBlock','manualSummaryCount']){
+    assert(area.includes('id="' + id + '"'),'مراحل و نشانگرهای انتخاب دستی: '+id);
   }
-  assert(html.includes("items.map(listingCardHtml).join('')"),
-    'فایل‌های انتخاب دستی از کارت مشترک استفاده کنند');
-  assert(html.includes("selectManualBlock(${b})"),
-    'دکمه‌های بلوک انتخاب واقعی را حفظ کنند');
+  assert(area.includes('class="manual-v2"') || area.includes('hidden manual-v2"'),
+    'طراحی جدید انتخاب دستی فعال باشد');
+  assert(area.includes('انتخاب منطقه و بلوک') && area.includes('فاز ۱۱ پردیس') &&
+    area.includes('نمایش همه بلوک‌ها') && area.includes('پاکسازی انتخاب'),
+    'متن‌های مرجع انتخاب دستی و دکمه‌های واقعی وجود داشته باشند');
+  assert(html.includes('MANUAL_PREVIEW_BLOCK_COUNT = 40') && html.includes('MANUAL_BLOCK_COUNT = 140'),
+    'ابتدا ۴۰ بلوک نمایش داده شود و همه ۱۴۰ بلوک در دسترس باشند');
+  assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
+    'دکمه سه‌خط و منوی اضافی در برنامه وجود نداشته باشند');
+
+  const elements={};
+  const get=id => {
+    if (!elements[id]){
+      const classes=new Set();
+      elements[id]={
+        id,innerHTML:'',textContent:'',disabled:false,attributes:{},
+        classList:{toggle(key,on){if(on) classes.add(key);else classes.delete(key);},contains(key){return classes.has(key)}},
+        setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},
+        querySelector(){return {textContent:''}}
+      };
+    }
+    return elements[id];
+  };
+  const ctx={
+    userTab:'manual',manualZone:1,manualBlock:null,manualResultsVisible:false,manualShowAllBlocks:false,
+    document:{getElementById:get},
+    getListingView:()=>({grouped:[
+      {id:'z1b23',zone:1,block:23,price:200},
+      {id:'z3b23',zone:3,block:23,price:300},
+      {id:'z1b70',zone:1,block:70,price:400}
+    ]}),
+    matchesTags:()=>true,matchesFresh:()=>true,
+    listingCardHtml:l=>'<article>'+l.id+'</article>'
+  };
+  vm.createContext(ctx);
+  vm.runInContext('const MANUAL_BLOCK_COUNT=140;const MANUAL_PREVIEW_BLOCK_COUNT=40;\n' +
+    ['selectManualZone','selectManualBlock','toggleManualAllBlocks','resetManualSelection',
+      'showManualFiles','manualBack','renderManual'].map(grab).join('\n'),ctx);
+
+  ctx.renderManual();
+  assert(get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
+    get('manualZoneGrid').innerHTML.includes('selectManualZone(5)'),
+    'دکمه‌های همه و زون‌های ۱ تا ۵ قابل استفاده باشند');
+  assert(get('manualBlockGrid').innerHTML.includes('selectManualBlock(40)') &&
+    !get('manualBlockGrid').innerHTML.includes('selectManualBlock(41)'),
+    'نمای اولیه انتخاب بلوک کوتاه بماند');
+  assert(get('manualShowFiles').disabled,
+    'پیش از انتخاب بلوک دکمه نمایش فایل‌ها غیرفعال باشد');
+
+  ctx.selectManualBlock(23);
+  assert(ctx.manualBlock===23 && !ctx.manualResultsVisible &&
+    get('manualBlockWrap').classList.contains('hidden')===false,
+    'انتخاب بلوک صرفاً آن را هایلایت کند و خودکار وارد فایل‌ها نشود');
+  assert(!get('manualShowFiles').disabled && get('manualSummaryCount').textContent==='۱',
+    'تعداد واقعی فایل‌های بلوک انتخابی نمایش داده شود');
+  ctx.showManualFiles();
+  assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('z1b23') &&
+    !get('manualList').innerHTML.includes('z3b23'),
+    'دکمه نمایش فایل‌ها فقط فایل‌های همان زون و بلوک را نشان دهد');
+  ctx.manualBack();
+  assert(!ctx.manualResultsVisible && ctx.manualBlock===23,
+    'بازگشت از فایل‌ها انتخاب بلوک را حفظ کند');
+  ctx.selectManualZone(null);
+  ctx.selectManualBlock(23);
+  ctx.showManualFiles();
+  assert(get('manualList').innerHTML.includes('z3b23'),
+    'انتخاب همه زون‌ها فایل‌های هم‌بلوک را از زون‌های مختلف نشان دهد');
+  ctx.manualBack();
+  ctx.resetManualSelection();
+  ctx.toggleManualAllBlocks();
+  assert(get('manualBlockGrid').innerHTML.includes('selectManualBlock(140)'),
+    'دکمه نمایش همه بلوک‌ها تا بلوک ۱۴۰ را باز کند');
+  ctx.selectManualBlock(70);
+  assert(get('manualShowFiles').disabled===false &&
+    get('manualSummaryBlock').textContent==='۷۰',
+    'بلوک‌های بزرگ‌تر از ۴۰ نیز قابل انتخاب و نمایش باشند');
 }
 // Buyer cards retain detail click and use the same heart save affordance.
 {

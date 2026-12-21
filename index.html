@@ -865,6 +865,177 @@ try {
     #explorePanel .pff-price-field{padding-inline:4px}
     body.show-user #explorePanel .pff-price-entry input{font-size:.64rem}
   }
+
+  /* Manual zone/block v2 — lightweight reference layout; only selected buttons glow. */
+  body.show-user .nav-burger,
+  body.show-user .nav-menu,
+  body.show-user .nav-more-items{display:none!important}
+  #manualPanel.manual-v2{
+    --manual-surface:#25152f;
+    --manual-surface-raised:#321943;
+    --manual-outline:#75439b;
+    --manual-ink:#f7eaff;
+    --manual-muted:#bfa5d1;
+    --manual-purple:#a727ec;
+    --manual-green:#40e891;
+    --manual-border-glow:rgba(163,55,218,.23);
+    padding:13px 15px 130px;
+    color:var(--manual-ink);
+  }
+  :root[data-theme="light"] #manualPanel.manual-v2{
+    --manual-surface:#f5eef9;
+    --manual-surface-raised:#ebdcf5;
+    --manual-outline:#ba8bd6;
+    --manual-ink:#402b54;
+    --manual-muted:#746285;
+    --manual-purple:#8a37c2;
+    --manual-green:#188d58;
+    --manual-border-glow:rgba(130,53,171,.11);
+  }
+  #manualPanel.manual-v2 svg{width:20px;height:20px;display:block;flex:none}
+  .manual-page-title{
+    display:flex;align-items:center;justify-content:space-between;margin:0 2px 13px;
+    color:var(--manual-ink);
+  }
+  .manual-page-title>div{display:flex;flex-direction:column;gap:0}
+  .manual-page-title strong{font-size:1.04rem;line-height:1.5;font-weight:900}
+  .manual-page-title small{font-size:.67rem;color:var(--manual-muted)}
+  .manual-title-symbol{display:grid;place-items:center;width:37px;height:37px;
+    border-radius:13px;background:var(--manual-surface-raised);color:var(--manual-purple);
+    border:1px solid var(--manual-outline)}
+  .manual-title-symbol svg{width:25px!important;height:25px!important}
+  .manual-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-bottom:13px}
+  .manual-context-note{display:flex;align-items:center;gap:7px;min-width:0;
+    color:var(--manual-ink)}
+  .manual-context-note svg{color:var(--manual-muted)}
+  .manual-context-note strong,.manual-context-note small{display:block;white-space:nowrap;line-height:1.5}
+  .manual-context-note strong{font-size:.73rem}
+  .manual-context-note small{font-size:.59rem;color:var(--manual-muted)}
+  .manual-project-label{display:flex;align-items:center;justify-content:center;gap:7px;
+    flex:none;min-height:42px;padding:8px 11px;background:linear-gradient(110deg,#5b2187,#321346);
+    border:1px solid #9a4ac8;border-radius:13px;color:#f8eaff;
+    font-size:.72rem;font-weight:700;box-shadow:0 1px 6px var(--manual-border-glow)}
+  .manual-project-label svg{width:19px;height:19px}
+  .manual-stepper{display:flex;align-items:flex-start;justify-content:center;gap:0;
+    margin:10px 6px 12px}
+  .manual-step{flex:none;min-width:72px;display:flex;flex-direction:column;align-items:center;
+    gap:4px;color:var(--manual-muted);text-align:center;font-size:.64rem;line-height:1.3}
+  .manual-step-circle{display:grid;place-items:center;width:29px;height:29px;
+    border:1px solid var(--manual-outline);border-radius:50%;
+    background:var(--manual-surface);color:var(--manual-ink);font-weight:800;font-size:.83rem}
+  .manual-step.active .manual-step-circle{background:linear-gradient(135deg,#d34cff,#801ad2);
+    border-color:#cd68fd;color:#fff;box-shadow:0 0 11px rgba(173,41,247,.47)}
+  .manual-step.active{color:var(--manual-ink);font-weight:800}
+  .manual-step.done .manual-step-circle{border-color:var(--manual-purple);color:var(--manual-purple)}
+  .manual-step-connector{flex:1;align-self:flex-start;border-top:1px solid var(--manual-outline);
+    margin-top:14px;min-width:5px}
+  #manualPanel .manual-zone-shell{border:1px solid var(--manual-outline);
+    border-radius:14px;background:var(--manual-surface);padding:5px;margin-bottom:10px}
+  #manualPanel .manual-zone-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+  #manualPanel .manual-zone-chips button{min-width:0;min-height:31px;padding:4px 1px;
+    border-radius:999px;border:1px solid var(--manual-outline);background:var(--manual-surface-raised);
+    color:var(--manual-ink);font:700 .65rem 'Vazirmatn',Tahoma,sans-serif;
+    cursor:pointer;white-space:nowrap}
+  #manualPanel .manual-zone-chips button.on{
+    background:linear-gradient(135deg,#bb37f7,#7b1bc5);color:#fff;
+    border-color:#d170ff;box-shadow:0 0 8px rgba(177,43,246,.4)}
+  .manual-block-stage,.manual-results-stage{min-width:0}
+  #manualPanel .manual-block-card{
+    padding:12px 9px 13px;border-radius:17px;border:1px solid var(--manual-outline);
+    background:linear-gradient(145deg,rgba(113,44,144,.12),rgba(21,8,35,.07));
+    box-shadow:inset 0 0 9px var(--manual-border-glow),0 0 8px var(--manual-border-glow);
+  }
+  .manual-block-head{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center;
+    padding:0 4px 11px;gap:8px}
+  .manual-block-heading strong,.manual-block-heading small{display:block}
+  .manual-block-heading strong{font-size:.83rem;font-weight:900}
+  .manual-block-heading small{font-size:.64rem;color:var(--manual-muted)}
+  .manual-selected-zone{display:flex;align-items:center;gap:5px;flex-shrink:0;
+    color:var(--manual-ink);font-size:.83rem}
+  .manual-selected-zone svg{color:var(--manual-purple);width:22px!important;height:22px!important}
+  #manualPanel .manual-selection-legend{display:flex;gap:10px;justify-content:flex-start;
+    flex-wrap:wrap;margin:0 3px 11px;color:var(--manual-muted);font-size:.64rem}
+  #manualPanel .manual-selection-legend span{display:inline-flex;align-items:center;gap:5px}
+  .manual-legend-dot{display:inline-block;width:8px;height:8px;flex:none;
+    border-radius:50%;background:#726580}
+  .manual-legend-dot.has{background:var(--manual-green)}
+  .manual-legend-dot.chosen{background:#a82cef;box-shadow:0 0 5px #a82cef}
+  #manualPanel .manual-grid.small{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    gap:8px;direction:rtl}
+  #manualPanel .manual-grid.small button.manual-block-btn{
+    display:flex;align-items:center;justify-content:center;gap:4px;position:relative;
+    min-width:0;min-height:44px;padding:6px 1px;
+    border:1px solid var(--manual-outline);border-radius:12px;
+    background:var(--manual-surface);color:var(--manual-ink);
+    box-shadow:none;font:700 .83rem 'Vazirmatn',Tahoma,sans-serif;
+    cursor:pointer;touch-action:manipulation;
+  }
+  #manualPanel .manual-grid.small button.manual-block-btn.has-listings{
+    border-color:var(--manual-outline);box-shadow:inset 0 -2px rgba(167,39,236,.15)}
+  #manualPanel .manual-grid.small button.manual-block-btn.has-listings::after{
+    content:'';width:6px;height:6px;flex:none;border-radius:50%;background:var(--manual-green);
+    margin:0;box-shadow:0 0 3px rgba(64,232,145,.26)}
+  #manualPanel .manual-grid.small button.manual-block-btn.selected{
+    background:linear-gradient(140deg,#62248a,#3a1353);color:#fff;
+    border-color:#c442f4;box-shadow:inset 0 0 7px rgba(210,123,249,.25),0 0 8px rgba(162,40,233,.31);
+  }
+  .manual-expand-blocks{width:75%;min-height:33px;margin:12px auto 0;
+    display:flex;align-items:center;justify-content:center;gap:7px;
+    border:1px solid var(--manual-outline);border-radius:20px;
+    background:var(--manual-surface-raised);color:var(--manual-ink);
+    box-shadow:0 0 7px var(--manual-border-glow);
+    font:700 .7rem 'Vazirmatn',Tahoma,sans-serif;cursor:pointer}
+  .manual-expand-blocks svg{width:16px!important;height:16px!important}
+  .manual-expand-blocks.expanded svg{transform:rotate(180deg)}
+  .manual-action-row{display:flex;gap:8px;margin:11px 6px 12px}
+  #manualPanel .manual-action-row button{display:flex;align-items:center;justify-content:center;
+    gap:8px;min-width:0;min-height:43px;border-radius:13px;
+    font:800 .77rem 'Vazirmatn',Tahoma,sans-serif;cursor:pointer}
+  #manualPanel .manual-main-action{flex:1.05;border:1px solid #b44bf2;
+    background:linear-gradient(145deg,#ad22e9,#7714bf);color:#fff;
+    box-shadow:inset 0 1px rgba(255,255,255,.2),0 0 8px var(--manual-border-glow)}
+  #manualPanel .manual-main-action:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  #manualPanel .manual-reset-action{flex:.95;border:1px solid var(--manual-outline);
+    background:var(--manual-surface);color:var(--manual-ink)}
+  #manualPanel .manual-action-row button svg{width:18px;height:18px}
+  #manualPanel .manual-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
+    padding:12px 3px;margin:0 3px;border:1px solid var(--manual-outline);border-radius:16px;
+    background:var(--manual-surface);box-shadow:0 2px 9px var(--manual-border-glow)}
+  .manual-summary-item{display:flex;flex-direction:column;align-items:center;
+    min-width:0;gap:4px;text-align:center;padding:0 4px}
+  .manual-summary-item:not(:last-child){border-left:1px solid var(--manual-outline)}
+  .manual-summary-item>span{display:flex;align-items:center;justify-content:center;
+    gap:4px;color:var(--manual-muted);font-size:.58rem;white-space:nowrap}
+  .manual-summary-item>span svg{width:14px!important;height:14px!important}
+  .manual-summary-item strong{font-size:.86rem;color:var(--manual-ink)}
+  .manual-summary-item strong.manual-summary-count{font-size:1.07rem;color:var(--manual-green)}
+  #manualPanel .manual-results-heading{display:flex;gap:8px;align-items:center;justify-content:space-between;
+    padding:11px 9px;border:1px solid var(--manual-outline);border-radius:14px;
+    margin:10px 0;background:var(--manual-surface)}
+  .manual-results-heading strong,.manual-results-heading small{display:block}
+  .manual-results-heading strong{font-size:.79rem}
+  .manual-results-heading small{font-size:.66rem;color:var(--manual-muted)}
+  #manualPanel .manual-back-button{display:flex;align-items:center;gap:4px;
+    border:1px solid var(--manual-outline);background:var(--manual-surface-raised);
+    color:var(--manual-ink);border-radius:10px;padding:7px;font:600 .65rem 'Vazirmatn',Tahoma,sans-serif}
+  #manualPanel .manual-back-button svg{width:15px;height:15px}
+  #manualPanel #manualList{padding:9px 0 14px}
+  #manualPanel button:focus-visible{outline:2px solid #d984ff;outline-offset:2px}
+  @media(max-width:365px){
+    #manualPanel.manual-v2{padding-inline:9px}
+    .manual-toolbar{gap:4px}
+    .manual-context-note strong{font-size:.67rem}
+    .manual-context-note small{font-size:.56rem}
+    .manual-project-label{padding:7px 8px;font-size:.67rem}
+    #manualPanel .manual-zone-chips{gap:3px}
+    #manualPanel .manual-zone-chips button{font-size:.58rem}
+    #manualPanel .manual-grid.small{gap:6px}
+    #manualPanel .manual-grid.small button.manual-block-btn{min-height:40px}
+    .manual-step{min-width:65px;font-size:.6rem}
+    #manualPanel .manual-selection-legend{gap:7px;font-size:.59rem}
+    .manual-summary-item>span{font-size:.52rem}
+  }
 </style>
 </head>
 <body class="show-user">
@@ -968,21 +1139,58 @@ try {
     <div class="u-list" id="uList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
-  <div id="manualPanel" class="hidden">
-    <div class="manual-intro"><span aria-hidden="true">▦</span><div><strong>انتخاب دستی فایل</strong><small>ابتدا زون و سپس بلوک را انتخاب کنید</small></div></div>
-    <div class="manual-steps" aria-label="مراحل انتخاب"><span id="manualStepZone" class="active">۱ · زون</span><span id="manualStepBlock">۲ · بلوک</span><span id="manualStepFiles">۳ · فایل‌ها</span></div>
-    <div id="manualZoneGrid" class="manual-grid"></div>
-    <div id="manualBlockWrap" class="hidden">
-      <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
-      <div class="manual-selection-title" id="manualBlockTitle"></div>
-      <div class="manual-selection-legend"><span>● دارای فایل</span><span>○ بدون فایل</span></div>
-      <div class="manual-grid small" id="manualBlockGrid"></div>
+  <div id="manualPanel" class="hidden manual-v2">
+    <div class="manual-page-title" aria-label="انتخاب دستی پردیس فایل">
+      <div><strong>انتخاب دستی</strong><small>پردیس فایل</small></div>
+      <span class="manual-title-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg></span>
     </div>
-    <div id="manualResultsWrap" class="hidden">
-      <button class="mini-back" onclick="manualBack()">‹ بازگشت</button>
-      <div class="manual-selection-title" id="manualResultsTitle"></div>
+    <div class="manual-toolbar">
+      <div class="manual-context-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 2.4 2 .8 2.3-1.1 2 3.5-1.8 1.8.1 2.3 1.7 1.8-2 3.5-2.3-1.1-2 .8L14 21h-4l-.8-2.4-2-.8-2.3 1.1-2-3.5 1.8-1.8-.1-2.3-1.7-1.8 2-3.5 2.3 1.1 2-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg><div><strong>انتخاب منطقه و بلوک</strong><small>به صورت دستی</small></div></div>
+      <div class="manual-project-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V6l9-4 9 4v15M2 21h20M8 10h8m-8 4h8m-7 7v-4h6v4"/></svg><span>فاز ۱۱ پردیس</span></div>
+    </div>
+    <div class="manual-stepper" aria-label="مراحل انتخاب دستی">
+      <div id="manualStepZone" class="manual-step active"><span class="manual-step-circle">۱</span><span>انتخاب زون</span></div>
+      <div class="manual-step-connector" aria-hidden="true"></div>
+      <div id="manualStepBlock" class="manual-step"><span class="manual-step-circle">۲</span><span>انتخاب بلوک</span></div>
+      <div class="manual-step-connector" aria-hidden="true"></div>
+      <div id="manualStepFiles" class="manual-step"><span class="manual-step-circle">۳</span><span>نمایش فایل‌ها</span></div>
+    </div>
+    <div class="manual-zone-shell">
+      <div id="manualZoneGrid" class="manual-zone-chips" role="group" aria-label="انتخاب زون"></div>
+    </div>
+    <div id="manualBlockWrap" class="manual-block-stage">
+      <div class="manual-block-card">
+        <div class="manual-block-head">
+          <div class="manual-block-heading"><strong>انتخاب بلوک</strong><small>بلوک مورد نظر را انتخاب کنید</small></div>
+          <div class="manual-selected-zone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg><strong id="manualBlockTitle">زون ۱</strong></div>
+        </div>
+        <div class="manual-selection-legend">
+          <span><i class="manual-legend-dot has" aria-hidden="true"></i> دارای فایل</span>
+          <span><i class="manual-legend-dot empty" aria-hidden="true"></i> بدون فایل</span>
+          <span><i class="manual-legend-dot chosen" aria-hidden="true"></i> انتخاب‌شده</span>
+        </div>
+        <div class="manual-grid small" id="manualBlockGrid" role="group" aria-label="انتخاب بلوک از ۱ تا ۱۴۰"></div>
+        <button type="button" class="manual-expand-blocks" id="manualExpandBlocks" onclick="toggleManualAllBlocks()">
+          <span>نمایش همه بلوک‌ها</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="manual-action-row">
+        <button type="button" class="manual-main-action" id="manualShowFiles" onclick="showManualFiles()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg><span>نمایش فایل‌ها</span></button>
+        <button type="button" class="manual-reset-action" onclick="resetManualSelection()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg><span>پاکسازی انتخاب</span></button>
+      </div>
+    </div>
+    <div id="manualResultsWrap" class="manual-results-stage hidden">
+      <div class="manual-results-heading">
+        <div><strong id="manualResultsTitle">فایل‌های انتخاب‌شده</strong><small id="manualResultsCount">۰ فایل</small></div>
+        <button class="manual-back-button" type="button" onclick="manualBack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span>بازگشت به بلوک‌ها</span></button>
+      </div>
       <div class="u-filters tag-filters" id="manualTagFilters"></div>
       <div class="u-list" id="manualList"></div>
+    </div>
+    <div class="manual-summary" aria-live="polite">
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 2.4 2 .8 2.3-1.1 2 3.5-1.8 1.8.1 2.3 1.7 1.8-2 3.5-2.3-1.1-2 .8L14 21h-4l-.8-2.4-2-.8-2.3 1.1-2-3.5 1.8-1.8-.1-2.3-1.7-1.8 2-3.5 2.3 1.1 2-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg> زون فعال</span><strong id="manualSummaryZone">زون ۱</strong></div>
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg> بلوک انتخابی</span><strong id="manualSummaryBlock">—</strong></div>
+      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> تعداد فایل</span><strong class="manual-summary-count" id="manualSummaryCount">۰</strong></div>
     </div>
   </div>
 
@@ -1591,7 +1799,8 @@ function inGhadirPriceRange(l){
   if (ghadirPriceMax != null && l.price > ghadirPriceMax) return false;
   return true;
 }
-let userTab = 'explore', manualZone = null, manualBlock = null;
+let userTab = 'explore', manualZone = 1, manualBlock = null;
+let manualResultsVisible = false, manualShowAllBlocks = false;
 let ghadirSearchQuery = '', ghadirSortMode = 'block', ghadirAreaFilter = 'kuhsar';
 let ghadirPriceMin = null, ghadirPriceMax = null;
 
@@ -1643,7 +1852,7 @@ function setUserTab(tab){
   document.getElementById('mapPanel').classList.toggle('hidden', tab!=='map');
   if (tab === 'explore'){ render(); }
   if (tab === 'today'){ renderToday(); }
-  if (tab === 'manual'){ manualZone = null; manualBlock = null; renderManual(); }
+  if (tab === 'manual'){ renderManual(); }
   if (tab === 'buyers'){ renderBuyers(); }
   if (tab === 'ghadir'){ renderGhadir(); }
   if (tab === 'saved'){ renderSaved(); }
@@ -2334,62 +2543,125 @@ function renderDeals(){
   populateRelationSelects();
 }
 
-function selectManualZone(z){ manualZone = z; manualBlock = null; renderManual(); }
-function selectManualBlock(b){ manualBlock = b; renderManual(); }
+
+function selectManualZone(z){
+  manualZone = z === null ? null : Number(z);
+  manualBlock = null;
+  manualShowAllBlocks = false;
+  manualResultsVisible = false;
+  renderManual();
+}
+function selectManualBlock(b){
+  manualBlock = Number(b);
+  manualResultsVisible = false; // Selecting a block must NOT open files immediately.
+  renderManual();
+}
+function toggleManualAllBlocks(){
+  if (manualBlock !== null && manualBlock > 40 && manualShowAllBlocks) return;
+  manualShowAllBlocks = !manualShowAllBlocks;
+  renderManual();
+}
+function resetManualSelection(){
+  manualZone = 1;
+  manualBlock = null;
+  manualShowAllBlocks = false;
+  manualResultsVisible = false;
+  renderManual();
+}
+function showManualFiles(){
+  if (manualBlock === null) return;
+  manualResultsVisible = true;
+  renderManual();
+}
 function manualBack(){
-  if (manualBlock !== null) manualBlock = null;
-  else manualZone = null;
+  if (manualResultsVisible) manualResultsVisible = false;
+  else if (manualBlock !== null) manualBlock = null;
+  else manualZone = 1;
   renderManual();
 }
 
 const MANUAL_BLOCK_COUNT = 140;
+const MANUAL_PREVIEW_BLOCK_COUNT = 40;
 
 function renderManual(){
   if (userTab !== 'manual') return;
   const zoneGridEl = document.getElementById('manualZoneGrid');
   const blockWrapEl = document.getElementById('manualBlockWrap');
   const resultsWrapEl = document.getElementById('manualResultsWrap');
-  if (!zoneGridEl) return;   // هنوز رندر اول انجام نشده
-  const step = manualZone === null ? 0 : manualBlock === null ? 1 : 2;
-  for(const [index,id] of ['manualStepZone','manualStepBlock','manualStepFiles'].entries()){
-    const el=document.getElementById(id);
-    if(el){el.classList.toggle('active',index===step);el.classList.toggle('done',index<step);}
+  if (!zoneGridEl || !blockWrapEl || !resultsWrapEl) return;
+
+  const zoneLabel = manualZone === null ? 'همه زون‌ها' : 'زون ' + Number(manualZone).toLocaleString('fa-IR');
+  const grouped = getListingView().grouped;
+  const phase11 = grouped.filter(l => Number(l.zone) >= 1 && Number(l.zone) <= 5);
+  const zoneListings = manualZone === null ? phase11 : phase11.filter(l => Number(l.zone) === manualZone);
+  const occupied = new Set(zoneListings.map(l => Number(l.block)));
+  const picked = manualBlock === null ? [] : zoneListings.filter(l => Number(l.block) === manualBlock);
+  const count = picked.length;
+  const fa = n => Number(n).toLocaleString('fa-IR');
+  const stage = manualResultsVisible ? 2 : manualBlock !== null ? 1 : 0;
+
+  for (const [index,id] of ['manualStepZone','manualStepBlock','manualStepFiles'].entries()){
+    const step = document.getElementById(id);
+    if (!step) continue;
+    step.classList.toggle('active', index === stage);
+    step.classList.toggle('done', index < stage);
+    if (index === stage) step.setAttribute('aria-current','step');
+    else step.removeAttribute('aria-current');
   }
-  const blockTitle=document.getElementById('manualBlockTitle');
-  if(blockTitle)blockTitle.textContent=manualZone===null?'':'زون '+manualZone+' · انتخاب بلوک';
-  const resultsTitle=document.getElementById('manualResultsTitle');
-  if(resultsTitle)resultsTitle.textContent=manualBlock===null?'':'زون '+manualZone+' · بلوک '+manualBlock;
 
+  const title = document.getElementById('manualBlockTitle');
+  if (title) title.textContent = zoneLabel;
+  const summaryZone = document.getElementById('manualSummaryZone');
+  const summaryBlock = document.getElementById('manualSummaryBlock');
+  const summaryCount = document.getElementById('manualSummaryCount');
+  if (summaryZone) summaryZone.textContent = zoneLabel;
+  if (summaryBlock) summaryBlock.textContent = manualBlock === null ? '—' : fa(manualBlock);
+  if (summaryCount) summaryCount.textContent = fa(count);
 
-  if (manualZone === null){
-    zoneGridEl.classList.remove('hidden'); blockWrapEl.classList.add('hidden'); resultsWrapEl.classList.add('hidden');
-    if (!zoneGridEl.dataset.built){
-      zoneGridEl.innerHTML = [1,2,3,4,5].map(z => `<button class="manual-zone-btn" onclick="selectManualZone(${z})"><span class="manual-zone-symbol" aria-hidden="true">▥</span><strong>زون ${z}</strong><span aria-hidden="true">‹</span></button>`).join('');
-      zoneGridEl.dataset.built = '1';
+  zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
+    const current = z === manualZone;
+    const label = z === null ? 'همه' : 'زون ' + fa(z);
+    return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
+  }).join('');
+
+  blockWrapEl.classList.toggle('hidden',manualResultsVisible);
+  resultsWrapEl.classList.toggle('hidden',!manualResultsVisible);
+  if (!manualResultsVisible){
+    const limit = manualShowAllBlocks ? MANUAL_BLOCK_COUNT : MANUAL_PREVIEW_BLOCK_COUNT;
+    let buttons = '';
+    for (let b=1;b<=limit;b++){
+      const has = occupied.has(b);
+      const selected = manualBlock === b;
+      const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل') + (selected ? '، انتخاب‌شده' : '');
+      buttons += `<button type="button" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
+    }
+    const grid = document.getElementById('manualBlockGrid');
+    if (grid) grid.innerHTML = buttons;
+    const more = document.getElementById('manualExpandBlocks');
+    if (more){
+      more.classList.toggle('expanded',manualShowAllBlocks);
+      more.querySelector('span').textContent = manualShowAllBlocks ? 'نمایش بلوک‌های کمتر' : 'نمایش همه بلوک‌ها';
+      more.setAttribute('aria-expanded',String(manualShowAllBlocks));
+      more.disabled = manualShowAllBlocks && manualBlock !== null && manualBlock > MANUAL_PREVIEW_BLOCK_COUNT;
+    }
+    const show = document.getElementById('manualShowFiles');
+    if (show){
+      show.disabled = manualBlock === null;
+      show.setAttribute('aria-label',manualBlock === null ? 'ابتدا یک بلوک انتخاب کنید' : 'نمایش '+fa(count)+' فایل بلوک '+fa(manualBlock));
     }
     return;
   }
 
-  zoneGridEl.classList.add('hidden');
-
-  if (manualBlock === null){
-    blockWrapEl.classList.remove('hidden'); resultsWrapEl.classList.add('hidden');
-    const occupied = new Set(allListings.filter(l => !l.archived && l.zone === manualZone).map(l => l.block));
-    let html = '';
-    for (let b = 1; b <= MANUAL_BLOCK_COUNT; b++){
-      html += `<button class="${occupied.has(b)?'has-listings':''}" onclick="selectManualBlock(${b})">${b}</button>`;
-    }
-    document.getElementById('manualBlockGrid').innerHTML = html;
-    return;
-  }
-
-  blockWrapEl.classList.add('hidden'); resultsWrapEl.classList.remove('hidden');
-  const active = allListings.filter(l => !l.archived);
-  const items = groupListings(active.filter(l => l.zone === manualZone && l.block === manualBlock)).filter(matchesTags).filter(matchesFresh)
+  const resultsTitle = document.getElementById('manualResultsTitle');
+  const resultsCount = document.getElementById('manualResultsCount');
+  if (resultsTitle) resultsTitle.textContent = zoneLabel+' · بلوک '+fa(manualBlock);
+  const items = picked.filter(matchesTags).filter(matchesFresh)
     .sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-  document.getElementById('manualList').innerHTML = items.length
+  if (resultsCount) resultsCount.textContent = fa(items.length) + ' فایل';
+  const list = document.getElementById('manualList');
+  if (list) list.innerHTML = items.length
     ? items.map(listingCardHtml).join('')
-    : '<div class="empty">فایلی برای این بلوک ثبت نشده.</div>';
+    : '<div class="empty">فایلی برای این بلوک با فیلترهای انتخابی ثبت نشده.</div>';
 }
 
 function normalizeNumbers(text){
