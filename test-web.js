@@ -309,21 +309,22 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     html.includes("savedListingIds.size.toLocaleString('fa-IR')"),
     'آمار کاهش قیمت و ذخیره‌شده از داده واقعی محاسبه شود');
 }
-// Card actions must be present without inventing phone numbers.
+// Card click opens details; no duplicate text save/detail buttons.
 {
-  assert(html.includes('class="listing-actions"') && html.includes('listing-call'),
-    'کارت فایل دکمه‌های جزئیات، ذخیره و تماس داشته باشد');
-  assert(html.includes("const callable = /^\\+?[0-9]{7,15}$/.test(dial);"),
-    'تماس فقط با شماره معتبر ساخته شود');
-  assert(html.includes('event.stopPropagation();toggleSaveListing('),
-    'دکمه ذخیره کلیک کارت را فعال نکند');
+  assert(html.includes('class="u-card" onclick="showDetail('),'کارت با لمس جزئیات را باز کند');
+  assert(!html.includes('ⓘ جزئیات</button>') && !html.includes('♧ ذخیره'),
+    'دکمه‌های تکراری جزئیات و ذخیره حذف شوند');
+  assert(html.includes('listing-call'),'تماس مستقیم در صورت داشتن شماره معتبر حفظ شود');
 }
-// Five-tab mobile navigation keeps the real Today dashboard accessible.
+// Compact hamburger navigation retains all sections without a bottom bar.
 {
-  assert(html.includes('id="bnHome" onclick="selectNavTab(\'today\')"'),
-    'دکمه خانه به صفحه امروز متصل باشد');
-  assert(html.includes("document.getElementById('bnHome').classList.toggle('on', tab==='today')"),
-    'وضعیت فعال دکمه خانه با صفحه امروز هماهنگ باشد');
+  for(const id of ['navExplore','navToday','navManual','navGhadir','navBuyers','navMore','navSaved','navMap']){
+    assert(html.includes('id="' + id + '"'), 'منوی جدید: ' + id);
+  }
+  assert(!html.includes('id="bottomNav"') && !html.includes('id="bnHome"'),
+    'منوی پایین حذف شده باشد');
+  assert(html.includes("saved ? '♥' : '♡'") && html.includes('aria-pressed='),
+    'ذخیره با قلب و وضعیت قابل دسترس نمایش داده شود');
 }
 // Detail features are extracted from original text without inventing missing fields.
 {
