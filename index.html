@@ -759,6 +759,26 @@
   <div class="detail-box">
     <div class="detail-head"><span>جزئیات فایل</span><button onclick="closeDetail()">✕</button></div>
     <div id="detailBody"></div>
+    <button type="button" id="propertyReviewOpenButton" class="hidden" onclick="openPropertyReviewFromDetail()">بررسی هویت ملک</button>
+  </div>
+</div>
+
+<!-- Admin-only, explicit two-record identity review. No automatic linking. -->
+<div id="propertyReviewModal" class="hidden" style="position:fixed;inset:0;background:#000b;z-index:9999;overflow:auto;padding:16px" dir="rtl">
+  <div style="max-width:560px;margin:6vh auto;background:#181b27;color:#fff;border-radius:16px;padding:20px">
+    <button type="button" onclick="closePropertyReview()" style="float:left">✕</button>
+    <h3>تأیید هویت مشترک ملک</h3>
+    <p>فقط اگر مطمئن هستید دو آگهی مربوط به یک واحد هستند، آن‌ها را متصل کنید. شماره تماس و قیمت به‌تنهایی اثبات هویت نیست.</p>
+    <div id="propertyReviewFirst"></div>
+    <label for="propertyReviewSecondId">شناسه آگهی دوم از تاریخچه انتشارها</label>
+    <input id="propertyReviewSecondId" dir="ltr" style="width:100%;margin:8px 0;padding:10px" placeholder="bale_... / operator_...">
+    <button type="button" onclick="loadPropertyReviewCandidate()">نمایش و مقایسه</button>
+    <div id="propertyReviewSecond" style="margin:12px 0"></div>
+    <label for="propertyReviewId">شناسه ثابت ملک (حداقل ۸ نویسه لاتین)</label>
+    <input id="propertyReviewId" dir="ltr" style="width:100%;margin:8px 0;padding:10px" placeholder="unit_12345678">
+    <label style="display:block;margin:10px 0"><input type="checkbox" id="propertyReviewConfirm"> هر دو آگهی را بررسی کردم و متعلق به یک واحد هستند.</label>
+    <button type="button" id="propertyReviewSubmit" onclick="submitPropertyReview()" disabled>تأیید و اتصال</button>
+    <div id="propertyReviewStatus" role="status" style="margin-top:12px"></div>
   </div>
 </div>
 
@@ -852,6 +872,7 @@ window.__createFirebaseBackend = async function(sdk){
     // خروج یعنی برگشت به کاربرِ ناشناس (تا نوشتنِ «رویدادها» که فقط به login نیاز داره کار کنه)
     signOut: async () => { await sdk.signOut(auth); try { await sdk.signInAnonymously(auth); } catch (e) { console.error('ورودِ ناشناس ناموفق بود:', e); } },
     onChange: (cb) => sdk.onAuthStateChanged(auth, cb),
+    getIdToken: async () => auth.currentUser ? auth.currentUser.getIdToken() : null,
   };
 
   // ---------------- Storage: assets.upload / delete / list ----------------
@@ -2716,6 +2737,11 @@ function listingCardHtml(l){
 function showDetail(id){
   const doc = allListings.find(item => String(item.id) === String(id));
   if (!doc) return;
+  const reviewButton=document.getElementById('propertyReviewOpenButton');
+  const event=publicationHistory.find(h=>String(h.originalId)===String(doc.id));
+  reviewButton.classList.toggle('hidden',!canEdit || !event);
+  reviewButton.dataset.publicationId=event ? String(event.id) : '';
+
   // Detail view must use the same source boundary as the listing cards.
   // Similar Bale/WhatsApp attributes alone do not prove a shared property.
   const sourceOfDetail = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
@@ -2755,7 +2781,80 @@ function showDetail(id){
   document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
   document.getElementById('detailModal').classList.remove('hidden');
 }
+function openPropertyReviewFromDetail(){
+  const id=document.getElementById('propertyReviewOpenButton').dataset.publicationId;
+  openPropertyReview(id);
+}
 function closeDetail(){ document.getElementById('detailModal').classList.add('hidden'); }
+
+// Admin review is deliberately manual; the second event must be inspected.
+let propertyReviewFirstId = null, propertyReviewCandidate = null;
+const PROPERTY_LINK_API_BASE = ''; // Set to the deployed trusted bot server origin, not Firebase Hosting.
+function propertyReviewSummary(d){
+  return ['منبع: '+(d.source||'نامشخص'),'زون: '+(d.zone??'—'),'بلوک: '+(d.block??'—'),
+    'طبقه: '+(d.floor??'—'),'متراژ: '+(d.area??'—'),'اتاق: '+(d.rooms??'—'),
+    'جهت: '+(d.direction??'—'),'قیمت: '+(d.price??'—'),'تماس: '+(d.phone??'—')]
+    .map(x=>'<div>'+esc(x)+'</div>').join('');
+}
+function openPropertyReview(id){
+  if (!canEdit) return;
+  const first=publicationHistory.find(h=>String(h.id)===String(id));
+  if(!first){showToast('برای این آگهی سابقه انتشار قابل بررسی پیدا نشد.');return;}
+  propertyReviewFirstId=String(id);propertyReviewCandidate=null;
+  document.getElementById('propertyReviewFirst').innerHTML=propertyReviewSummary(first);
+  document.getElementById('propertyReviewSecond').textContent='';
+  document.getElementById('propertyReviewSecondId').value='';
+  document.getElementById('propertyReviewId').value='';
+  document.getElementById('propertyReviewConfirm').checked=false;
+  document.getElementById('propertyReviewSubmit').disabled=true;
+  document.getElementById('propertyReviewStatus').textContent='';
+  document.getElementById('propertyReviewModal').classList.remove('hidden');
+}
+function closePropertyReview(){document.getElementById('propertyReviewModal').classList.add('hidden');}
+function loadPropertyReviewCandidate(){
+  propertyReviewCandidate=null;
+  document.getElementById('propertyReviewSubmit').disabled=true;
+  document.getElementById('propertyReviewConfirm').checked=false;
+  const id=document.getElementById('propertyReviewSecondId').value.trim();
+  const second=publicationHistory.find(h=>String(h.id)===id);
+  const target=document.getElementById('propertyReviewSecond');
+  if(!second || id===propertyReviewFirstId){target.textContent='آگهی دوم در تاریخچه قابل دسترس نیست.';return;}
+  const first=publicationHistory.find(h=>String(h.id)===propertyReviewFirstId);
+  if(!first){target.textContent='آگهی اول دیگر در تاریخچه نیست.';return;}
+  for(const field of ['phase','zone','block','floor','area','rooms','direction']){
+    if(first[field]!=null && second[field]!=null && String(first[field])!==String(second[field])){
+      target.textContent='تعارض مشخصات: '+field+'؛ اتصال مجاز نیست.';return;
+    }
+  }
+  if(first.propertyId && second.propertyId && first.propertyId!==second.propertyId){
+    target.textContent='این دو آگهی شناسه ملک متفاوت دارند.';return;
+  }
+  propertyReviewCandidate=id;
+  target.innerHTML=propertyReviewSummary(second);
+  document.getElementById('propertyReviewSubmit').disabled=false;
+}
+async function submitPropertyReview(){
+  const status=document.getElementById('propertyReviewStatus');
+  const button=document.getElementById('propertyReviewSubmit');
+  if(!canEdit || !propertyReviewCandidate || !document.getElementById('propertyReviewConfirm').checked){
+    status.textContent='تأیید دستی و انتخاب آگهی دوم ضروری است.';return;
+  }
+  const propertyId=document.getElementById('propertyReviewId').value.trim();
+  if(!/^[a-z0-9][a-z0-9_-]{7,127}$/i.test(propertyId)){status.textContent='شناسه ملک معتبر نیست.';return;}
+  if(!PROPERTY_LINK_API_BASE){status.textContent='آدرس سرور تأیید ملک هنوز تنظیم نشده؛ هیچ تغییری ثبت نشد.';return;}
+  button.disabled=true;
+  try{
+    const token=await backend.auth.getIdToken();
+    if(!token)throw Error('ورود مدیر لازم است');
+    const response=await fetch(PROPERTY_LINK_API_BASE.replace(/\\/$/,'')+'/api/admin/property-links',{
+      method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId}),
+    });
+    if(!response.ok)throw Error('سرور اتصال را رد کرد ('+response.status+')');
+    status.textContent='اتصال ثبت شد. برای مشاهده تغییرات، تاریخچه را تازه‌سازی کنید.';
+  }catch(e){status.textContent=e.message;button.disabled=false;}
+}
+
 
 // ارسالِ مشخصاتِ فایل در واتساپ — یه پیامِ آماده می‌سازه و واتساپ رو با همون متن باز می‌کنه
 // (بدونِ گیرنده‌ی مشخص، چون این برای فرستادن برای مشتریه نه برای خودِ آگهی‌دهنده).
