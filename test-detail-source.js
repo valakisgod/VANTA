@@ -1,0 +1,16 @@
+'use strict';
+const fs = require('fs');
+const assert = require('assert').strict;
+const html = fs.readFileSync(__dirname + '/index.html','utf8');
+const detailStart = html.indexOf('function showDetail(id){');
+const detailEnd = html.indexOf('\nfunction ',detailStart + 1);
+assert(detailStart >= 0);
+const detail = html.slice(detailStart, detailEnd < 0 ? undefined : detailEnd);
+assert(detail.includes('sourceOfDetail(d) === sourceOfDetail(doc)'), 'Detail must enforce same source boundary');
+assert(detail.includes('dedupKey(d) === dedupKey(doc)'), 'Detail must still compare listing attributes');
+const sourceOfDetail = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+const same = (docs, doc) => docs.filter(d => sourceOfDetail(d) === sourceOfDetail(doc) && JSON.stringify(d.key) === JSON.stringify(doc.key));
+const base = {key:[1,23,2,'north',3000,'09121234567']};
+assert.equal(same([{...base,source:'bale'},{...base,source:'operator'}],{...base,source:'bale'}).length,1);
+assert.equal(same([{...base,source:'operator'},{...base,source:'whatsapp'}],{...base,source:'operator'}).length,2);
+console.log('Source-safe detail count tests passed');
