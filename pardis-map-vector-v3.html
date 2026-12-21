@@ -28,6 +28,7 @@ button{cursor:pointer;flex:none}button:active{transform:scale(.97)}button.active
 #gestureCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 .map.fast-gesture #drawing{visibility:hidden}
 .map.fast-gesture #gestureCanvas{display:block}
+#drawing{visibility:hidden;pointer-events:none}#gestureCanvas{display:block;pointer-events:none}
 </style>
 </head><body><div class="app"><header class="head"><div class="top"><strong>نقشه فاز ۱۱ · نسخه برداری</strong><button id="theme" aria-label="تغییر رنگ نقشه">☼ روشن</button></div><div class="caption">شکل ساختمان‌ها و خطوط مسیرها مستقیماً از لایه‌های اتوکد استخراج شده‌اند.</div><div class="controls" id="zones"><button type="button" class="active" data-zone="0">همه</button><button type="button" data-zone="1">زون ۱</button><button type="button" data-zone="2">زون ۲</button><button type="button" data-zone="3">زون ۳</button><button type="button" data-zone="4">زون ۴</button><button type="button" data-zone="5">زون ۵</button></div><div class="controls"><input id="query" placeholder="مثلاً 2B46" aria-label="شناسه بلوک" inputmode="text"><button id="find">پیدا کن</button><button id="reset">نمای کلی</button><span id="stat">۵۶۶ بلوک</span></div></header>
 <main class="map" id="map"><canvas id="gestureCanvas" aria-hidden="true"></canvas><svg id="drawing" xmlns="http://www.w3.org/2000/svg" width="1684" height="1191" viewBox="0 0 1684 1191" aria-label="نقشه برداری فاز یازده">
@@ -57,36 +58,42 @@ for(const b of blocks){
 }
 buildingGroup.append(fragment);
 for(let z=1;z<=5;z++){const bs=blocks.filter(b=>b.zone===z);let x=bs.reduce((s,b)=>s+b.x,0)/bs.length,y=bs.reduce((s,b)=>s+b.y,0)/bs.length;let g=svg('g',{class:'zone-mark'});g.append(svg('circle',{cx:x,cy:y,r:38}));let label=svg('text',{x,y});label.textContent=''+z;g.append(label);zoneMarks.append(g);}
-let frame=0,lastLabels=null,lastMarks=null;
-const gestureCanvas=document.getElementById('gestureCanvas'), gc=gestureCanvas.getContext('2d');
-let bitmap=null,bitmapKey='',fast=false,settleTimer=0;
-function buildGestureBitmap(){
- const key=zone+'|'+document.body.classList.contains('light')+'|'+selected;
- if(bitmap&&bitmapKey===key)return true;
- try{
- const c=document.createElement('canvas');c.width=W*2;c.height=H*2;
- const ctx=c.getContext('2d');if(!ctx)return false;ctx.scale(2,2);
+let frame=0;
+const gestureCanvas=document.getElementById('gestureCanvas'),gc=gestureCanvas.getContext('2d');
+const paths=blocks.map(b=>({b,path:new Path2D(b.d)}));
+let background=null,themeKey=null,palette=null;
+const marks=Array.from({length:5},(_,i)=>{const bs=blocks.filter(b=>b.zone===i+1);return {z:i+1,x:bs.reduce((s,b)=>s+b.x,0)/bs.length,y:bs.reduce((s,b)=>s+b.y,0)/bs.length};});
+function prepareBackground(){
+ const key=document.body.classList.contains('light');if(background&&key===themeKey)return;
+ const st=getComputedStyle(document.body);palette={};for(const k of ['building','outline','chosen','text','ground','surface','accent'])palette[k]=st.getPropertyValue('--'+k).trim();
+ const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const ctx=c.getContext('2d');ctx.scale(2,2);
  for(const id of ['greens','river','roads','sidewalks','boundary']){
  const group=document.getElementById(id);if(!group)continue;
  for(const p of group.querySelectorAll('path')){const st=getComputedStyle(p);ctx.globalAlpha=Number(st.opacity);ctx.strokeStyle=st.stroke;ctx.lineWidth=parseFloat(st.strokeWidth)||1;ctx.stroke(new Path2D(p.getAttribute('d')));}
  }
- ctx.globalAlpha=1;
- const st=getComputedStyle(document.body);
- for(const b of blocks){if(zone&&b.zone!==zone)continue;const p=new Path2D(b.d);ctx.fillStyle=st.getPropertyValue(b.id===selected?'--chosen':'--building').trim();ctx.strokeStyle=st.getPropertyValue('--outline').trim();ctx.lineWidth=.55;ctx.fill(p);ctx.stroke(p);}
- bitmap=c;bitmapKey=key;return true;
- }catch(e){bitmap=null;return false;}
+ background=c;themeKey=key;
 }
-function drawGesture(){
- if(!fast||!bitmap||!gc)return;
+function apply(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;renderCanvas();});}
+function renderCanvas(){
+ if(!gc)return;prepareBackground();
  const d=Math.min(devicePixelRatio||1,2),w=map.clientWidth,h=map.clientHeight;
+ if(!w||!h)return;
  if(gestureCanvas.width!==Math.round(w*d)||gestureCanvas.height!==Math.round(h*d)){gestureCanvas.width=Math.round(w*d);gestureCanvas.height=Math.round(h*d);}
- gc.setTransform(d,0,0,d,0,0);gc.clearRect(0,0,w,h);gc.drawImage(bitmap,tx,ty,W*scale,H*scale);
+ gc.setTransform(d,0,0,d,0,0);gc.clearRect(0,0,w,h);
+ const l=Math.max(0,-tx/scale),t=Math.max(0,-ty/scale),r=Math.min(W,(w-tx)/scale),bot=Math.min(H,(h-ty)/scale);
+ if(r>l&&bot>t)gc.drawImage(background,l*2,t*2,(r-l)*2,(bot-t)*2,tx+l*scale,ty+t*scale,(r-l)*scale,(bot-t)*scale);
+ gc.save();gc.translate(tx,ty);gc.scale(scale,scale);
+ for(const {b,path} of paths){if((zone&&zone!==b.zone)||b.x<l-40||b.x>r+40||b.y<t-40||b.y>bot+40)continue;
+ gc.fillStyle=b.id===selected?palette.chosen:palette.building;gc.strokeStyle=b.id===selected?'white':palette.outline;gc.lineWidth=(b.id===selected?1.3:.55)/scale;gc.fill(path);gc.stroke(path);
+ if(scale>=2.1||b.id===selected){gc.font='5.7px Arial';gc.textAlign='center';gc.textBaseline='middle';gc.lineWidth=.7;gc.strokeStyle=palette.ground;gc.strokeText(b.id,b.x,b.y);gc.fillStyle=palette.text;gc.fillText(b.id,b.x,b.y);}
+ }
+ if(scale<.8)for(const m of marks){gc.beginPath();gc.arc(m.x,m.y,38,0,Math.PI*2);gc.fillStyle=palette.surface;gc.fill();gc.strokeStyle=palette.accent;gc.lineWidth=3;gc.stroke();gc.font='900 40px Arial';gc.textAlign='center';gc.textBaseline='middle';gc.fillStyle=palette.text;gc.fillText(String(m.z),m.x,m.y);}
+ gc.restore();
 }
-function startFast(){if(fast)return;if(!gc||!buildGestureBitmap())return;fast=true;drawGesture();map.classList.add('fast-gesture');}
-function stopFast(){clearTimeout(settleTimer);fast=false;map.classList.remove('fast-gesture');apply();}
-function warmBitmap(){if(!fast)buildGestureBitmap();}
-
-function apply(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;world.style.transform=`translate3d(${tx}px,${ty}px,0) scale(${scale})`;if(fast){drawGesture();return;}const labels=scale>=2.1,marks=scale<.8;if(labels!==lastLabels){world.classList.toggle('labels-on',labels);lastLabels=labels;}if(marks!==lastMarks){zoneMarks.style.display=marks?'':'none';lastMarks=marks;}});}
+function warmBitmap(){apply();}
+function startFast(){}
+function stopFast(){apply();}
+let settleTimer=0;
 function candidates(){return zone?blocks.filter(b=>b.zone===zone):blocks;}
 function fit(list=candidates()){
  if(!list.length)return;const xs=list.map(b=>b.x),ys=list.map(b=>b.y);
@@ -95,10 +102,10 @@ function fit(list=candidates()){
  scale=Math.max(.15,Math.min(sw,sh,5));tx=(r.width-(x0+x1)*scale)/2;ty=(r.height-(y0+y1)*scale)/2;apply();
 }
 function updateZoneButtons(){document.querySelectorAll('[data-zone]').forEach(x=>x.classList.toggle('active',Number(x.dataset.zone)===zone));}
-function updateVisible(){for(const b of blocks){elById.get(b.id).style.display=(!zone||zone===b.zone)?'':'none'}document.getElementById('stat').textContent=candidates().length+' بلوک';}
-function clearSelect(){if(selected)elById.get(selected)?.classList.remove('selected');selected=null;document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';}
-function choose(b,focus=false){if(!b)return; if(zone!==b.zone){zone=b.zone;updateZoneButtons();updateVisible();}if(selected)elById.get(selected)?.classList.remove('selected');selected=b.id;elById.get(b.id)?.classList.add('selected');document.getElementById('label').textContent='زون '+b.zone+' · بلوک '+b.block;document.getElementById('desc').textContent='موقعیت روی نقشه اصلی؛ تطبیق نهایی هنوز تأیید نشده است.';if(focus){const r=map.getBoundingClientRect();scale=Math.max(3,scale);tx=r.width/2-b.x*scale;ty=r.height/2-b.y*scale;apply();}}
-function zoomAt(f,cx,cy){if(!pointers.size){startFast();clearTimeout(settleTimer);settleTimer=setTimeout(stopFast,120);}let s=Math.max(.16,Math.min(scale*f,15));let ratio=s/scale;tx=cx-(cx-tx)*ratio;ty=cy-(cy-ty)*ratio;scale=s;apply();}
+function updateVisible(){for(const b of blocks){elById.get(b.id).style.display=(!zone||zone===b.zone)?'':'none'}document.getElementById('stat').textContent=candidates().length+' بلوک';apply();}
+function clearSelect(){if(selected)elById.get(selected)?.classList.remove('selected');selected=null;document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';apply();}
+function choose(b,focus=false){if(!b)return; if(zone!==b.zone){zone=b.zone;updateZoneButtons();updateVisible();}if(selected)elById.get(selected)?.classList.remove('selected');selected=b.id;elById.get(b.id)?.classList.add('selected');document.getElementById('label').textContent='زون '+b.zone+' · بلوک '+b.block;document.getElementById('desc').textContent='موقعیت روی نقشه اصلی؛ تطبیق نهایی هنوز تأیید نشده است.';apply();if(focus){const r=map.getBoundingClientRect();scale=Math.max(3,scale);tx=r.width/2-b.x*scale;ty=r.height/2-b.y*scale;apply();}}
+function zoomAt(f,cx,cy){let s=Math.max(.16,Math.min(scale*f,15));let ratio=s/scale;tx=cx-(cx-tx)*ratio;ty=cy-(cy-ty)*ratio;scale=s;apply();}
 for(const btn of document.querySelectorAll('[data-zone]'))btn.addEventListener('click',()=>{zone=Number(btn.dataset.zone);clearSelect();updateZoneButtons();updateVisible();fit();setTimeout(warmBitmap,150);});
 document.getElementById('find').onclick=()=>{const id=document.getElementById('query').value.toUpperCase().trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).replace(/\s+/g,'');const b=byId.get(id);if(b)choose(b,true);else document.getElementById('desc').textContent='شناسه در داده استخراج‌شده یافت نشد.'};
 document.getElementById('query').onkeydown=e=>{if(e.key==='Enter')document.getElementById('find').click()};
@@ -106,9 +113,9 @@ document.getElementById('clear').onclick=clearSelect;
 document.getElementById('reset').onclick=()=>{zone=0;clearSelect();updateZoneButtons();updateVisible();fit();};
 document.getElementById('plus').onclick=()=>zoomAt(1.4,map.clientWidth/2,map.clientHeight/2);
 document.getElementById('minus').onclick=()=>zoomAt(1/1.4,map.clientWidth/2,map.clientHeight/2);
-document.getElementById('theme').onclick=()=>{stopFast();document.body.classList.toggle('light');setTimeout(warmBitmap,150);document.getElementById('theme').textContent=document.body.classList.contains('light')?'☾ شب':'☼ روشن';};
+document.getElementById('theme').onclick=()=>{stopFast();document.body.classList.toggle('light');apply();document.getElementById('theme').textContent=document.body.classList.contains('light')?'☾ شب':'☼ روشن';};
 // Pointer delegation avoids 566 individual listeners; taps won't trigger after a drag.
-buildingGroup.addEventListener('click',e=>{if(wasDragging||pinchUsed)return;let id=e.target.closest('.building')?.getAttribute('data-id');if(id)choose(byId.get(id));});
+map.addEventListener('click',e=>{if(wasDragging||pinchUsed||e.target.closest('button'))return;const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left-tx)/scale,y=(e.clientY-rect.top-ty)/scale;let best=null,dist=Infinity;for(const {b,path} of paths){if(zone&&zone!==b.zone)continue;const d=Math.hypot(x-b.x,y-b.y);if(d<=7&&d<dist){best=b;dist=d;}}if(best)choose(best);});
 buildingGroup.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const id=e.target.closest('.building')?.getAttribute('data-id');if(id){e.preventDefault();choose(byId.get(id),true);}}});
 map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(e.deltaY<0?1.18:1/1.18,e.clientX-r.left,e.clientY-r.top)},{passive:false});
 map.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(e.target.setPointerCapture)e.target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});if(pointers.size===1){wasDragging=false;pinchUsed=false;}else{gesture=null;pinchUsed=true;}map.classList.add('dragging')});
