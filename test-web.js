@@ -316,13 +316,17 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'دکمه‌های تکراری جزئیات و ذخیره حذف شوند');
   assert(html.includes('listing-call'),'تماس مستقیم در صورت داشتن شماره معتبر حفظ شود');
 }
-// Compact hamburger navigation retains all sections without a bottom bar.
+// Header menu was intentionally removed; the approved dock and Today shortcuts remain.
 {
-  for(const id of ['navExplore','navToday','navManual','navGhadir','navBuyers','navMore','navSaved','navMap']){
-    assert(html.includes('id="' + id + '"'), 'منوی جدید: ' + id);
+  for(const tab of ['explore','today','manual','ghadir','buyers']){
+    assert(html.includes('data-tab="' + tab + '"'), 'منوی پایین: ' + tab);
   }
-  assert(!html.includes('id="bottomNav"') && !html.includes('id="bnHome"'),
-    'منوی پایین حذف شده باشد');
+  assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
+    'دکمه منوی بالایی حذف شده باشد');
+  assert(html.includes('class="today-shortcuts"') &&
+    html.includes("onclick=\"selectNavTab('saved')\"") &&
+    html.includes("onclick=\"selectNavTab('map')\""),
+    'منوهای ذخیره‌ها و نقشه از خانه قابل استفاده باشند');
   assert(html.includes("saved ? '♥' : '♡'") && html.includes('aria-pressed='),
     'ذخیره با قلب و وضعیت قابل دسترس نمایش داده شود');
 }
@@ -381,14 +385,29 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes('class="detail-info buyer-detail-head"'),
     'جزئیات خواهان با طراحی مشترک نمایش داده شود');
 }
-// Static skyline replaces the former owl artwork without altering clock/menu.
+// Approved reference hero is static, with one and only one action: day/night.
 {
-  assert(html.includes('class="skyline-brand"') && html.includes('PARDIS · FILE FINDER'),
-    'نماد برج‌های پردیس جایگزین سربرگ قبلی باشد');
-  assert(!html.includes('class="roof-scene"') && !html.includes('class="roof-owl"'),
-    'جغد متحرک از DOM حذف شود');
-  assert(html.includes('id="clockTime"') && html.includes('id="navMenu"'),
-    'ساعت و منوی اصلی حفظ شوند');
+  const header = html.slice(html.indexOf('<header class="u-top pardis-header"'), html.indexOf('</header>') + 9);
+  assert(header.includes('پردیس فایل') && header.includes('فاز ۱۱ پردیس'),
+    'عنوان فارسی و موقعیت فاز ۱۱ در سربرگ بماند');
+  assert(header.includes('assets/pardis-header-skyline.webp'),
+    'تصویر سبکِ مرجع به جای آسمان‌خراش SVG قبلی استفاده شود');
+  assert((header.split('<button').slice(1) || []).length === 1 && header.includes('id="themeToggle"'),
+    'سربرگ دقیقاً یک دکمه، فقط برای تغییر تم، داشته باشد');
+  assert(!header.includes('nav-burger') && !header.includes('navMenu') && !header.includes('bell'),
+    'منو و اعلان از سربرگ حذف شوند');
+  assert(!html.includes('class="roof-scene"') && !html.includes('class="skyline-brand"'),
+    'طرح‌های سنگین و جایگزین قبلی از DOM حذف شوند');
+  assert(html.includes('id="clockTime"') && html.includes('id="clockDate"') &&
+    html.includes('class="today-shortcuts"'),
+    'ساعت و مسیرهای بیشتر به خانه منتقل شوند');
+  assert(html.includes("localStorage.setItem('pardis-theme'") &&
+    html.includes("document.documentElement.dataset.theme"),
+    'تم انتخاب‌شده ذخیره شود');
+  assert(html.includes('--bg:#eee7f5') && html.includes('data-theme="light"'),
+    'تم روز سفید خیلی ملایم با ته‌رنگ بنفش باشد');
+  assert(fs.statSync(__dirname + '/assets/pardis-header-skyline.webp').size < 100000,
+    'تصویر سربرگ زیر ۱۰۰ کیلوبایت باشد');
 }
 // Avoid rebuilding large DOM trees for hidden panels.
 {
@@ -406,8 +425,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   }
   assert(html.includes("button.dataset.tab===tab") && html.includes("button.setAttribute('aria-current'"),
     'وضعیت دکمه فعال همراه با تب عوض شود');
-  assert(html.includes('id="navSaved"') && html.includes('id="navMap"'),
-    'ذخیره‌ها و نقشه همچنان در منوی بیشتر در دسترس باشند');
+  assert(html.includes("onclick=\"selectNavTab('saved')\"") && html.includes("onclick=\"selectNavTab('map')\""),
+    'ذخیره‌ها و نقشه همچنان از میانبرهای خانه در دسترس باشند');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
