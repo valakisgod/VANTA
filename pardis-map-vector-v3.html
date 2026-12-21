@@ -190,7 +190,7 @@ function fit(list=candidates()){
 }
 function updateZoneButtons(){document.querySelectorAll('[data-zone]').forEach(x=>x.classList.toggle('active',Number(x.dataset.zone)===zone));}
 function updateVisible(){for(const b of blocks){elById.get(b.id).style.display=(!zone||zone===b.zone)?'':'none'}document.getElementById('stat').textContent=candidates().length+' بلوک';apply();}
-function clearSelect(){atlasCardsOpen=false;refreshLiveCards();document.getElementById('liveCount').hidden=true;document.querySelector('.footer').classList.remove('has-selection');document.getElementById('orbitOpen').hidden=true;if(selected)elById.get(selected)?.classList.remove('selected');selected=null;updateLiveCount();document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';apply();}
+function clearSelect(){atlasCardsOpen=false;document.getElementById('liveCount').hidden=true;document.querySelector('.footer').classList.remove('has-selection');document.getElementById('orbitOpen').hidden=true;if(selected)elById.get(selected)?.classList.remove('selected');selected=null;refreshLiveCards();updateLiveCount();document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';apply();}
 function choose(b,focus=false){if(!b)return; if(zone!==b.zone){zone=b.zone;updateZoneButtons();updateVisible();}if(selected)elById.get(selected)?.classList.remove('selected');selected=b.id;atlasCardsOpen=true;updateLiveCount();refreshLiveCards();document.querySelector('.footer').classList.add('has-selection');document.getElementById('orbitOpen').hidden=false;elById.get(b.id)?.classList.add('selected');document.getElementById('label').textContent='زون '+b.zone+' · بلوک '+b.block;document.getElementById('desc').textContent='موقعیت روی نقشه اصلی؛ تطبیق نهایی هنوز تأیید نشده است.';apply();if(focus){const r=map.getBoundingClientRect();scale=Math.max(3,scale);tx=r.width/2-b.x*scale;ty=r.height/2-b.y*scale;apply();}}
 function zoomAt(f,cx,cy){let s=Math.max(.16,Math.min(scale*f,15));let ratio=s/scale;tx=cx-(cx-tx)*ratio;ty=cy-(cy-ty)*ratio;scale=s;apply();}
 for(const btn of document.querySelectorAll('[data-zone]'))btn.addEventListener('click',()=>{zone=Number(btn.dataset.zone);clearSelect();updateZoneButtons();updateVisible();fit();setTimeout(warmBitmap,150);});
@@ -427,7 +427,26 @@ function updateLiveCount(){
  tower.hidden=!liveEnabled||liveStatus==='received';if(tower.textContent!==state)tower.textContent=state;tower.dataset.state=liveStatus;
 }
 document.getElementById('liveToggle').onclick=()=>{liveEnabled=!liveEnabled;const b=document.getElementById('liveToggle');b.classList.toggle('active',liveEnabled);b.setAttribute('aria-pressed',String(liveEnabled));if(liveEnabled){liveStatus='checking';parent.postMessage({type:'pff-live-request'},'*');}else{parent.postMessage({type:'pff-live-stop'},'*');liveRows=[];liveCounts=new Map();liveReady=false;liveStatus='checking';}updateLiveCount();refreshLiveCards();apply();};
-window.addEventListener('message',e=>{if(e.source!==parent||!liveEnabled||e.data?.type!=='pff-live-counts'||!Array.isArray(e.data.counts))return;const next=new Map();for(const pair of e.data.counts){if(Array.isArray(pair)&&byId.has(pair[0])&&Number.isSafeInteger(pair[1])&&pair[1]>0)next.set(pair[0],pair[1]);}const changed=!sameLiveCounts(liveCounts,next);liveCounts=next;liveRows=Array.isArray(e.data.rows)?e.data.rows.filter(r=>r&&byId.has(r.block)&&typeof r.id==='string'&&(r.floor===null||Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=14)):[];liveReady=true;liveStatus=normalizeLiveStatus(e.data.status);updateLiveCount();refreshLiveCards();if(changed)apply();});
+// Counts and cards use the same validated, unique listing rows.
+function validateLiveRows(rows){
+ const unique=new Map(),counts=new Map();
+ for(const r of rows){
+  if(!r||!byId.has(r.block)||typeof r.id!=='string'||!r.id.trim()||unique.has(r.id))continue;
+  if(r.floor!==null&&(!Number.isInteger(r.floor)||r.floor<0||r.floor>14))continue;
+  unique.set(r.id,{id:r.id,block:r.block,floor:r.floor,price:typeof r.price==='string'?r.price:'',specs:typeof r.specs==='string'?r.specs:''});
+  counts.set(r.block,(counts.get(r.block)||0)+1);
+ }
+ return {rows:[...unique.values()],counts};
+}
+function receiveLiveSnapshot(e){
+ if(e.source!==parent||!liveEnabled||e.data?.type!=='pff-live-counts')return;
+ if(!Array.isArray(e.data.rows)){liveStatus='unconfirmed';updateLiveCount();return;}
+ const next=validateLiveRows(e.data.rows);
+ const changed=!sameLiveCounts(liveCounts,next.counts);
+ liveCounts=next.counts;liveRows=next.rows;liveReady=true;
+ liveStatus=normalizeLiveStatus(e.data.status);updateLiveCount();refreshLiveCards();if(changed)apply();
+}
+window.addEventListener('message',receiveLiveSnapshot);
 parent.postMessage({type:'pff-atlas-ready'},'*');
 window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='pff-atlas-open'){requestAnimationFrame(()=>{if(liveEnabled){liveStatus='checking';updateLiveCount();parent.postMessage({type:'pff-live-request'},'*');}if(!selected)fit();else apply();});}});
 
