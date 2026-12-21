@@ -4318,7 +4318,7 @@ const PFF_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
   timeZone:'Asia/Tehran', hourCycle:'h23', hour:'2-digit', minute:'2-digit'
 });
 const PFF_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-  timeZone:'Asia/Tehran', day:'numeric', month:'long'
+  timeZone:'Asia/Tehran', weekday:'long', day:'numeric', month:'long'
 });
 let pffClockDateMinute = -1;
 function tickClock(){
