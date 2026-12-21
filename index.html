@@ -3564,9 +3564,15 @@ function groupListings(list){
   return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs, lookup));
 }
 
+function repetitionBadge(count){
+  const n = Math.max(1, Number(count) || 1);
+  if(n >= 7) return '<span class="dup-badge" style="color:#ef4444">پرتکرار</span>';
+  if(n >= 3) return '<span class="dup-badge" style="color:#eab308">تکرار</span>';
+  return '<span class="dup-badge" style="color:#22c55e" aria-label="تأیید">✓</span>';
+}
 function listingCardHtml(l){
   const n = l.uploadCount || 1;
-  const dupBadge = n > 1 ? `<span class="dup-badge">🔁 ${n} بار آپلود شده</span>` : '';
+  const dupBadge = repetitionBadge(n);
   const mediaBadge = (l.photoUrl || l.videoUrl)
     ? `<span class="media-badge">${l.photoUrl ? '📷' : ''}${l.videoUrl ? '🎥' : ''}</span>` : '';
   const srcs = new Set([...(Array.isArray(l.sources)?l.sources:[]), l.source === 'operator' ? 'whatsapp' : l.source].filter(Boolean));
@@ -4527,9 +4533,21 @@ function scheduleListingRender(){
     else if (userTab === 'ghadir') renderGhadir();
   });
 }
+// Exact text evidence, not merely similar unit attributes, permits cross-source suppression.
+function externalContentKey(l){
+  if (!l.raw || !l.phone || l.price == null) return null;
+  const raw = String(l.raw).normalize('NFKC').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632)))
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/(?<=\d)[,٬](?=\d)/g,'')
+    .replace(/[\p{P}\p{S}\p{Z}\s\u200c\u200d\ufe0f]/gu,'');
+  return raw ? JSON.stringify([String(l.zone),String(l.block??''),String(l.price),String(l.phone),raw]) : null;
+}
+function suppressExternalDuplicates(bale, operator){
+  const keys = new Set(bale.map(externalContentKey).filter(Boolean));
+  return bale.concat(operator.filter(l=>{const key=externalContentKey(l);return !key || !keys.has(key);}));
+}
 function mergeListingSources(){
   // Update the data immediately; only defer the expensive DOM rebuild.
-  allListings = ownListings.concat(baleListings, operatorListings);
+  allListings = ownListings.concat(suppressExternalDuplicates(baleListings, operatorListings));
   listingViewCache = null;
   scheduleListingRender();
 }
