@@ -4106,8 +4106,14 @@ function renderGhadir(){
 
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
-let atlasLiveRequested=false;
-function sendAtlasLiveCounts(){
+let atlasLiveRequested=false,atlasLivePending=false,atlasLiveSignature=null;
+function sendAtlasLiveCounts(force=false){
+ if(force)atlasLiveSignature=null;
+ if(!atlasLiveRequested||atlasLivePending)return;
+ atlasLivePending=true;
+ requestAnimationFrame(()=>{atlasLivePending=false;flushAtlasLiveCounts();});
+}
+function flushAtlasLiveCounts(){
  const frame=document.getElementById('phase11MapFrame');
  if(!atlasLiveRequested||!frame||!document.body.classList.contains('pff-orbit-full'))return;
  const counts=new Map(),rows=[];
@@ -4118,14 +4124,18 @@ function sendAtlasLiveCounts(){
  const f=l.floor==null?'':String(l.floor).trim();const floor=/^(?:[0-9]|1[0-4])$/.test(f)?Number(f):null;
  rows.push({id:String(l.id),block:id,floor,price:l.price>0?(l.price*1000000).toLocaleString('fa-IR')+' تومان':String(priceShown(l)||'').slice(0,80),specs:[l.area!=null?l.area+' متر':'',l.rooms!=null?l.rooms+' خواب':''].filter(Boolean).join(' · ')||'مشخصات نامشخص'});
  }
- frame.contentWindow?.postMessage({type:'pff-live-counts',counts:[...counts],rows},'*');
+ const payload={type:'pff-live-counts',counts:[...counts],rows};
+ const signature=JSON.stringify(payload);
+ if(signature===atlasLiveSignature||!frame.contentWindow)return;
+ frame.contentWindow.postMessage(payload,'*');atlasLiveSignature=signature;
 }
 window.addEventListener('message',e=>{
  const frame=document.getElementById('phase11MapFrame');
  if(!frame||e.source!==frame.contentWindow)return;
  if(e.data?.type==='pff-live-detail'){if(atlasLiveRequested&&typeof e.data.id==='string'&&getListingView().grouped.some(l=>String(l.id)===e.data.id)){showDetail(e.data.id);document.getElementById('detailModal').style.zIndex='2147483647';}return;}
- if(e.data?.type==='pff-live-request'){atlasLiveRequested=true;sendAtlasLiveCounts();return;}
- if(e.data?.type==='pff-atlas-close'){atlasLiveRequested=false;document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
+ if(e.data?.type==='pff-live-request'){atlasLiveRequested=true;sendAtlasLiveCounts(true);return;}
+ if(e.data?.type==='pff-live-stop'){atlasLiveRequested=false;atlasLiveSignature=null;return;}
+ if(e.data?.type==='pff-atlas-close'){atlasLiveRequested=false;atlasLiveSignature=null;document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
  else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden'))document.body.classList.add('pff-orbit-full');
  else if(e.data?.type==='pff-orbit'&&e.data.active===true)document.body.classList.add('pff-orbit-full');
 });

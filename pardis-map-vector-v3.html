@@ -366,19 +366,51 @@ window.addEventListener('resize',orbitDraw);
 document.getElementById('atlasInfo').onclick=()=>{const el=document.getElementById('atlasInfoPanel');el.hidden=!el.hidden;};
 document.getElementById('atlasBack').onclick=()=>parent.postMessage({type:'pff-atlas-close'},'*');
 let liveRows=[],atlasCardsOpen=false,orbitLiveFloor=null;
+function sameLiveCounts(a,b){
+ if(a.size!==b.size)return false;
+ for(const [key,value] of a)if(b.get(key)!==value)return false;
+ return true;
+}
+function syncLiveCardList(el,list,showFloor,scope){
+ const old=el._pffLiveCards||new Map(),next=new Map();
+ const sameScope=el._pffLiveScope===scope;
+ const top=sameScope?el.scrollTop:0,left=sameScope?el.scrollLeft:0;
+ for(const r of list){
+  if(next.has(r.id))continue;
+  const signature=JSON.stringify([r.price,r.specs,r.floor]);
+  let item=old.get(r.id);
+  if(!item||item.signature!==signature){
+   const card=document.createElement('article');card.className='live-card';
+   const price=document.createElement('b');price.textContent=r.price||'قیمت نامشخص';
+   const specs=document.createElement('span');specs.textContent=r.specs;
+   const floor=document.createElement('span');floor.textContent=r.floor===null?'طبقه نامشخص':r.floor===0?'همکف':'طبقه '+r.floor;
+   const btn=document.createElement('button');btn.textContent='جزئیات';btn.onclick=()=>parent.postMessage({type:'pff-live-detail',id:r.id},'*');
+   card.append(price,specs);if(showFloor)card.append(floor);card.append(btn);
+   item={signature,card};
+  }
+  next.set(r.id,item);
+ }
+ for(const [id,item] of old)if(next.get(id)!==item)el.removeChild(item.card);
+ let i=0;
+ for(const {card} of next.values()){if(el.children[i]!==card)el.insertBefore(card,el.children[i]||null);i++;}
+ el.hidden=!next.size;el._pffLiveCards=next;el._pffLiveScope=scope;
+ if(el.scrollTop!==top)el.scrollTop=top;if(el.scrollLeft!==left)el.scrollLeft=left;
+}
 function refreshLiveCards(){
  const atlas=document.getElementById('atlasCards'),panel=document.getElementById('orbitCards'),unknown=document.getElementById('orbitUnknown');
  const rows=liveEnabled?liveRows.filter(r=>r.block===selected):[];
- const counts=new Map();for(const r of rows)counts.set(r.floor,(counts.get(r.floor)||0)+1);orbitFloorCounts=counts;
- for(const b of floorBox.children){const f=Number(b.dataset.floor),n=counts.get(f)||0;b.textContent=(f===0?'G':f)+(n?' · '+n:'');b.classList.toggle('has-live',!!n);}
- unknown.hidden=orbit.hidden||!counts.get(null);unknown.textContent='بدون طبقه · '+(counts.get(null)||0);
- function fill(el,list){el.replaceChildren();el.hidden=!list.length;for(const r of list){const card=document.createElement('article');card.className='live-card';const price=document.createElement('b');price.textContent=r.price||'قیمت نامشخص';const specs=document.createElement('span');specs.textContent=r.specs;const floor=document.createElement('span');floor.textContent=r.floor===null?'طبقه نامشخص':r.floor===0?'همکف':'طبقه '+r.floor;const btn=document.createElement('button');btn.textContent='جزئیات';btn.onclick=()=>parent.postMessage({type:'pff-live-detail',id:r.id},'*');card.append(price,specs);if(el===atlas)card.append(floor);card.append(btn);el.append(card);}}
- fill(atlas,orbit.hidden&&atlasCardsOpen?rows:[]);fill(panel,!orbit.hidden&&orbitLiveFloor!==null?rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)):[]);orbitDraw();
+ const counts=new Map();for(const r of rows)counts.set(r.floor,(counts.get(r.floor)||0)+1);
+ const changed=!sameLiveCounts(orbitFloorCounts,counts);orbitFloorCounts=counts;
+ for(const b of floorBox.children){const f=Number(b.dataset.floor),n=counts.get(f)||0,label=(f===0?'G':f)+(n?' · '+n:'');if(b.textContent!==label)b.textContent=label;b.classList.toggle('has-live',!!n);}
+ unknown.hidden=orbit.hidden||!counts.get(null);const unknownLabel='بدون طبقه · '+(counts.get(null)||0);if(unknown.textContent!==unknownLabel)unknown.textContent=unknownLabel;
+ syncLiveCardList(atlas,orbit.hidden&&atlasCardsOpen?rows:[],true,selected);
+ syncLiveCardList(panel,!orbit.hidden&&orbitLiveFloor!==null?rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)):[],false,selected+':'+orbitLiveFloor);
+ if(changed)orbitDraw();
 }
 document.getElementById('orbitUnknown').onclick=()=>{orbitLiveFloor='unknown';refreshLiveCards();};
 function updateLiveCount(){const el=document.getElementById('liveCount');el.hidden=!selected||!liveEnabled;el.textContent=liveReady?((liveCounts.get(selected)||0).toLocaleString('fa-IR')+' فایل بارگذاری‌شده'):'در انتظار اطلاعات فایل‌ها';}
-document.getElementById('liveToggle').onclick=()=>{liveEnabled=!liveEnabled;const b=document.getElementById('liveToggle');b.classList.toggle('active',liveEnabled);b.setAttribute('aria-pressed',String(liveEnabled));if(liveEnabled)parent.postMessage({type:'pff-live-request'},'*');updateLiveCount();refreshLiveCards();apply();};
-window.addEventListener('message',e=>{if(e.source!==parent||e.data?.type!=='pff-live-counts'||!Array.isArray(e.data.counts))return;const next=new Map();for(const pair of e.data.counts){if(Array.isArray(pair)&&byId.has(pair[0])&&Number.isSafeInteger(pair[1])&&pair[1]>0)next.set(pair[0],pair[1]);}liveCounts=next;liveRows=Array.isArray(e.data.rows)?e.data.rows.filter(r=>r&&byId.has(r.block)&&typeof r.id==='string'&&(r.floor===null||Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=14)):[];liveReady=true;updateLiveCount();refreshLiveCards();if(liveEnabled)apply();});
+document.getElementById('liveToggle').onclick=()=>{liveEnabled=!liveEnabled;const b=document.getElementById('liveToggle');b.classList.toggle('active',liveEnabled);b.setAttribute('aria-pressed',String(liveEnabled));if(liveEnabled)parent.postMessage({type:'pff-live-request'},'*');else{parent.postMessage({type:'pff-live-stop'},'*');liveRows=[];liveCounts=new Map();liveReady=false;}updateLiveCount();refreshLiveCards();apply();};
+window.addEventListener('message',e=>{if(e.source!==parent||!liveEnabled||e.data?.type!=='pff-live-counts'||!Array.isArray(e.data.counts))return;const next=new Map();for(const pair of e.data.counts){if(Array.isArray(pair)&&byId.has(pair[0])&&Number.isSafeInteger(pair[1])&&pair[1]>0)next.set(pair[0],pair[1]);}const changed=!sameLiveCounts(liveCounts,next);liveCounts=next;liveRows=Array.isArray(e.data.rows)?e.data.rows.filter(r=>r&&byId.has(r.block)&&typeof r.id==='string'&&(r.floor===null||Number.isInteger(r.floor)&&r.floor>=0&&r.floor<=14)):[];liveReady=true;updateLiveCount();refreshLiveCards();if(changed)apply();});
 parent.postMessage({type:'pff-atlas-ready'},'*');
 window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='pff-atlas-open'){requestAnimationFrame(()=>{if(liveEnabled)parent.postMessage({type:'pff-live-request'},'*');if(!selected)fit();else apply();});}});
 
