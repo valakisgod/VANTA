@@ -397,5 +397,17 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
       'پنل پنهان بدون رندر اضافی: '+name);
   }
 }
+// Five-tab dock follows the supplied reference while preserving extra menu routes.
+{
+  assert(html.includes('id="neonDock"') && html.includes('class="neon-dock"'),
+    'منوی پنج‌دکمه‌ای نئونی موجود باشد');
+  for(const tab of ['explore','manual','ghadir','buyers','today']){
+    assert(html.includes('data-tab="'+tab+'"'), 'دکمه منو: '+tab);
+  }
+  assert(html.includes("button.dataset.tab===tab") && html.includes("button.setAttribute('aria-current'"),
+    'وضعیت دکمه فعال همراه با تب عوض شود');
+  assert(html.includes('id="navSaved"') && html.includes('id="navMap"'),
+    'ذخیره‌ها و نقشه همچنان در منوی بیشتر در دسترس باشند');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
