@@ -30,7 +30,9 @@ async function handleAdminPropertyLink(req, res, {db, auth, allowedOrigins = []}
       raw+=chunk.toString();
       if (Buffer.byteLength(raw,'utf8')>4096) return reply(413,{ok:false,error:'payload-too-large'});
     }
-    const body=JSON.parse(raw);
+    let body;
+    try { body=JSON.parse(raw); }
+    catch (_) { return reply(400,{ok:false,error:'invalid-json'}); }
     if (!body || Array.isArray(body) || typeof body!=='object' ||
         Object.keys(body).sort().join(',')!=='firstId,propertyId,secondId' ||
         ![body.firstId,body.secondId,body.propertyId].every(v=>typeof v==='string')) {
@@ -44,7 +46,9 @@ async function handleAdminPropertyLink(req, res, {db, auth, allowedOrigins = []}
   } catch (e) {
     // No internal data or Firebase error messages are returned to clients.
     const msg=String(e && e.message);
+    const authCode=String(e && e.code || '');
     const unauthorized=msg==='admin-authentication-required'||msg==='admin-authorization-required'||
+      authCode.startsWith('auth/id-token-')||authCode==='auth/argument-error'||
       msg.startsWith('Firebase ID token')||msg.startsWith('Decoding Firebase ID token');
     const invalid=msg==='invalid-publication-ids'||msg==='invalid-property-id'||
       msg==='distinct-record-ids-required';
