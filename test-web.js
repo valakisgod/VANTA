@@ -27,6 +27,25 @@ function load(names, ctx) {
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
+// VANTA startup branding: the existing local icon replaces the text-only screen.
+{
+  const manifest=JSON.parse(fs.readFileSync(__dirname+'/manifest.json','utf8'));
+  assert(html.includes('id="notReady" class="startup-splash"')&&html.includes('src="icons/icon-512.png" alt="" width="512" height="512"'),'Startup screen uses the original full-size icon');
+  assert(!html.includes('در حال اتصال به دیتابیس زنده…'),'Old startup text removed');
+  assert(/#notReady\.startup-splash\{[^}]*position:fixed;inset:0/.test(html)&&html.includes('object-fit:contain;object-position:center;'),'Splash fills viewport without stretching or clipping artwork');
+  assert(manifest.icons.some(i=>i.src==='icons/icon-512.png'&&i.purpose.split(' ').includes('maskable')),'Adaptive icon uses the larger approved artwork');
+  const scheduled=[],hidden=[];
+  const c={document:{getElementById:()=>({classList:{add:x=>hidden.push(x)}})},performance:{now:()=>200},window:{__startupSplashStartedAt:0},setTimeout:(fn,delay)=>scheduled.push({fn,delay}),Math,Number};
+  vm.createContext(c);vm.runInContext(grab('finishStartupSplash'),c);
+  c.finishStartupSplash(true);
+  assert(scheduled.length===1&&scheduled[0].delay===1000&&!hidden.length,'Fast startup displays the icon for about 1.2 seconds');
+  scheduled.shift().fn();assert(hidden.pop()==='hidden','Scheduled splash dismisses normally');
+  c.performance.now=()=>2000;c.finishStartupSplash(true);
+  assert(hidden.pop()==='hidden'&&!scheduled.length,'Slow startup is not delayed further');
+  c.performance.now=()=>200;c.finishStartupSplash(false);
+  assert(hidden.pop()==='hidden'&&!scheduled.length,'Connection failure reveals existing error without a forced delay');
+}
+
 const ctx = load(['buildTodaySummary', 'groupListings', 'createPublicationLookup', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'parsePriceToMillions', 'adMatchesRule', 'describeRule', 'fsValueToJs', 'fsFieldsToObj', 'baleQueryBody', 'parseRunQuery', 'mapBaleDoc', 'repairLegacyBaleContactPrice','sourcePriceText','sourceMeterPriceText', 'mergeBale', 'lastSeenOf', 'daysSince', 'isStale', 'matchesFresh', 'staleBadgeHtml', 'timeLineHtml', 'relTime', 'tehranMidnightTimestamp', 'followUpTime', 'floorLabel', 'zoneLabel', 'followUpLabel', 'normalizeNumbers', 'normalizeChars', 'extractTags', 'displayTags', 'listingTags', 'matchesTags', 'tagsHtml', 'dedupKey', 'unitId', 'getBlockStats', 'medianOf', 'fmtMillions', 'priceVsBlock', 'cmpBadgeHtml', 'cmpDetailHtml'],
   { allListings: [], esc: x => String(x), Intl, Date, Math });
 const L = (o) => Object.assign({ id: Math.random(), zone: 3, block: 12, floor: 1, direction: 'شمالی', price: 6000, phone: '0912', createdAt: '2026-10-01T00:00:00Z' }, o);
