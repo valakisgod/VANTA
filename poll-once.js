@@ -262,8 +262,14 @@ async function processMessage(msg, newAds) {
       if (!r.skipped) console.log('اعلانِ مچِ خریدار:', JSON.stringify(r));
     } catch (e) { console.error('ارسالِ اعلانِ مچِ خریدار ناموفق بود:', e.message); }
     try {
-      const n = await cleanupOldBotBuyers(Date.now());
-      if (n) console.log(`${n} خریدارِ قدیمیِ ربات پاک شد.`);
+      const now = Date.now();
+      const marker = db.collection('_meta').doc('buyer_cleanup');
+      const state = await marker.get();
+      if (!state.exists || now - Number(state.data().completedAt || 0) >= 24 * 60 * 60 * 1000) {
+        const n = await cleanupOldBotBuyers(now);
+        await marker.set({ completedAt: now }, { merge: true });
+        if (n) console.log(`${n} خریدارِ قدیمیِ ربات پاک شد.`);
+      }
     } catch (e) { console.error('پاک‌سازیِ خریدارهای قدیمی ناموفق بود:', e.message); }
     try {
       const r = await notifyDueAlarms(messaging, db, Date.now());
