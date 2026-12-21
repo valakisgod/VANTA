@@ -35,6 +35,10 @@ function stripPhoneNumbers(text){
   return text.replace(new RegExp(phoneRe.source,'g'),' ');
 }
 // Preserve the written price token; numeric amount is for calculations only.
+function sourceMeterPriceText(raw){
+  const m=String(raw||'').match(/متری[ \t]*[:：]?[ \t]*[۰-۹٠-٩0-9]+(?:[\/.,٬٫][۰-۹٠-٩0-9]+)?(?:[ \t]*(?:میلیون(?:[ \t]+تومان)?|تومان))?/);
+  return m?m[0]:null;
+}
 function sourcePriceText(raw,token){
   if(!token||!raw)return token;
   const offsets=[];let flat='';
@@ -184,7 +188,7 @@ function splitIntoRecords(rawText) {
 }
 
 function parsePrice(text){
-  text=stripPhoneNumbers(text);
+  text=stripPhoneNumbers(text).replace(/متری[ \t]*[:：]?[ \t]*\d+(?:[\/.,]\d+)?/g,' ');
   const explicit=parseExplicitSafi(text);
   if(explicit.price!==null)return explicit;
   const slash = text.match(priceSlashRe);
@@ -263,6 +267,7 @@ function extractAds(rawText, opts = {}) {
     let { price, priceText } = parsePrice(rec.lines.join('\n'));
     if (price == null) ({ price, priceText } = parseLonePrice(rec.lines));
     if(priceText!=null)priceText=sourcePriceText(rec.raw,priceText);
+    else priceText=sourceMeterPriceText(rec.raw);
     let direction = null;
     for (const [re, label] of dirMap) { if (re.test(joined)) { direction = label; break; } }
     const zoneVal = isKuhsar ? 'kuhsar' : (isGhadirOnly ? 'ghadir' : +zm[1]);
