@@ -208,7 +208,12 @@ async function processMessage(msg, newAds) {
     for (const update of updates) {
       if (update.message) {
         try { total += await processMessage(update.message, newAds); }
-        catch (e) { console.error('خطا در پردازشِ پیام:', e.message); }
+        catch (e) {
+          // Never acknowledge a Bale update that failed to reach Firestore.
+          // Leave the offset unchanged so the next scheduled run retries it.
+          console.error('خطا در پردازشِ پیام؛ آپدیت برای اجرای بعدی حفظ شد:', e.message);
+          throw e;
+        }
       } else {
         console.log(`نادیده: آپدیتِ #${update.update_id} از نوعِ ${Object.keys(update).filter(k => k !== 'update_id').join(',') || 'نامشخص'} (پیامِ معمولی نیست).`);
       }
