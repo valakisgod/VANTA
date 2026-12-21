@@ -4108,12 +4108,15 @@ function renderGhadir(){
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
 window.addEventListener('message',e=>{
  const frame=document.getElementById('phase11MapFrame');
- if(!frame||e.source!==frame.contentWindow||e.data?.type!=='pff-orbit'||typeof e.data.active!=='boolean')return;
- document.body.classList.toggle('pff-orbit-full',e.data.active);
+ if(!frame||e.source!==frame.contentWindow)return;
+ if(e.data?.type==='pff-atlas-close'){document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
+ else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden'))document.body.classList.add('pff-orbit-full');
+ else if(e.data?.type==='pff-orbit'&&e.data.active===true)document.body.classList.add('pff-orbit-full');
 });
 function renderMapPanel(){
   const frame = document.getElementById("phase11MapFrame");
   if (frame && !frame.hasAttribute("src")) frame.src = "./pardis-map-vector-v3.html";
+  if(frame){document.body.classList.add("pff-orbit-full");frame.contentWindow?.postMessage({type:"pff-atlas-open"},"*");}
   const chipsEl = document.getElementById('mapTypeChips');
   const emptyEl = document.getElementById('mapEmpty');
   const wrapEl = document.getElementById('mapViewerWrap');
