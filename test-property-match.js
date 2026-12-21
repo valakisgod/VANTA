@@ -1,0 +1,13 @@
+'use strict';
+const assert = require('assert').strict;
+const { propertyMatch, normalizedPropertyId } = require('./property-match');
+const a = { source:'bale', zone:1, block:23, floor:2, area:87, rooms:2, phone:'09121234567', price:3000 };
+const b = { ...a, source:'whatsapp', fingerprint:'a'.repeat(64) };
+assert.equal(propertyMatch(a,b).match,false,'identical attributes do not prove same property');
+assert.equal(propertyMatch({ ...a, propertyId:'unit_12345678' },b).match,false);
+assert.equal(propertyMatch({ ...a, propertyId:'unit_12345678' },{ ...b, propertyId:'unit_87654321' }).match,false);
+assert.equal(propertyMatch({ ...a, propertyId:'unit_12345678' },{ ...b, propertyId:'UNIT_12345678' }).match,true);
+assert.equal(propertyMatch({ ...a, propertyId:'unit_12345678' },{ ...b, propertyId:'unit_12345678', block:24 }).match,false);
+assert.equal(normalizedPropertyId('  '),null);
+assert.equal(propertyMatch(null,b).match,false);
+console.log('Conservative cross-source property matching tests passed');
