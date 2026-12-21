@@ -112,6 +112,13 @@ const ad = (o) => Object.assign({ zone: 3, block: 12, floor: 2, price: 5200, dir
     assert.strictEqual((await push.notifyNewAds(m, fakeDb({ 'push_tokens/A': { ads: true } }), [])).skipped, 'no-ads');
     assert.strictEqual(m.sent.length, 0);
   });
+  await t('بدون مشترک اعلان، خواهان‌ها خوانده نشوند', async () => {
+    const db = fakeDb({});
+    const original = db.collection;
+    db.collection = name => { assert.notStrictEqual(name, 'buyers'); return original(name); };
+    const result = await push.notifyMatches(fakeMessaging({}), db, [ad()], NOW);
+    assert.strictEqual(result.skipped, 'no-tokens');
+  });
   await t('بیش از ۵۰۰ توکن در چند دسته فرستاده می‌شه', async () => {
     const init = {}; for (let i = 0; i < 1100; i++) init['push_tokens/T' + i] = { ads: true };
     const m = fakeMessaging({});
