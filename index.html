@@ -2583,6 +2583,27 @@ function manualBack(){
 const MANUAL_BLOCK_COUNT = 140;
 const MANUAL_PREVIEW_BLOCK_COUNT = 40;
 
+// Index grouped listings once per dataset, not every time the user taps a
+// numbered block. This also keeps cards out of the DOM until "show files".
+let manualIndexCache = null;
+function getManualIndex(){
+  const grouped = getListingView().grouped;
+  if (manualIndexCache && manualIndexCache.source === grouped) return manualIndexCache;
+  const byZone = new Map(), allBlocks = new Map();
+  for (const l of grouped){
+    const zone = Number(l.zone), block = Number(l.block);
+    if (!Number.isInteger(zone) || zone < 1 || zone > 5 || !Number.isInteger(block)) continue;
+    if (!byZone.has(zone)) byZone.set(zone, new Map());
+    const zoneBlocks = byZone.get(zone);
+    if (!zoneBlocks.has(block)) zoneBlocks.set(block, []);
+    zoneBlocks.get(block).push(l);
+    if (!allBlocks.has(block)) allBlocks.set(block, []);
+    allBlocks.get(block).push(l);
+  }
+  manualIndexCache = { source: grouped, byZone, allBlocks };
+  return manualIndexCache;
+}
+
 function renderManual(){
   if (userTab !== 'manual') return;
   const zoneGridEl = document.getElementById('manualZoneGrid');
@@ -2591,11 +2612,10 @@ function renderManual(){
   if (!zoneGridEl || !blockWrapEl || !resultsWrapEl) return;
 
   const zoneLabel = manualZone === null ? 'همه زون‌ها' : 'زون ' + Number(manualZone).toLocaleString('fa-IR');
-  const grouped = getListingView().grouped;
-  const phase11 = grouped.filter(l => Number(l.zone) >= 1 && Number(l.zone) <= 5);
-  const zoneListings = manualZone === null ? phase11 : phase11.filter(l => Number(l.zone) === manualZone);
-  const occupied = new Set(zoneListings.map(l => Number(l.block)));
-  const picked = manualBlock === null ? [] : zoneListings.filter(l => Number(l.block) === manualBlock);
+  const index = getManualIndex();
+  const zoneBlocks = manualZone === null ? index.allBlocks : (index.byZone.get(manualZone) || new Map());
+  const occupied = new Set(zoneBlocks.keys());
+  const picked = manualBlock === null ? [] : (zoneBlocks.get(manualBlock) || []);
   const count = picked.length;
   const fa = n => Number(n).toLocaleString('fa-IR');
   const stage = manualResultsVisible ? 2 : manualBlock !== null ? 1 : 0;
@@ -2618,25 +2638,51 @@ function renderManual(){
   if (summaryBlock) summaryBlock.textContent = manualBlock === null ? '—' : fa(manualBlock);
   if (summaryCount) summaryCount.textContent = fa(count);
 
-  zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
-    const current = z === manualZone;
-    const label = z === null ? 'همه' : 'زون ' + fa(z);
-    return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
-  }).join('');
+  // Don't detach the tapped zone button unless the zone actually changed.
+  if (zoneGridEl._pffZoneValue !== manualZone || zoneGridEl._pffZoneValue === undefined){
+    zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
+      const current = z === manualZone;
+      const label = z === null ? 'همه' : 'زون ' + fa(z);
+      return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
+    }).join('');
+    zoneGridEl._pffZoneValue = manualZone;
+  }
 
   blockWrapEl.classList.toggle('hidden',manualResultsVisible);
   resultsWrapEl.classList.toggle('hidden',!manualResultsVisible);
   if (!manualResultsVisible){
     const limit = manualShowAllBlocks ? MANUAL_BLOCK_COUNT : MANUAL_PREVIEW_BLOCK_COUNT;
-    let buttons = '';
-    for (let b=1;b<=limit;b++){
-      const has = occupied.has(b);
-      const selected = manualBlock === b;
-      const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل') + (selected ? '، انتخاب‌شده' : '');
-      buttons += `<button type="button" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
-    }
     const grid = document.getElementById('manualBlockGrid');
-    if (grid) grid.innerHTML = buttons;
+    // Keep 40/140 existing buttons alive on a tap; update only the two
+    // selected states. Recreate the grid only when zone, data or expansion changes.
+    if (grid){
+      const prev = grid._pffGrid;
+      const rebuild = !prev || prev.source !== index || prev.zone !== manualZone ||
+        prev.expanded !== manualShowAllBlocks;
+      if (rebuild){
+        let buttons = '';
+        for (let b=1;b<=limit;b++){
+          const has = occupied.has(b);
+          const selected = manualBlock === b;
+          const label = 'بلوک ' + fa(b) + (has ? '، دارای فایل' : '، بدون فایل');
+          buttons += `<button type="button" data-block="${b}" class="manual-block-btn${has?' has-listings':''}${selected?' selected':''}" aria-label="${label}" aria-pressed="${selected}" onclick="selectManualBlock(${b})">${fa(b)}</button>`;
+        }
+        grid.innerHTML = buttons;
+        grid._pffGrid = { source:index, zone:manualZone, expanded:manualShowAllBlocks, selected:manualBlock };
+      } else if (prev.selected !== manualBlock) {
+        const update = (block, selected) => {
+          if (block === null || block > limit) return;
+          const button = grid.querySelector('button[data-block="' + block + '"]');
+          if (button && button.classList){
+            button.classList.toggle('selected', selected);
+            button.setAttribute('aria-pressed',String(selected));
+          }
+        };
+        update(prev.selected,false);
+        update(manualBlock,true);
+        prev.selected = manualBlock;
+      }
+    }
     const more = document.getElementById('manualExpandBlocks');
     if (more){
       more.classList.toggle('expanded',manualShowAllBlocks);
