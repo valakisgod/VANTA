@@ -1177,6 +1177,17 @@ try {
 
     body.show-user #ghadirPanel .pff-price-entry input{font-size:.64rem}
 body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-columns:repeat(2,minmax(0,1fr))} #ghadirPanel button.chip{min-height:44px;touch-action:manipulation}
+#detailModal .detail-box{max-height:94vh;max-height:94dvh;background:var(--pff-control-bg);color:var(--pff-control-text);box-shadow:none}
+#detailModal .detail-head{background:var(--pff-panel-gradient);color:var(--pff-control-text)}
+#detailModal .detail-head button{min-width:44px;min-height:44px;color:inherit}
+#detailModal .pff-detail-card,#detailModal .detail-feature-section{padding:12px;margin:0 0 10px;border:1px solid var(--pff-control-border);border-radius:16px;background:var(--pff-panel-gradient);box-shadow:none}
+.pff-detail-hero{display:flex;gap:12px;align-items:center}.pff-detail-hero>div{flex:1;min-width:0}.pff-detail-hero img{width:42%;max-height:150px;object-fit:cover;border-radius:12px}
+.pff-detail-hero h2{font-size:1.1rem;margin:8px 0}.pff-detail-kind{background:#7824ba;color:white;border-radius:16px;padding:4px 10px;font-size:.75rem}
+.pff-detail-price{background:#14532d;color:#fff;padding:7px;border-radius:12px;font-weight:bold;margin:8px 0}
+.pff-detail-specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}.pff-detail-specs>div{display:grid;gap:5px;text-align:center;padding:10px 2px;border:1px solid var(--pff-control-border);border-radius:12px;background:var(--pff-control-bg)}.pff-detail-specs small{font-size:.68rem}
+.pff-detail-card h3{margin:0 0 8px;font-size:.92rem}.pff-detail-card .raw-text{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;background:transparent;color:inherit}
+.pff-detail-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px}.pff-detail-actions button,.pff-detail-actions a,#detailModal .followup button{min-height:44px;border-radius:14px;padding:8px 10px;background:var(--pff-active-gradient);color:white;border:1px solid #a043e4;touch-action:manipulation;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+#detailModal .detail-feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}#detailModal .detail-feature{background:var(--pff-control-bg);color:var(--pff-control-text);box-shadow:none;padding:8px}#detailModal .detail-feature span,#detailModal .detail-feature b,#detailModal .detail-feature-section h3{color:inherit}
 </style>
 </head>
 <body class="show-user">
@@ -3615,6 +3626,9 @@ function detailTextFeatures(raw){
   if(/(?:فروش\s*فوری|فوری\s*فروش|فایل\s*فوری)/.test(text))result.push(['فروش','فوری']);
   if(/(?:قابل\s*معاوضه|معاوضه\s*می\s*شود|معاوضه\s*دارد)/.test(text))result.push(['معاوضه','ذکر شده']);
   if(/(?:واحد\s*تخلیه|ملک\s*تخلیه|تخلیه\s*است)/.test(text))result.push(['وضعیت','تخلیه']);
+  if(/مستاجر\s*دارد|مستأجر\s*دارد/.test(text)&&!result.some(([k])=>k==='وضعیت'))result.push(['وضعیت','مستأجر دارد']);
+  if(/کابینت\s*MDF/i.test(text))result.push(['کابینت','MDF']);
+  if(/پکیج\s*(?:دارد|نصب|فعال)/.test(text))result.push(['پکیج','دارد']);
   return result;
 }
 function detailFeaturesHtml(raw){
@@ -3645,18 +3659,18 @@ function showDetail(id){
   const uploadsHtml = g.uploadCount > 1
     ? `<div class="dup-note">🔁 این فایل ${g.uploadCount} بار آپلود شده:<ul>${g.uploads.slice(0,12).map(t => `<li>${relTime(t)}</li>`).join('')}</ul></div>` : '';
   document.getElementById('detailBody').innerHTML = `
-    ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="" style="width:100%;border-radius:12px;margin-bottom:12px;display:block;">` : ''}
-    ${g.videoUrl ? `<video src="${esc(g.videoUrl)}" controls style="width:100%;border-radius:12px;margin-bottom:12px;display:block;"></video>` : ''}
-    <div class="detail-info">
-      <div><b>${zoneLabel(g.zone)} · بلوک ${g.block ?? 'نامشخص'}</b> ${statusBadgeHtml(g)}</div>
-      ${floorLabel(g.floor) ? `<div>طبقه: ${floorLabel(g.floor)}</div>` : ''}
-      ${g.area ? `<div>متراژ: ${esc(g.area)}</div>` : ''}
-      ${g.rooms ? `<div>اتاق: ${esc(g.rooms)}</div>` : ''}
-      ${g.direction ? `<div>جهت: ${esc(g.direction)}</div>` : ''}
-      ${price ? `<div class="price">💰 ${esc(price)}</div>` : ''}
-      ${doc.priceDrop ? `<div class="price" style="color:#2f8f5b;">📉 کاهش قیمت: از ${esc(doc.priceDrop.fromText)} به ${esc(doc.priceDrop.toText)}</div>` : ''}
-      ${g.phone ? `<div class="phone"><a href="tel:${esc(g.phone)}">📞 ${esc(g.phone)}</a></div>` : ''}
-    </div>
+    <section class="pff-detail-card">
+      <div class="pff-detail-hero">
+        ${g.photoUrl ? `<img src="${esc(g.photoUrl)}" alt="تصویر ملک" decoding="async">` : ''}
+        <div><span class="pff-detail-kind">فایل ملکی</span><h2>${esc(zoneLabel(g.zone))} · بلوک ${esc(g.block ?? 'نامشخص')}</h2>${statusBadgeHtml(g)}
+        ${price ? `<div class="pff-detail-price">قیمت: ${esc(g.price > 0 ? (g.price*1000000).toLocaleString('fa-IR')+' تومان' : price)}</div>` : ''}
+        ${doc.priceDrop ? `<div>کاهش قیمت: ${esc(doc.priceDrop.fromText)} ← ${esc(doc.priceDrop.toText)}</div>` : ''}</div>
+      </div>
+      <div class="pff-detail-specs">${[['تعداد خواب',g.rooms],['متراژ',g.area],['جهت',g.direction],['طبقه',floorLabel(g.floor)]].map(([label,value])=>`<div><small>${label}</small><b>${esc(value ?? '—') || '—'}</b></div>`).join('')}</div>
+      ${g.videoUrl ? `<video src="${esc(g.videoUrl)}" controls preload="none" style="width:100%;border-radius:12px"></video>` : ''}
+    </section>
+    <section class="pff-detail-card"><h3>توضیحات ملک</h3><pre class="raw-text" id="detailRaw"></pre></section>
+    ${g.phone ? `<section class="pff-detail-card"><h3>اطلاعات تماس</h3><div class="pff-detail-actions"><a href="tel:${esc(g.phone)}">تماس با مالک</a><b dir="ltr">${esc(g.phone)}</b><button type="button" onclick="copyDetailPhone(this)" data-phone="${esc(g.phone)}">کپی شماره</button></div></section>` : ''}
     ${detailFeaturesHtml(g.raw || doc.raw)}
     ${cmpDetailHtml(doc)}
     ${isStale(g) ? `<div class="dup-note">⏳ از آخرین تأیید این فایل ${daysSince(lastSeenOf(g))} روز گذشته؛ شاید دیگه موجود نباشه.</div>` : ''}
@@ -3668,13 +3682,12 @@ function showDetail(id){
     </div>
     <div class="hint" id="followUpDone"></div>
     ${uploadsHtml}
-    <div class="detail-label">متن اصلی آگهی (عین آنچه آپلود شده)</div>
-    <pre class="raw-text" id="detailRaw"></pre>
-    <button type="button" class="btn-whatsapp" onclick="shareOnWhatsapp('${esc(g.id)}')">📤 ارسال در واتساپ</button>`;
+    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" aria-pressed="${savedListingIds.has(g.id)}" onclick="toggleSaveListing('${esc(g.id)}');this.setAttribute('aria-pressed',String(savedListingIds.has('${esc(g.id)}')));this.textContent=savedListingIds.has('${esc(g.id)}')?'ذخیره شد':'ذخیره'">${savedListingIds.has(g.id)?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
   // متن اصلی با textContent گذاشته می‌شود تا هر چیزی داخلش بود به‌صورت متن ساده نمایش داده شود
   document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
   document.getElementById('detailModal').classList.remove('hidden');
 }
+async function copyDetailPhone(button){try{await navigator.clipboard.writeText(button.dataset.phone);button.textContent='کپی شد';}catch(_){showToast('کپی شماره ممکن نشد');}}
 function openPropertyReviewFromDetail(){
   const id=document.getElementById('propertyReviewOpenButton').dataset.publicationId;
   openPropertyReview(id);
