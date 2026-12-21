@@ -2846,7 +2846,7 @@ async function submitPropertyReview(){
   try{
     const token=await backend.auth.getIdToken();
     if(!token)throw Error('ورود مدیر لازم است');
-    const response=await fetch(PROPERTY_LINK_API_BASE.replace(/\\/$/,'')+'/api/admin/property-links',{
+    const response=await fetch(PROPERTY_LINK_API_BASE.replace(/\/$/,'')+'/api/admin/property-links',{
       method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
       body:JSON.stringify({firstId:propertyReviewFirstId,secondId:propertyReviewCandidate,propertyId}),
     });
@@ -3607,7 +3607,7 @@ async function init(){
   if (canEdit){
     db.collection('listing_publications').onSnapshot(
       snap => {
-        publicationHistory = snap.docs.map(d => ({ originalId:d.id, ...d.data() }));
+        publicationHistory = snap.docs.map(d => ({ ...d.data(), id:d.id }));
         listingViewCache = null;
         scheduleListingRender();
       },
