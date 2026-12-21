@@ -232,7 +232,7 @@ assert(parity, 'منطقِ فیلترِ وب و ربات باید دقیقاً �
   const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
   c2.renderToday();
   const h = box.innerHTML;
-  assert(h.includes('<b>2</b><span>فایلِ جدید') && h.includes('<b>1</b><span>کاهش قیمت'), 'شمارنده‌ها رندر بشن');
+  assert(h.includes('<b>۲</b><span>فایل جدید') && h.includes('<b>۱</b><span>کاهش قیمت'), 'شمارنده‌ها رندر بشن');
   assert(h.includes('<card n1>') && h.includes('<card n2>'), 'کارت‌ها رندر بشن');
   assert(h.includes('گذشته') && h.includes('&lt;b>x') && !h.includes('<b>x</b>'), 'پیگیریِ گذشته رندر و متنش escape می‌شه');
   assert(h.includes('0999') && h.includes('🙋'), 'بخشِ خریدارِ مناسب');
@@ -351,6 +351,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'فیلترهای برچسب در هر دو بخش همگام باشند');
   assert(html.includes('inGhadirPriceRange(l) && matchesTags(l) && matchesFresh(l)'),
     'فیلتر برچسب و تازگی روی نتایج کوهسار و غدیر اعمال شود');
+}
+// Today dashboard uses actual summary counters, not mock design figures.
+{
+  assert(html.includes('class="today-hero"') && html.includes('امروز در پردیس فایل'),
+    'سربرگ امروز مطابق طراحی جدید باشد');
+  for(const key of ['fresh','drops','matches','cheap']){
+    assert(html.includes("${S."+key+".length.toLocaleString('fa-IR')}"),
+      'آمار واقعی امروز نمایش داده شود: '+key);
+  }
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);

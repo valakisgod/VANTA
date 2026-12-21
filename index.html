@@ -600,6 +600,27 @@
   #explorePanel .u-sort .chip,#ghadirPanel .u-sort .chip,
   #explorePanel .tag-filters .chip,#ghadirPanel .tag-filters .chip{
     border:1px solid #7d3aa5;border-radius:18px}
+  /* Approved compact neon Today dashboard; reuse existing real summary and cards. */
+  #todayPanel{padding:10px 12px 22px}
+  .today-hero{display:flex;align-items:center;gap:12px;padding:17px 15px;margin-bottom:12px;
+    background:linear-gradient(115deg,#3b145d,#190d2b 75%);border:1px solid #9441c7;
+    border-radius:20px;box-shadow:0 0 16px #a32cd02b;color:#f6e8ff}
+  .today-hero-icon{font-size:2rem;color:#d890ff}
+  .today-hero strong{display:block;font-size:1.04rem}
+  .today-hero small{display:block;margin-top:4px;color:#c7add9;font-size:.73rem}
+  #todayPanel .today-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  #todayPanel .today-tile{min-width:0;min-height:105px;display:flex;flex-direction:column;
+    justify-content:center;align-items:center;gap:3px;padding:12px 7px;text-align:center;
+    border-radius:17px;background:linear-gradient(140deg,#2c153f,#170d25);
+    border:1px solid #8443b0;box-shadow:0 0 12px #9d37d01a}
+  #todayPanel .today-tile b{font-size:1.45rem;color:#e3a2ff;line-height:1.4}
+  #todayPanel .today-tile span:last-child{font-size:.76rem;color:#e4d5ee}
+  #todayPanel .today-tile-icon{color:#c987fa;font-size:1.1rem}
+  #todayPanel .today-h{margin:17px 0 9px;padding:8px 11px;border-right:3px solid #b63ef2;
+    border-radius:10px;background:#281437;color:#f5e9ff}
+  #todayPanel .today-note,#todayPanel .today-row{border-radius:13px;border:1px solid #673c87;
+    background:#1b102a;color:#e4d5f0;padding:10px 12px;margin:7px 0}
+  @media(max-width:350px){#todayPanel{padding-inline:8px}#todayPanel .today-tiles{gap:7px}}
 </style>
 </head>
 <body class="show-user">
@@ -3983,11 +4004,15 @@ function renderToday(){
   if (!box) return;
   const S = buildTodaySummary({ listings: allListings, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
   const zoneLine = Object.keys(S.byZone).sort().map(z => `${zoneLabel(z === 'kuhsar' || z === 'ghadir' ? z : +z)}: ${S.byZone[z]}`).join(' · ');
-  let html = `<div class="today-tiles">
-    <div class="today-tile"><b>${S.fresh.length}</b><span>فایلِ جدید (۲۴ ساعت)</span></div>
-    <div class="today-tile"><b>${S.drops.length}</b><span>کاهش قیمت</span></div>
-    <div class="today-tile"><b>${S.matches.length}</b><span>فایل با خریدارِ مناسب</span></div>
-    <div class="today-tile"><b>${S.cheap.length}</b><span>ارزون‌تر از بلوک</span></div>
+  let html = `<div class="today-hero">
+    <span class="today-hero-icon" aria-hidden="true">▦</span>
+    <div><strong>امروز در پردیس فایل</strong><small>خلاصه زنده فایل‌ها و پیگیری‌ها</small></div>
+  </div>
+  <div class="today-tiles">
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">✧</span><b>${S.fresh.length.toLocaleString('fa-IR')}</b><span>فایل جدید</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">↘</span><b>${S.drops.length.toLocaleString('fa-IR')}</b><span>کاهش قیمت</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">✓</span><b>${S.matches.length.toLocaleString('fa-IR')}</b><span>فایل با خواهان مناسب</span></div>
+    <div class="today-tile"><span class="today-tile-icon" aria-hidden="true">◇</span><b>${S.cheap.length.toLocaleString('fa-IR')}</b><span>قیمت کمتر از بلوک</span></div>
   </div>`;
   if (zoneLine) html += `<div class="today-note">${esc(zoneLine)}</div>`;
   if (S.fresh.length) html += `<div class="today-note"><a href="#" onclick="goExploreNewest(); return false;">همه‌ی جدیدها در اکسپلور ←</a></div>`;
