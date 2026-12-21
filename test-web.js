@@ -316,13 +316,17 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'دکمه‌های تکراری جزئیات و ذخیره حذف شوند');
   assert(html.includes('listing-call'),'تماس مستقیم در صورت داشتن شماره معتبر حفظ شود');
 }
-// Compact hamburger navigation retains all sections without a bottom bar.
+// Header menu was intentionally removed; the approved dock and Today shortcuts remain.
 {
-  for(const id of ['navExplore','navToday','navManual','navGhadir','navBuyers','navMore','navSaved','navMap']){
-    assert(html.includes('id="' + id + '"'), 'منوی جدید: ' + id);
+  for(const tab of ['explore','today','manual','ghadir','buyers']){
+    assert(html.includes('data-tab="' + tab + '"'), 'منوی پایین: ' + tab);
   }
-  assert(!html.includes('id="bottomNav"') && !html.includes('id="bnHome"'),
-    'منوی پایین حذف شده باشد');
+  assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
+    'دکمه منوی بالایی حذف شده باشد');
+  assert(html.includes('class="today-shortcuts"') &&
+    html.includes("onclick=\"selectNavTab('saved')\"") &&
+    html.includes("onclick=\"selectNavTab('map')\""),
+    'منوهای ذخیره‌ها و نقشه از خانه قابل استفاده باشند');
   assert(html.includes("saved ? '♥' : '♡'") && html.includes('aria-pressed='),
     'ذخیره با قلب و وضعیت قابل دسترس نمایش داده شود');
 }
