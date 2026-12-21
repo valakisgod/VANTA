@@ -10,6 +10,7 @@ assert(end > start);
 const source = html.slice(start, end);
 const ctx = {
   Map,
+  publicationHistory: [],
   dedupKey: l => [l.zone, l.block, l.floor, l.direction, l.price, l.phone].join('|'),
   buildGroup: docs => ({ count: docs.length, source: docs[0].source }),
   withPublicationHistory: group => group,
