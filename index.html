@@ -2633,7 +2633,23 @@ let publicationHistory = [];
 function archivedPublicationsFor(docs){
   const key = dedupKey(docs[0]);
   const liveIds = new Set(allListings.map(l => String(l.id)));
-  return publicationHistory.filter(h => h.identityKey === key && !liveIds.has(String(h.originalId)));
+  // Similar listing details are not proof that Bale and WhatsApp refer to
+  // the same property. Only attach historical events across sources when
+  // both sides carry the same explicit stable propertyId.
+  const sourceOf = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+  const groupSources = new Set(docs.map(sourceOf));
+  return publicationHistory.filter(h => {
+    if (liveIds.has(String(h.originalId))) return false;
+    const historySource = sourceOf(h);
+    const sameSource = groupSources.has(historySource);
+    if (!sameSource) {
+      const id = typeof h.propertyId === 'string' ? h.propertyId.trim().toLowerCase() : '';
+      if (!id || !docs.some(d => typeof d.propertyId === 'string' && d.propertyId.trim().toLowerCase() === id)) return false;
+      if (h.zone != null && docs[0].zone != null && String(h.zone) !== String(docs[0].zone)) return false;
+      if (h.block != null && docs[0].block != null && String(h.block) !== String(docs[0].block)) return false;
+    }
+    return h.identityKey === key;
+  });
 }
 function withPublicationHistory(group, docs){
   const history = archivedPublicationsFor(docs);
