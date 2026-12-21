@@ -3243,29 +3243,40 @@ function countDupKeys(listings){
 // Archived publication records are metadata only; they never become live cards.
 // Exclude any archived ID still present in live listings to avoid double counting.
 let publicationHistory = [];
-function archivedPublicationsFor(docs){
-  const key = dedupKey(docs[0]);
+// Build publication lookup ONCE per grouping. Former code scanned every live
+// listing and every publication record for each individual property card (O(N²)).
+function createPublicationLookup(){
   const liveIds = new Set(allListings.map(l => String(l.id)));
+  const byKey = new Map();
+  for (const h of publicationHistory){
+    if (!byKey.has(h.identityKey)) byKey.set(h.identityKey, []);
+    byKey.get(h.identityKey).push(h);
+  }
+  return { liveIds, byKey };
+}
+function archivedPublicationsFor(docs, lookup){
+  if (!publicationHistory.length || !docs.length) return [];
+  const key = dedupKey(docs[0]);
+  const index = lookup || createPublicationLookup();
   // Similar listing details are not proof that Bale and WhatsApp refer to
   // the same property. Only attach historical events across sources when
   // both sides carry the same explicit stable propertyId.
   const sourceOf = l => l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
   const groupSources = new Set(docs.map(sourceOf));
-  return publicationHistory.filter(h => {
-    if (liveIds.has(String(h.originalId))) return false;
-    const historySource = sourceOf(h);
-    const sameSource = groupSources.has(historySource);
+  return (index.byKey.get(key) || []).filter(h => {
+    if (index.liveIds.has(String(h.originalId))) return false;
+    const sameSource = groupSources.has(sourceOf(h));
     if (!sameSource) {
       const id = typeof h.propertyId === 'string' ? h.propertyId.trim().toLowerCase() : '';
       if (!id || !docs.some(d => typeof d.propertyId === 'string' && d.propertyId.trim().toLowerCase() === id)) return false;
       if (h.zone != null && docs[0].zone != null && String(h.zone) !== String(docs[0].zone)) return false;
       if (h.block != null && docs[0].block != null && String(h.block) !== String(docs[0].block)) return false;
     }
-    return h.identityKey === key;
+    return true; // identityKey already matched by the index
   });
 }
-function withPublicationHistory(group, docs){
-  const history = archivedPublicationsFor(docs);
+function withPublicationHistory(group, docs, lookup){
+  const history = archivedPublicationsFor(docs, lookup);
   if (!history.length) return group;
   const count = history.reduce((n,h) => n + Math.max(1, Number(h.uploadCount || 1)), group.uploadCount);
   const times = group.uploads.concat(history.flatMap(h => Array.isArray(h.uploads) && h.uploads.length ? h.uploads : [h.createdAt]).filter(Boolean)).sort();
@@ -3301,7 +3312,8 @@ function groupListings(list){
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(l);
   }
-  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs));
+  const lookup = publicationHistory.length ? createPublicationLookup() : null;
+  return [...map.values()].map(docs => withPublicationHistory(buildGroup(docs), docs, lookup));
 }
 
 function listingCardHtml(l){
@@ -4434,9 +4446,10 @@ const TODAY_SECTION_LIMIT = 5;
 const TODAY_CHEAP_PCT = -10;
 const TODAY_LATE_KEEP_DAYS = 7;   // یادآوریِ زنگ‌نخوره‌ی قدیمی‌تر از این دیگه «پیگیریِ امروز» نیست (وگرنه همیشه بالای لیست می‌موند)
 
-function buildTodaySummary({ listings, rules, alarms, nowMs, buyersFor, cmpFor, tagsFor }){
+function buildTodaySummary({ listings, grouped, rules, alarms, nowMs, buyersFor, cmpFor, tagsFor }){
   const since = nowMs - TODAY_WINDOW_MS;
-  const groups = groupListings((listings || []).filter(l => !l.archived));
+  // Reuse cached live groups when called from the UI; keep standalone callers intact.
+  const groups = grouped || groupListings((listings || []).filter(l => !l.archived));
   const fresh = groups.filter(l => { const t = new Date(l.createdAt).getTime(); return !isNaN(t) && t >= since; })
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const byZone = {};
@@ -4473,7 +4486,7 @@ function renderToday(){
   if (userTab !== 'today') return;
   const box = document.getElementById('todayBody');
   if (!box) return;
-  const S = buildTodaySummary({ listings: allListings, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
+  const S = buildTodaySummary({ listings: allListings, grouped: getListingView().grouped, rules: alertRules, alarms, nowMs: Date.now(), buyersFor: findMatchingBuyers, cmpFor: priceVsBlock, tagsFor: listingTags });
   const zoneLine = Object.keys(S.byZone).sort().map(z => `${zoneLabel(z === 'kuhsar' || z === 'ghadir' ? z : +z)}: ${S.byZone[z]}`).join(' · ');
   let html = `<div class="today-hero">
     <span class="today-hero-icon" aria-hidden="true">▦</span>
