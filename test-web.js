@@ -27,7 +27,7 @@ function load(names, ctx) {
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
-const ctx = load(['buildTodaySummary', 'groupListings', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'parsePriceToMillions', 'adMatchesRule', 'describeRule', 'fsValueToJs', 'fsFieldsToObj', 'baleQueryBody', 'parseRunQuery', 'mapBaleDoc', 'mergeBale', 'lastSeenOf', 'daysSince', 'isStale', 'matchesFresh', 'staleBadgeHtml', 'timeLineHtml', 'relTime', 'tehranMidnightTimestamp', 'followUpTime', 'floorLabel', 'zoneLabel', 'followUpLabel', 'normalizeNumbers', 'normalizeChars', 'extractTags', 'displayTags', 'listingTags', 'matchesTags', 'tagsHtml', 'dedupKey', 'unitId', 'getBlockStats', 'medianOf', 'fmtMillions', 'priceVsBlock', 'cmpBadgeHtml', 'cmpDetailHtml'],
+const ctx = load(['buildTodaySummary', 'groupListings', 'createPublicationLookup', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'parsePriceToMillions', 'adMatchesRule', 'describeRule', 'fsValueToJs', 'fsFieldsToObj', 'baleQueryBody', 'parseRunQuery', 'mapBaleDoc', 'mergeBale', 'lastSeenOf', 'daysSince', 'isStale', 'matchesFresh', 'staleBadgeHtml', 'timeLineHtml', 'relTime', 'tehranMidnightTimestamp', 'followUpTime', 'floorLabel', 'zoneLabel', 'followUpLabel', 'normalizeNumbers', 'normalizeChars', 'extractTags', 'displayTags', 'listingTags', 'matchesTags', 'tagsHtml', 'dedupKey', 'unitId', 'getBlockStats', 'medianOf', 'fmtMillions', 'priceVsBlock', 'cmpBadgeHtml', 'cmpDetailHtml'],
   { allListings: [], esc: x => String(x), Intl, Date, Math });
 const L = (o) => Object.assign({ id: Math.random(), zone: 3, block: 12, floor: 1, direction: 'شمالی', price: 6000, phone: '0912', createdAt: '2026-10-01T00:00:00Z' }, o);
 const setAll = (arr) => { ctx.allListings = arr; };   // آرایه‌ی تازه = کش باطل می‌شه، مثل mergeListingSources
@@ -229,7 +229,8 @@ assert(parity, 'منطقِ فیلترِ وب و ربات باید دقیقاً �
     document: { getElementById: (id) => (id === 'todayBody' ? box : null), querySelectorAll: () => [] },
     userTab: 'today', sortMode: 'block', setUserTab() {}, render() {},
   };
-  const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
+  const c2 = load(['renderToday', 'todaySectionHtml', 'zoneLabel', 'tehranMidnightTimestamp', 'isStale', 'lastSeenOf', 'daysSince', 'buildTodaySummary', 'groupListings', 'createPublicationLookup', 'buildGroup', 'archivedPublicationsFor', 'withPublicationHistory', 'dedupKey', 'adMatchesRule', 'describeRule', 'fmtMillions'], Object.assign({ Intl, Date, Math, Object }, stubs));
+  c2.getListingView = () => ({grouped:c2.groupListings(c2.allListings.filter(l=>!l.archived))});
   c2.renderToday();
   const h = box.innerHTML;
   assert(h.includes('<b>۲</b><span>فایل جدید') && h.includes('<b>۱</b><span>کاهش قیمت'), 'شمارنده‌ها رندر بشن');
@@ -252,7 +253,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     requestAnimationFrame: cb => { pending.push(cb); return pending.length; },
     ownListings: [{ id: 'own' }], baleListings: [], operatorListings: [],
     allListings: [], listingViewCache: {},
-    userTab: 'explore',
+    userTab: 'explore',navRenderPending:false,
     render: () => calls.push('explore'),
     renderManual: () => calls.push('manual'),
     renderSaved: () => calls.push('saved'),
@@ -408,9 +409,9 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     listingCardHtml:l=>'<article>'+l.id+'</article>'
   };
   vm.createContext(ctx);
-  vm.runInContext('const MANUAL_BLOCK_COUNT=140;const MANUAL_PREVIEW_BLOCK_COUNT=40;\n' +
+  vm.runInContext('const MANUAL_BLOCK_COUNT=140;const MANUAL_PREVIEW_BLOCK_COUNT=40;let manualIndexCache=null;\n' +
     ['selectManualZone','selectManualBlock','toggleManualAllBlocks','resetManualSelection',
-      'showManualFiles','manualBack','renderManual'].map(grab).join('\n'),ctx);
+      'showManualFiles','manualBack','getManualIndex','renderManual'].map(grab).join('\n'),ctx);
 
   ctx.renderManual();
   assert(get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
