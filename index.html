@@ -2800,7 +2800,7 @@ function propertyLinkApiOrigin(){
   try{
     const url=new URL(raw.trim());
     if(url.protocol!=='https:' || url.username || url.password || url.search || url.hash ||
-       url.pathname!=='/' || url.origin!==raw.trim().replace(/\\/$/,''))return '';
+       url.pathname!=='/' || url.origin!==raw.trim().replace(/\/$/,''))return '';
     return url.origin;
   }catch(_){return '';}
 }
