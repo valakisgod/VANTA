@@ -932,7 +932,7 @@ try {
     margin-top:14px;min-width:5px}
   #manualPanel .manual-zone-shell{border:1px solid var(--manual-outline);
     border-radius:14px;background:var(--manual-surface);padding:5px;margin-bottom:10px}
-  #manualPanel .manual-zone-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+  #manualPanel .manual-zone-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
   #manualPanel .manual-zone-chips button{min-width:0;min-height:31px;padding:4px 1px;
     border-radius:999px;border:1px solid var(--manual-outline);background:var(--manual-surface-raised);
     color:var(--manual-ink);font:700 .65rem 'Vazirmatn',Tahoma,sans-serif;
@@ -957,10 +957,9 @@ try {
   #manualPanel .manual-selection-legend{display:flex;gap:10px;justify-content:flex-start;
     flex-wrap:wrap;margin:0 3px 11px;color:var(--manual-muted);font-size:.64rem}
   #manualPanel .manual-selection-legend span{display:inline-flex;align-items:center;gap:5px}
-  .manual-legend-dot{display:inline-block;width:8px;height:8px;flex:none;
-    border-radius:50%;background:#726580}
-  .manual-legend-dot.has{background:var(--manual-green)}
-  .manual-legend-dot.chosen{background:#a82cef;box-shadow:0 0 5px #a82cef}
+  #manualPanel .manual-legend-dot{display:inline-block;box-sizing:border-box;width:8px;height:8px;min-width:8px;min-height:8px;max-width:8px;max-height:8px;flex:0 0 8px;padding:0;margin:0;border:0;border-radius:50%;background:#726580}
+  #manualPanel .manual-legend-dot.has{background:var(--manual-green)}
+  #manualPanel .manual-legend-dot.chosen{background:#a82cef;box-shadow:0 0 5px #a82cef}
   #manualPanel .manual-grid.small{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
     gap:8px;direction:rtl}
   #manualPanel .manual-grid.small button.manual-block-btn{
@@ -988,28 +987,6 @@ try {
     font:700 .7rem 'Vazirmatn',Tahoma,sans-serif;cursor:pointer}
   .manual-expand-blocks svg{width:16px!important;height:16px!important}
   .manual-expand-blocks.expanded svg{transform:rotate(180deg)}
-  .manual-action-row{display:flex;gap:8px;margin:11px 6px 12px}
-  #manualPanel .manual-action-row button{display:flex;align-items:center;justify-content:center;
-    gap:8px;min-width:0;min-height:43px;border-radius:13px;
-    font:800 .77rem 'Vazirmatn',Tahoma,sans-serif;cursor:pointer}
-  #manualPanel .manual-main-action{flex:1.05;border:1px solid #b44bf2;
-    background:linear-gradient(145deg,#ad22e9,#7714bf);color:#fff;
-    box-shadow:inset 0 1px rgba(255,255,255,.2),0 0 8px var(--manual-border-glow)}
-  #manualPanel .manual-main-action:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
-  #manualPanel .manual-reset-action{flex:.95;border:1px solid var(--manual-outline);
-    background:var(--manual-surface);color:var(--manual-ink)}
-  #manualPanel .manual-action-row button svg{width:18px;height:18px}
-  #manualPanel .manual-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;
-    padding:12px 3px;margin:0 3px;border:1px solid var(--manual-outline);border-radius:16px;
-    background:var(--manual-surface);box-shadow:0 2px 9px var(--manual-border-glow)}
-  .manual-summary-item{display:flex;flex-direction:column;align-items:center;
-    min-width:0;gap:4px;text-align:center;padding:0 4px}
-  .manual-summary-item:not(:last-child){border-left:1px solid var(--manual-outline)}
-  .manual-summary-item>span{display:flex;align-items:center;justify-content:center;
-    gap:4px;color:var(--manual-muted);font-size:.58rem;white-space:nowrap}
-  .manual-summary-item>span svg{width:14px!important;height:14px!important}
-  .manual-summary-item strong{font-size:.86rem;color:var(--manual-ink)}
-  .manual-summary-item strong.manual-summary-count{font-size:1.07rem;color:var(--manual-green)}
   #manualPanel .manual-results-heading{display:flex;gap:8px;align-items:center;justify-content:space-between;
     padding:11px 9px;border:1px solid var(--manual-outline);border-radius:14px;
     margin:10px 0;background:var(--manual-surface)}
@@ -1034,7 +1011,6 @@ try {
     #manualPanel .manual-grid.small button.manual-block-btn{min-height:40px}
     .manual-step{min-width:65px;font-size:.6rem}
     #manualPanel .manual-selection-legend{gap:7px;font-size:.59rem}
-    .manual-summary-item>span{font-size:.52rem}
   }
 
   /* Mobile performance/touch pass: navigation stays legible, with fewer
@@ -1060,7 +1036,6 @@ try {
     box-shadow:inset 0 0 3px rgba(195,83,248,.26);
   }
   #manualPanel .manual-back-button{min-height:44px;}
-  #manualPanel .manual-action-row button{min-height:48px;}
   body.show-user #ghadirAreaFilters .chip,
   body.show-user #ghadirSortFilters .chip{min-height:44px;touch-action:manipulation;}
   body.show-user .today-shortcuts button{min-height:44px;}
@@ -1382,7 +1357,7 @@ body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;ou
         </div>
         <div class="manual-selection-legend">
           <span><i class="manual-legend-dot has" aria-hidden="true"></i> دارای فایل</span>
-          <span><i class="manual-legend-dot empty" aria-hidden="true"></i> بدون فایل</span>
+          <span><i class="manual-legend-dot no-listings" aria-hidden="true"></i> بدون فایل</span>
           <span><i class="manual-legend-dot chosen" aria-hidden="true"></i> انتخاب‌شده</span>
         </div>
         <div class="manual-grid small" id="manualBlockGrid" role="group" aria-label="انتخاب بلوک از ۱ تا ۱۴۰"></div>
@@ -1399,11 +1374,7 @@ body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;ou
       <div class="u-filters tag-filters" id="manualTagFilters"></div>
       <div class="u-list" id="manualList"></div>
     </div>
-    <div class="manual-summary" aria-live="polite">
-      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.8 2.4 2 .8 2.3-1.1 2 3.5-1.8 1.8.1 2.3 1.7 1.8-2 3.5-2.3-1.1-2 .8L14 21h-4l-.8-2.4-2-.8-2.3 1.1-2-3.5 1.8-1.8-.1-2.3-1.7-1.8 2-3.5 2.3 1.1 2-.8L10 3Z"/><circle cx="12" cy="12" r="3"/></svg> زون فعال</span><strong id="manualSummaryZone">زون ۱</strong></div>
-      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V7h18v14M8 7V3h8v4M2 21h20M8 11h2m4 0h2m-8 4h2m4 0h2m-5 6v-4h3v4"/></svg> بلوک انتخابی</span><strong id="manualSummaryBlock">—</strong></div>
-      <div class="manual-summary-item"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg> تعداد فایل</span><strong class="manual-summary-count" id="manualSummaryCount">۰</strong></div>
-    </div>
+
   </div>
 
   <div id="buyersPanel" class="hidden">
@@ -2883,7 +2854,9 @@ function renderDeals(){
 
 
 function selectManualZone(z){
-  manualZone = z === null ? null : Number(z);
+  const zone=Number(z);
+  if(!Number.isInteger(zone)||zone<1||zone>5)return;
+  manualZone=zone;
   manualBlock = null;
   manualShowAllBlocks = false;
   manualResultsVisible = false;
@@ -2919,7 +2892,7 @@ let manualIndexCache = null;
 function getManualIndex(){
   const grouped = getListingView().grouped;
   if (manualIndexCache && manualIndexCache.source === grouped) return manualIndexCache;
-  const byZone = new Map(), allBlocks = new Map();
+  const byZone = new Map();
   for (const l of grouped){
     const zone = Number(l.zone), block = Number(l.block);
     if (!Number.isInteger(zone) || zone < 1 || zone > 5 || !Number.isInteger(block)) continue;
@@ -2927,10 +2900,8 @@ function getManualIndex(){
     const zoneBlocks = byZone.get(zone);
     if (!zoneBlocks.has(block)) zoneBlocks.set(block, []);
     zoneBlocks.get(block).push(l);
-    if (!allBlocks.has(block)) allBlocks.set(block, []);
-    allBlocks.get(block).push(l);
   }
-  manualIndexCache = { source: grouped, byZone, allBlocks };
+  manualIndexCache = { source: grouped, byZone };
   return manualIndexCache;
 }
 
@@ -2941,12 +2912,11 @@ function renderManual(){
   const resultsWrapEl = document.getElementById('manualResultsWrap');
   if (!zoneGridEl || !blockWrapEl || !resultsWrapEl) return;
 
-  const zoneLabel = manualZone === null ? 'همه زون‌ها' : 'زون ' + Number(manualZone).toLocaleString('fa-IR');
+  const zoneLabel = 'زون ' + Number(manualZone).toLocaleString('fa-IR');
   const index = getManualIndex();
-  const zoneBlocks = manualZone === null ? index.allBlocks : (index.byZone.get(manualZone) || new Map());
+  const zoneBlocks = index.byZone.get(manualZone) || new Map();
   const occupied = new Set(zoneBlocks.keys());
   const picked = manualBlock === null ? [] : (zoneBlocks.get(manualBlock) || []);
-  const count = picked.length;
   const fa = n => Number(n).toLocaleString('fa-IR');
   const stage = manualResultsVisible ? 2 : manualBlock !== null ? 1 : 0;
 
@@ -2961,19 +2931,13 @@ function renderManual(){
 
   const title = document.getElementById('manualBlockTitle');
   if (title) title.textContent = zoneLabel;
-  const summaryZone = document.getElementById('manualSummaryZone');
-  const summaryBlock = document.getElementById('manualSummaryBlock');
-  const summaryCount = document.getElementById('manualSummaryCount');
-  if (summaryZone) summaryZone.textContent = zoneLabel;
-  if (summaryBlock) summaryBlock.textContent = manualBlock === null ? '—' : fa(manualBlock);
-  if (summaryCount) summaryCount.textContent = fa(count);
 
   // Don't detach the tapped zone button unless the zone actually changed.
   if (zoneGridEl._pffZoneValue !== manualZone || zoneGridEl._pffZoneValue === undefined){
-    zoneGridEl.innerHTML = [null,1,2,3,4,5].map(z => {
+    zoneGridEl.innerHTML = [1,2,3,4,5].map(z => {
       const current = z === manualZone;
-      const label = z === null ? 'همه' : 'زون ' + fa(z);
-      return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z === null ? 'null' : z})">${label}</button>`;
+      const label = 'زون ' + fa(z);
+      return `<button type="button" class="${current?'on':''}" aria-pressed="${current}" onclick="selectManualZone(${z})">${label}</button>`;
     }).join('');
     zoneGridEl._pffZoneValue = manualZone;
   }
