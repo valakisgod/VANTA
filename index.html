@@ -4106,10 +4106,23 @@ function renderGhadir(){
 
 // اگه هیچ نقشه‌ای ثبت نشده، فقط پیامِ خالی؛ اگه یکی هست مستقیم همونو نشون بده؛ اگه چندتاست
 // یه ردیف دکمه (مثلِ فیلترهای زون) برای جابه‌جایی بینِ مدل‌های نقشه هم اضافه می‌شه.
+let atlasLiveRequested=false;
+function sendAtlasLiveCounts(){
+ const frame=document.getElementById('phase11MapFrame');
+ if(!atlasLiveRequested||!frame||!document.body.classList.contains('pff-orbit-full'))return;
+ const counts=new Map();
+ for(const l of getListingView().grouped){
+ const z=String(l.zone??''),b=String(l.block??'');
+ if(!/^[1-5]$/.test(z)||!/^\d{1,3}$/.test(b)||Number(b)<1)continue;
+ const id=z+'B'+Number(b);counts.set(id,(counts.get(id)||0)+1);
+ }
+ frame.contentWindow?.postMessage({type:'pff-live-counts',counts:[...counts]},'*');
+}
 window.addEventListener('message',e=>{
  const frame=document.getElementById('phase11MapFrame');
  if(!frame||e.source!==frame.contentWindow)return;
- if(e.data?.type==='pff-atlas-close'){document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
+ if(e.data?.type==='pff-live-request'){atlasLiveRequested=true;sendAtlasLiveCounts();return;}
+ if(e.data?.type==='pff-atlas-close'){atlasLiveRequested=false;document.body.classList.remove('pff-orbit-full');const home=document.querySelector('[data-tab="today"]');if(home)home.click();else document.getElementById('mapPanel').classList.add('hidden');}
  else if(e.data?.type==='pff-atlas-ready'&&!document.getElementById('mapPanel').classList.contains('hidden'))document.body.classList.add('pff-orbit-full');
  else if(e.data?.type==='pff-orbit'&&e.data.active===true)document.body.classList.add('pff-orbit-full');
 });
@@ -4651,6 +4664,7 @@ function mergeListingSources(){
   // Update the data immediately; only defer the expensive DOM rebuild.
   allListings = ownListings.concat(suppressExternalDuplicates(baleListings, operatorListings));
   listingViewCache = null;
+  if(atlasLiveRequested)sendAtlasLiveCounts();
   scheduleListingRender();
 }
 
