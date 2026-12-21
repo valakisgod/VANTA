@@ -5,7 +5,7 @@
 // ------------------------------------------------------------------
 'use strict';
 
-const APP_URL = 'https://valakisgod.github.io/pardis-ff/';
+const APP_URL = 'https://valakisgod.github.io/vanta/';
 const MAX_TOKENS_PER_BATCH = 500;       // سقفِ FCM برای هر درخواستِ گروهی
 const ALARM_MAX_AGE_MS = 6 * 60 * 60 * 1000; // آلارمی که بیشتر از ۶ ساعت پیش رسیده دیگه فرستاده نمی‌شه
 const PUSHED_ALARM_IDS_KEEP = 300;
