@@ -548,6 +548,12 @@
   .listing-call{background:linear-gradient(130deg,#7722b7,#ae30ed);color:#fff;
     border-color:rgba(207,122,255,.7);}
   .listing-action:focus-visible{outline:2px solid var(--brass-300);outline-offset:2px;}
+  /* Five-tab approved mobile navigation, keeping existing sections and handlers. */
+  .bottom-nav{gap:2px;padding-inline:5px;}
+  .bn-item{min-width:0;padding:8px 1px 7px;min-height:55px;}
+  .bn-label{font-size:.58rem;letter-spacing:-.15px;}
+  .bn-ic{font-size:1.12rem;}
+  @media(max-width:360px){.bn-label{font-size:.53rem}.bottom-nav{width:calc(100% - 12px)}}
 </style>
 </head>
 <body class="show-user">
@@ -771,6 +777,7 @@
     <button class="bn-item" id="bnManual" onclick="selectNavTab('manual')"><span class="bn-ic">🗂️</span><span class="bn-label">انتخاب دستی</span></button>
     <button class="bn-item" id="bnGhadir" onclick="selectNavTab('ghadir')"><span class="bn-ic">⛰️</span><span class="bn-label">کوهسار و غدیر</span></button>
     <button class="bn-item" id="bnBuyers" onclick="selectNavTab('buyers')"><span class="bn-ic">🙋</span><span class="bn-label">خواهان</span></button>
+    <button class="bn-item" id="bnHome" onclick="selectNavTab('today')"><span class="bn-ic">⌂</span><span class="bn-label">خانه</span></button>
   </nav>
 </div>
 
@@ -1376,6 +1383,7 @@ function setUserTab(tab){
   document.getElementById('bnManual').classList.toggle('on', tab==='manual');
   document.getElementById('bnGhadir').classList.toggle('on', tab==='ghadir');
   document.getElementById('bnBuyers').classList.toggle('on', tab==='buyers');
+  document.getElementById('bnHome').classList.toggle('on', tab==='today');
   // دکمه‌های منوی همبرگریِ بالا (ذخیره‌ها، رویدادها، نقشه)
   document.getElementById('navToday').classList.toggle('on', tab==='today');
   document.getElementById('navSaved').classList.toggle('on', tab==='saved');
