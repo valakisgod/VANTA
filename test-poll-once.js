@@ -7,7 +7,7 @@ const REPO = __dirname;
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
-const reads = { n: 0, q: 0 };
+const reads = { n: 0, q: 0, dedup: 0 };
 function run({ store, updates, tokensFail, failBatch = false }) {
   return new Promise((resolve) => {
     const sent = []; const log = []; const errs = [];
@@ -22,6 +22,7 @@ function run({ store, updates, tokensFail, failBatch = false }) {
       get: async () => ({ docs: Object.keys(store).filter(k => k.startsWith(name + '/')).map(snap) }),
       where: (f, op, v) => {
         if (op === '==' && f === 'block') reads.q++;
+        if (op === '==' && f === 'dedupKey') reads.dedup++;
         const rows = () => Object.keys(store).filter(k => k.startsWith(name + '/') && store[k][f] !== undefined && (op === '==' ? store[k][f] === v : op === '<' ? store[k][f] < v : op === '>=' ? store[k][f] >= v : false));
         const q = { limit: (n) => ({ get: async () => { const r = rows().slice(0, n); reads.n += r.length; return { docs: r.map(snap) }; } }), get: async () => { const r = rows(); reads.n += r.length; return { docs: r.map(snap) }; } };
         return q;
@@ -45,6 +46,14 @@ const AD1 = 'زون 3\nبلوک 12\nطبقه 2 جنوبی\nقیمت 5200\n091212
 const AD2 = 'زون 4\nبلوک 7\nطبقه 7 ش ش\nقیمت 7800\n09194101244';
 
 (async () => {
+  {
+    const store = {};
+    const before = reads.dedup;
+    const r = await run({ store, updates: [msg(1, 10, AD1), msg(2, 11, AD1, -200)] });
+    assert(r.code === 0, 'cached dedup run succeeds');
+    assert(reads.dedup - before === 1, 'same dedup key queried once per run');
+    assert(Object.keys(store).filter(k => k.startsWith('bale_listings/')).length === 1, 'cached dedup rejects repeated ad');
+  }
   // ۱) دو آگهیِ تازه → یک اعلان، با یک مشترکِ ads و یکی alarms
   {
     const store = { 'push_tokens/A': { ads: true }, 'push_tokens/B': { alarms: true } };
