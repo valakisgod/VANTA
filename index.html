@@ -1240,7 +1240,20 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   body.show-user .today-shortcuts button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
   body.show-user .today-shortcuts button:active{background:var(--brass-600);color:#fff;}
 </style>
-<style>body.pff-orbit-full{overflow:hidden!important}body.pff-orbit-full #phase11MapFrame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;border-radius:0!important;z-index:2147483646!important}</style></head>
+<style>body.pff-orbit-full{overflow:hidden!important}body.pff-orbit-full #phase11MapFrame{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;border-radius:0!important;z-index:2147483646!important}</style><style>
+/* Compact heart, consistent in both themes and across all listing views. */
+body.show-user .u-card .save-btn,body.show-user #explorePanel #uList .u-card .save-btn{
+ position:absolute;z-index:5;left:8px;top:8px;box-sizing:border-box;width:36px;height:36px;min-width:36px;min-height:36px;
+ padding:7px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--pff-control-text,#c978ff);opacity:1;cursor:pointer;text-shadow:none;touch-action:manipulation;
+}
+body.show-user .u-card .save-btn svg{width:20px;height:20px;pointer-events:none;display:block;}
+body.show-user .u-card .save-btn.saved,body.show-user #explorePanel #uList .u-card .save-btn.saved{color:#ef405f;background:transparent;border:0;opacity:1;text-shadow:none}
+body.show-user .u-card .save-btn.saved svg{fill:currentColor;}
+body.show-user .u-card .save-btn:focus-visible{outline:2px solid currentColor;outline-offset:1px;}
+.pff-detail-actions .detail-save-btn.saved{color:#ef405f;border-color:#ef405f}
+.saved-sync-status{margin:8px 12px;padding:8px 10px;color:var(--muted);font-size:.8rem;border:1px solid var(--line);border-radius:10px;}
+.stat-saved[role=button]{cursor:pointer}
+</style></head>
 <body class="show-user">
 
 <div id="notReady" class="notice">در حال اتصال به دیتابیس زنده…</div>
@@ -1337,7 +1350,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
       <div class="neon-stat"><span class="stat-icon">▥</span><strong id="statTotal">۰</strong><small>کل فایل‌ها</small></div>
       <div class="neon-stat stat-new"><span class="stat-icon">✧</span><strong id="statNew">۰</strong><small>جدید امروز</small></div>
       <div class="neon-stat stat-drop"><span class="stat-icon">↘</span><strong id="statDrops">۰</strong><small>کاهش قیمت</small></div>
-      <div class="neon-stat stat-saved"><span class="stat-icon">✓</span><strong id="statSaved">۰</strong><small>ذخیره‌شده</small></div>
+      <div class="neon-stat stat-saved" role="button" tabindex="0" aria-label="نمایش ذخیره‌ها" onclick="selectNavTab('saved')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectNavTab('saved')}"><span class="stat-icon">✓</span><strong id="statSaved">۰</strong><small>ذخیره‌شده</small></div>
     </div>
     <div class="u-list" id="uList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
@@ -1450,6 +1463,7 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
   </div>
 
   <div id="savedPanel" class="hidden">
+    <div id="savedSyncStatus" class="saved-sync-status" role="status" hidden></div>
     <div class="u-list" id="savedList"><div class="empty">چیزی ذخیره نکردی.</div></div>
   </div>
 
@@ -1583,7 +1597,7 @@ window.__createFirebaseBackend = async function(sdk){
   // ---------------- Firestore: همون شکلِ db.doc(path) / db.collection(path) ----------------
   // snapshotِ سند: exists یک property (نه تابع) است، مثلِ دیتابیسِ قبلی.
   function wrapDocSnap(snap){
-    return { id: snap.id, exists: typeof snap.exists === 'function' ? snap.exists() : !!snap.exists, data: () => snap.data() };
+    return { id: snap.id, exists: typeof snap.exists === 'function' ? snap.exists() : !!snap.exists, metadata:snap.metadata, data: () => snap.data() };
   }
   function docRefApi(path){
     const ref = sdk.doc(firestore, path);
@@ -1594,7 +1608,8 @@ window.__createFirebaseBackend = async function(sdk){
       set: (data, opts) => opts ? sdk.setDoc(ref, data, opts) : sdk.setDoc(ref, data),
       update: (data) => sdk.updateDoc(ref, data),
       delete: () => sdk.deleteDoc(ref),
-      onSnapshot: (onNext, onError) => sdk.onSnapshot(ref, snap => onNext(wrapDocSnap(snap)), onError),
+      onSnapshot: (onNext, onError, options) => options ? sdk.onSnapshot(ref, options, snap => onNext(wrapDocSnap(snap)), onError) : sdk.onSnapshot(ref, snap => onNext(wrapDocSnap(snap)), onError),
+      changeSaved: (field,id,add) => sdk.setDoc(ref,{[field]:add?sdk.arrayUnion(id):sdk.arrayRemove(id)},{merge:true}),
     };
   }
   function wrapQuerySnap(snap){
@@ -1683,6 +1698,7 @@ if (!window.__backend && window.__resolveBackend){
       onAuthStateChanged: authM.onAuthStateChanged,
       getFirestore: fsM.getFirestore, initializeFirestore: fsM.initializeFirestore,
       doc: fsM.doc, getDoc: fsM.getDoc, setDoc: fsM.setDoc, updateDoc: fsM.updateDoc, deleteDoc: fsM.deleteDoc,
+      arrayUnion:fsM.arrayUnion,arrayRemove:fsM.arrayRemove,
       onSnapshot: fsM.onSnapshot, collection: fsM.collection, addDoc: fsM.addDoc, getDocs: fsM.getDocs,
       query: fsM.query, where: fsM.where, orderBy: fsM.orderBy, limit: fsM.limit,
       getStorage: stM.getStorage, storageRef: stM.ref, uploadBytes: stM.uploadBytes,
@@ -1737,7 +1753,7 @@ const STATUS_OPTIONS = ['', 'رزرو شد', 'در حال مذاکره', 'فرو
 // (فرمِ #adminLoginModal) و canEdit فقط وقتی true است که ایمیلِ کاربرِ واردشده ادمین باشه. نوشتن در
 // دیتابیس هم طبق قوانینِ Firestore (firestore.rules) فقط برای همین ایمیل مجازه، پس این فقط یک UI-gate نیست.
 let backend = null, authKey = null, authInitDone = false;
-let savedIdsLoaded = false, unsubSaved = null;
+let savedIdsLoaded = false, unsubSaved = null, savedSync=null;
 
 // پاک‌سازیِ خودکار: فایل‌هایی (فعال یا آرشیوشده) که از ثبتشون بیش از ۹ روز گذشته، به‌طور
 // همیشگی حذف می‌شوند — نه آرشیو. این فقط از سمتِ حساب مالک/ادیتور واقعی اجرا می‌شود (طبق
@@ -1840,16 +1856,16 @@ async function archiveBeforeDelete(l){
   }
 }
 async function archiveAndDeleteListing(l){
-  if (!db || !canEdit || !l || savedListingIds.has(l.id) || isExternalListingId(l.id)) return;
+  if (!db || !canEdit || !l || savedListingIds.has(String(l.id)) || isExternalListingId(l.id)) return;
   if (!(await archiveBeforeDelete(l))) return;
   // Recheck saves after asynchronous archive write.
-  if (savedListingIds.has(l.id)) return;
+  if (savedListingIds.has(String(l.id))) return;
   await db.doc('listings/' + l.id).delete();
 }
 async function runAutoCleanup(){
   if (!db || !canEdit || autoCleanupRunning || !savedIdsLoaded) return;
   const cutoff = tehranMidnightTimestamp(AUTO_DELETE_DAYS);
-  const stale = ownListings.filter(l => l.createdAt && new Date(l.createdAt).getTime() < cutoff && !savedListingIds.has(l.id));
+  const stale = ownListings.filter(l => l.createdAt && new Date(l.createdAt).getTime() < cutoff && !savedListingIds.has(String(l.id)));
   if (!stale.length) return;
   autoCleanupRunning = true;
   try {
@@ -1893,24 +1909,87 @@ async function refreshAuth(){
 }
 
 // اشتراکِ سندِ «ذخیره‌ها» به uid وصله؛ چون uid با ورود/خروجِ مدیر عوض می‌شه، باید هر بار از نو وصل بشه.
+// Saved IDs are private to the current account (or this device's guest scope).
+// Pending operations survive reloads; cloud changes touch one ID at a time.
+function savedCacheKey(uid){return 'pff-saved-v2:'+encodeURIComponent(uid||'guest');}
+function loadSavedCache(uid){
+  let data={};
+  try{data=JSON.parse(localStorage.getItem(savedCacheKey(uid))||'{}')||{};}catch(_){}
+  const ids=x=>new Set(Array.isArray(x)?x.map(String):[]);
+  const pending=new Map();
+  if(Array.isArray(data.pending))for(const op of data.pending){
+    if(op&&(op.field==='listingIds'||op.field==='buyerIds')&&typeof op.id==='string'&&typeof op.add==='boolean')pending.set(op.field+':'+op.id,op);
+  }
+  return {uid,listingIds:ids(data.listingIds),buyerIds:ids(data.buyerIds),pending,busy:false,
+    serverKnown:false,listener:null,listenerRetryAt:0,retryAt:0,failed:false,cacheFailed:false};
+}
+function writeSavedCache(ctx){
+  try{localStorage.setItem(savedCacheKey(ctx.uid),JSON.stringify({listingIds:[...ctx.listingIds],buyerIds:[...ctx.buyerIds],pending:[...ctx.pending.values()]}));ctx.cacheFailed=false;}
+  catch(_){ctx.cacheFailed=true;}
+}
+function applySavedOperations(ctx){
+  for(const op of ctx.pending.values()){
+    const set=ctx[op.field];if(op.add)set.add(op.id);else set.delete(op.id);
+  }
+}
+function publishSavedState(ctx){
+  if(ctx!==savedSync)return;
+  savedListingIds=ctx.listingIds;savedBuyerIds=ctx.buyerIds;
+  savedIdsLoaded=ctx.serverKnown&&ctx.pending.size===0&&!ctx.busy;
+  refreshSavedUI();
+}
 function attachSavedListener(){
-  if (unsubSaved){ try { unsubSaved(); } catch (e) {} unsubSaved = null; }
-  savedListingIds = new Set(); savedBuyerIds = new Set();
-  if (!db || !userId){ savedIdsLoaded = true; return; } // بدون کاربر چیزی برای محافظت نیست
-  savedIdsLoaded = false;
-  unsubSaved = db.doc('data/users/' + userId + '/saved').onSnapshot(
-    doc => {
-      const data = doc.exists ? doc.data() : null;
-      savedListingIds = new Set((data && data.listingIds) || []);
-      savedBuyerIds = new Set((data && data.buyerIds) || []);
-      savedIdsLoaded = true;
-      if (userTab === 'explore') render();
-      if (userTab === 'saved') renderSaved();
-      if (userTab === 'buyers') renderBuyers();
-      runAutoCleanup();
-    },
-    err => { savedIdsLoaded = true; }
-  );
+  if(unsubSaved){try{unsubSaved();}catch(_){}unsubSaved=null;}
+  const uid=userId||null;
+  savedSync=loadSavedCache(uid);
+  applySavedOperations(savedSync);
+  publishSavedState(savedSync);
+  ensureSavedListener();flushSaved();
+}
+function ensureSavedListener(){
+  const ctx=savedSync;
+  if(!ctx||!db||!ctx.uid||ctx.listener||!atlasOnline||Date.now()<ctx.listenerRetryAt)return;
+  const token={};ctx.listener=token;
+  function failed(error){
+    if(savedSync!==ctx||ctx.listener!==token)return;
+    ctx.listener=null;ctx.serverKnown=false;ctx.failed=true;
+    ctx.listenerRetryAt=Date.now()+listingRetryWait(error,60000);
+    if(unsubSaved){try{unsubSaved();}catch(_){}unsubSaved=null;}
+    publishSavedState(ctx);
+  }
+  try{
+    const unsub=db.doc('data/users/'+ctx.uid+'/saved').onSnapshot(doc=>{
+      if(savedSync!==ctx||ctx.listener!==token)return;
+      // Do not let an empty local cache or an optimistic server echo erase saves.
+      if(doc.metadata?.fromCache===true||doc.metadata?.hasPendingWrites===true)return;
+      const data=doc.exists?doc.data():null;
+      ctx.listingIds=new Set(Array.isArray(data?.listingIds)?data.listingIds.map(String):[]);
+      ctx.buyerIds=new Set(Array.isArray(data?.buyerIds)?data.buyerIds.map(String):[]);
+      ctx.serverKnown=true;ctx.listenerRetryAt=0;ctx.failed=false;
+      applySavedOperations(ctx);writeSavedCache(ctx);publishSavedState(ctx);
+      if(savedIdsLoaded)runAutoCleanup();
+    },failed,{includeMetadataChanges:true});
+    if(savedSync===ctx&&ctx.listener===token)unsubSaved=unsub;else if(typeof unsub==='function')unsub();
+  }catch(error){failed(error);}
+}
+async function flushSaved(){
+  const ctx=savedSync;
+  if(!ctx||!ctx.uid||!db||!atlasOnline||ctx.busy||!ctx.pending.size||Date.now()<ctx.retryAt)return;
+  ctx.busy=true;publishSavedState(ctx);
+  try{
+    while(savedSync===ctx&&atlasOnline&&ctx.pending.size){
+      const [key,op]=ctx.pending.entries().next().value;
+      await db.doc('data/users/'+ctx.uid+'/saved').changeSaved(op.field,op.id,op.add);
+      if(ctx.pending.get(key)===op)ctx.pending.delete(key);
+      // A newer tap wins even if an earlier write just finished.
+      applySavedOperations(ctx);ctx.retryAt=0;ctx.failed=false;writeSavedCache(ctx);
+    }
+  }catch(error){
+    ctx.failed=true;ctx.retryAt=Date.now()+listingRetryWait(error,60000);writeSavedCache(ctx);
+  }finally{
+    ctx.busy=false;
+    if(savedSync===ctx){publishSavedState(ctx);if(savedIdsLoaded)runAutoCleanup();}
+  }
 }
 
 let searchRenderTimer = null;
@@ -2120,31 +2199,37 @@ function setUserTab(tab, deferHeavyRender = false){
 // زیرتب‌های «رویدادها»: یادداشت/رویدادها/معاملات/مخاطبین/یادآوری — فقط یکی هر بار دیده می‌شه
 
 
-function toggleSaveListing(id){
-  const wasSaved = savedListingIds.has(id);
-  if (wasSaved) savedListingIds.delete(id); else savedListingIds.add(id);
-  persistSaved();
-  if (userTab === 'saved') renderSaved();
-  else if (userTab === 'explore') render();
-  else if (userTab === 'manual') renderManual();
-  else if (userTab === 'ghadir') renderGhadir();
-  // طبق قانون جدید: تا وقتی ذخیره بود دست نمی‌خورد؛ همین که از ذخیره‌ها درش آوردیم، اگه از قبل
-  // تاریخش گذشته (بیش از ۹ روز)، دیگه نباید منتظر چرخه‌ی بعدی پاک‌سازی بمونه — همین حالا پاک می‌شه.
-  if (wasSaved) deleteIfPastCutoffNow(id);
+function savedHeartSvg(){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/></svg>';
 }
-function toggleSaveBuyer(id){
-  if (savedBuyerIds.has(id)) savedBuyerIds.delete(id); else savedBuyerIds.add(id);
-  persistSaved();
-  if (userTab === 'buyers') renderBuyers();
-  if (userTab === 'saved') renderSaved();
+function refreshSavedUI(){
+  for(const btn of document.querySelectorAll('[data-save-listing],[data-save-buyer]')){
+    const buyer=btn.hasAttribute('data-save-buyer');
+    const id=buyer?btn.dataset.saveBuyer:btn.dataset.saveListing;
+    const saved=(buyer?savedBuyerIds:savedListingIds).has(id);
+    btn.classList.toggle('saved',saved);btn.setAttribute('aria-pressed',String(saved));
+    btn.setAttribute('aria-label',saved?'حذف از ذخیره‌ها':buyer?'ذخیره خواهان':'ذخیره فایل');
+    if(btn.classList.contains('detail-save-btn'))btn.textContent=saved?'ذخیره شد':'ذخیره';
+  }
+  const stat=document.getElementById('statSaved');if(stat)stat.textContent=savedListingIds.size.toLocaleString('fa-IR');
+  const status=document.getElementById('savedSyncStatus');
+  if(status){
+    const c=savedSync;
+    const msg=!c?'':c.cacheFailed?'حافظه محلی در دسترس نیست؛ ذخیره نیاز به اتصال دارد.':!c.uid?'ذخیره‌ها فقط روی این دستگاه هستند.':c.failed?'همگام‌سازی ناموفق؛ ذخیره‌های این دستگاه حفظ شده‌اند.':c.pending.size?'ذخیره روی دستگاه؛ در انتظار همگام‌سازی.':'';
+    status.textContent=msg;status.hidden=!msg;
+  }
+  if(userTab==='saved')renderSaved();
 }
-function persistSaved(){
-  if (!db || !userId) return;
-  db.doc('data/users/' + userId + '/saved').set({
-    listingIds: [...savedListingIds],
-    buyerIds: [...savedBuyerIds]
-  }).catch(() => {});
+function toggleSavedItem(field,id){
+  id=String(id);
+  if(!savedSync)attachSavedListener();
+  const ctx=savedSync,set=ctx[field],add=!set.has(id);
+  if(add)set.add(id);else set.delete(id);
+  if(ctx.uid)ctx.pending.set(field+':'+id,{field,id,add});
+  writeSavedCache(ctx);publishSavedState(ctx);flushSaved();
 }
+function toggleSaveListing(id){toggleSavedItem('listingIds',id);}
+function toggleSaveBuyer(id){toggleSavedItem('buyerIds',id);}
 const SAVED_PAGE_SIZE = 30;
 let savedVisibleCount = SAVED_PAGE_SIZE;
 function showMoreSaved(){
@@ -2155,8 +2240,8 @@ function renderSaved(){
   if (userTab !== 'saved') return;
   const list = document.getElementById('savedList');
   if (!list) return;
-  const savedListings = allListings.filter(l => savedListingIds.has(l.id) && !l.archived);
-  const savedBuyers = allBuyers.filter(b => savedBuyerIds.has(b.id));
+  const savedListings = allListings.filter(l => savedListingIds.has(String(l.id)) && !l.archived);
+  const savedBuyers = allBuyers.filter(b => savedBuyerIds.has(String(b.id)));
   const total = savedListings.length + savedBuyers.length;
   const listingPage = savedListings.slice(0, savedVisibleCount);
   const buyerPage = savedBuyers.slice(0, Math.max(0, savedVisibleCount - listingPage.length));
@@ -3703,11 +3788,11 @@ function listingCardHtml(l){
   const baleBadge = [...srcs].map(s => s === 'bale' ? `<span class="bale-badge">🤖 بله</span>` : (s === 'whatsapp' ? `<span class="bale-badge">📱 واتساپ</span>` : '')).join('');
   const dropBadge = l.priceDrop ? `<span class="drop-badge">📉 کاهش قیمت</span>` : '';
   const price = priceShown(l);
-  const saved = savedListingIds.has(l.id);
+  const saved = savedListingIds.has(String(l.id));
   const dial = String(l.phone || '').replace(/[^0-9+]/g, '');
   const callable = /^\+?[0-9]{7,15}$/.test(dial);
   return `<div class="u-card" onclick="showDetail('${esc(l.id)}')">
-      <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveListing('${esc(l.id)}')" aria-label="${saved ? 'حذف از ذخیره‌ها' : 'ذخیره فایل'}" aria-pressed="${saved}">${saved ? '♥' : '♡'}</button>
+      <button type="button" class="save-btn${saved?' saved':''}" data-save-listing="${esc(l.id)}" onclick="event.stopPropagation();toggleSaveListing(this.dataset.saveListing)" aria-label="${saved ? 'حذف از ذخیره‌ها' : 'ذخیره فایل'}" aria-pressed="${saved}">${savedHeartSvg()}</button>
       <div class="u-card-body">
       <h3>${zoneLabel(l.zone)} · بلوک ${l.block ?? 'نامشخص'} ${dupBadge}${mediaBadge}${baleBadge}${dropBadge}${staleBadgeHtml(l)}${statusBadgeHtml(l)}</h3>
       <div class="meta">${floorLabel(l.floor)?('طبقه '+floorLabel(l.floor)+' · '):''}${l.area?('متراژ '+esc(l.area)+' · '):''}${l.rooms?('اتاق '+esc(l.rooms)+' · '):''}${esc(l.direction||'')}</div>
@@ -3812,7 +3897,7 @@ function showDetail(id){
     </div>
     <div class="hint" id="followUpDone"></div>
     ${uploadsHtml}
-    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" aria-pressed="${savedListingIds.has(g.id)}" onclick="toggleSaveListing('${esc(g.id)}');this.setAttribute('aria-pressed',String(savedListingIds.has('${esc(g.id)}')));this.textContent=savedListingIds.has('${esc(g.id)}')?'ذخیره شد':'ذخیره'">${savedListingIds.has(g.id)?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
+    <div class="pff-detail-card pff-detail-actions"><button type="button" onclick="closeDetail();setUserTab('map')">نمایش نقشه</button><button type="button" class="detail-save-btn${savedListingIds.has(String(g.id))?' saved':''}" data-save-listing="${esc(g.id)}" aria-pressed="${savedListingIds.has(String(g.id))}" onclick="toggleSaveListing(this.dataset.saveListing)">${savedListingIds.has(String(g.id))?'ذخیره شد':'ذخیره'}</button><button type="button" onclick="shareOnWhatsapp('${esc(g.id)}')">اشتراک</button></div>`;
   // متن اصلی با textContent گذاشته می‌شود تا هر چیزی داخلش بود به‌صورت متن ساده نمایش داده شود
   document.getElementById('detailRaw').textContent = g.raw || 'متن اصلیِ این فایل ثبت نشده (قبل از اضافه‌شدن این قابلیت، یا با «افزودن دستی» وارد شده).';
   document.getElementById('detailModal').classList.remove('hidden');
@@ -3945,9 +4030,9 @@ function buyerCriteriaLine(b){
 }
 
 function buyerCardHtml(b){
-  const saved = savedBuyerIds.has(b.id);
+  const saved = savedBuyerIds.has(String(b.id));
   return `<div class="u-card" onclick="showBuyerDetail('${esc(b.id)}')">
-      <button type="button" class="save-btn${saved?' saved':''}" aria-label="${saved ? 'حذف خواهان از ذخیره‌ها' : 'ذخیره خواهان'}" aria-pressed="${saved}" onclick="event.stopPropagation(); toggleSaveBuyer('${esc(b.id)}')">${saved ? '♥' : '♡'}</button>
+      <button type="button" class="save-btn${saved?' saved':''}" data-save-buyer="${esc(b.id)}" aria-label="${saved ? 'حذف خواهان از ذخیره‌ها' : 'ذخیره خواهان'}" aria-pressed="${saved}" onclick="event.stopPropagation();toggleSaveBuyer(this.dataset.saveBuyer)">${savedHeartSvg()}</button>
       <div class="u-card-body">
       <h3>${b.phone ? esc(b.phone) : 'بدون شماره تماس'}</h3>
       <div class="meta">${esc(buyerSnippet(b.text))}</div>
@@ -4831,7 +4916,7 @@ async function init(){
   if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
   fetchBaleListings();
   fetchOperatorListings();
-  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchOwnListings();fetchBaleListings();fetchOperatorListings();}}}
+  function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchOwnListings();fetchBaleListings();fetchOperatorListings();ensureSavedListener();flushSaved();}}}
   setInterval(refreshExistingSources,60000);
   document.addEventListener('visibilitychange',refreshExistingSources);
   window.addEventListener('offline',()=>setAtlasOnline(false));
