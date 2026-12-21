@@ -371,5 +371,15 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(html.includes("selectManualBlock(${b})"),
     'دکمه‌های بلوک انتخاب واقعی را حفظ کنند');
 }
+// Buyer cards retain detail click and use the same heart save affordance.
+{
+  assert(html.includes('id="buyersCount"') && html.includes('class="buyers-intro"'),
+    'خواهان‌ها سربرگ و شمارنده واقعی داشته باشند');
+  assert(html.includes("saved ? '♥' : '♡'") &&
+    html.includes('aria-pressed=') && html.includes('toggleSaveBuyer('),
+    'قلب ذخیره خواهان همان رفتار قبلی را حفظ کند');
+  assert(html.includes('class="detail-info buyer-detail-head"'),
+    'جزئیات خواهان با طراحی مشترک نمایش داده شود');
+}
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
