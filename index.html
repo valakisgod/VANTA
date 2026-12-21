@@ -1231,6 +1231,14 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
     background:#76539b;color:#fff;border-color:#c9a7e8;
   }
 
+  body.show-user .today-toolbar{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px 12px;}
+  body.show-user .today-toolbar .clock-widget{flex:0 1 auto;min-width:0;align-items:stretch;box-shadow:none;background:var(--surface);}
+  body.show-user .today-toolbar .clock-digital{display:grid;place-items:center;min-width:58px;padding:6px 10px;background:#9424df;font-size:.86rem;font-variant-numeric:tabular-nums;}
+  body.show-user .today-toolbar .clock-date{display:grid;place-items:center;white-space:nowrap;padding:6px 10px;color:var(--text);font-size:.72rem;background:var(--surface);}
+  body.show-user .today-shortcuts{display:flex;gap:7px;flex-shrink:0;}
+  body.show-user .today-shortcuts button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:12px;background:var(--surface);color:var(--brass-300);border:1px solid var(--brass-400);touch-action:manipulation;}
+  body.show-user .today-shortcuts button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+  body.show-user .today-shortcuts button:active{background:var(--brass-600);color:#fff;}
 </style>
 </head>
 <body class="show-user">
@@ -1268,8 +1276,8 @@ body.show-user #ghadirPanel #ghadirAreaFilters.pff-zone-row{grid-template-column
 
   <div id="todayPanel" class="hidden">
     <div class="today-toolbar">
-      <div class="clock-widget"><div class="clock-digital" id="clockTime" dir="ltr">--:--:--</div><div class="clock-date" id="clockDate">—</div></div>
-      <div class="today-shortcuts"><button type="button" onclick="selectNavTab('saved')">♡ ذخیره‌ها</button><button type="button" onclick="selectNavTab('map')">⌖ نقشه</button></div>
+      <div class="clock-widget"><div class="clock-digital" id="clockTime" dir="ltr">--:--</div><div class="clock-date" id="clockDate">—</div></div>
+      <div class="today-shortcuts"><button type="button" aria-label="ذخیره‌ها" title="ذخیره‌ها" onclick="selectNavTab('saved')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg></button><button type="button" aria-label="نقشه" title="نقشه" onclick="selectNavTab('map')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></svg></button></div>
     </div>
     <div id="todayBody"></div>
   </div>
@@ -4307,10 +4315,10 @@ document.getElementById('ghadirSortFilters').addEventListener('click', (e) => {
 let lastCleanupCheckMinute = null;
 // Construct expensive locale formatters once, not 2x every second on a phone.
 const PFF_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  timeZone:'Asia/Tehran', hour12:false, hour:'2-digit', minute:'2-digit', second:'2-digit'
+  timeZone:'Asia/Tehran', hourCycle:'h23', hour:'2-digit', minute:'2-digit'
 });
 const PFF_DATE_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-  timeZone:'Asia/Tehran', dateStyle:'full'
+  timeZone:'Asia/Tehran', day:'numeric', month:'long'
 });
 let pffClockDateMinute = -1;
 function tickClock(){
