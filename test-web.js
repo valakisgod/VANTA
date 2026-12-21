@@ -393,8 +393,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 {
   const area=html.slice(html.indexOf('<div id="manualPanel"'),html.indexOf('<div id="buyersPanel"'));
   for(const id of ['manualStepZone','manualStepBlock','manualStepFiles','manualBlockTitle','manualResultsTitle',
-    'manualBlockGrid','manualZoneGrid','manualExpandBlocks',
-    'manualSummaryZone','manualSummaryBlock','manualSummaryCount']){
+    'manualBlockGrid','manualZoneGrid','manualExpandBlocks']){
     assert(area.includes('id="' + id + '"'),'مراحل و نشانگرهای انتخاب دستی: '+id);
   }
   assert(area.includes('class="manual-v2"') || area.includes('hidden manual-v2"'),
@@ -402,6 +401,8 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(area.includes('انتخاب منطقه و بلوک') && area.includes('فاز ۱۱ پردیس') &&
     area.includes('نمایش همه بلوک‌ها') && !area.includes('پاکسازی انتخاب') && !area.includes('id="manualShowFiles"') && !area.includes('class="manual-action-row"'),
     'دکمه‌های اضافی حذف شوند و نمایش همه بلوک‌ها باقی بماند');
+  assert(!area.includes('class="manual-summary"')&&!area.includes('manualSummary'),'پنل خلاصه پایین حذف شود');
+  assert(area.includes('class="manual-legend-dot no-listings"')&&!area.includes('class="manual-legend-dot empty"')&&html.includes('flex:0 0 8px;padding:0;margin:0'),'نقطه بدون فایل مستقل از استایل empty و گرد بماند');
   assert(html.includes('MANUAL_PREVIEW_BLOCK_COUNT = 40') && html.includes('MANUAL_BLOCK_COUNT = 140'),
     'ابتدا ۴۰ بلوک نمایش داده شود و همه ۱۴۰ بلوک در دسترس باشند');
   assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
@@ -443,9 +444,10 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     set(v){gridHTML=v;gridBuilds++;}
   });
   ctx.renderManual();
-  assert(get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
-    get('manualZoneGrid').innerHTML.includes('selectManualZone(5)'),
-    'دکمه‌های همه و زون‌های ۱ تا ۵ قابل استفاده باشند');
+  assert(!get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
+    [1,2,3,4,5].every(z=>get('manualZoneGrid').innerHTML.includes('selectManualZone('+z+')')) &&
+    (get('manualZoneGrid').innerHTML.match(/<button/g)||[]).length===5,
+    'فقط پنج زون انتخاب دستی نمایش داده شوند');
   assert(get('manualBlockGrid').innerHTML.includes('selectManualBlock(40)') &&
     !get('manualBlockGrid').innerHTML.includes('selectManualBlock(41)'),
     'نمای اولیه انتخاب بلوک کوتاه بماند');
@@ -458,7 +460,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(ctx.manualBlock===23 && ctx.manualResultsVisible &&
     get('manualBlockWrap').classList.contains('hidden') && !get('manualResultsWrap').classList.contains('hidden'),
     'لمس بلوک مستقیماً لیست فایل‌ها را باز کند');
-  assert(get('manualSummaryCount').textContent==='۱',
+  assert(get('manualResultsCount').textContent==='۱ فایل',
     'تعداد واقعی فایل‌های بلوک انتخابی نمایش داده شود');
   assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('z1b23') &&
     !get('manualList').innerHTML.includes('z3b23'),
@@ -469,9 +471,10 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   assert(!ctx.manualResultsVisible && ctx.manualBlock===23,
     'بازگشت از فایل‌ها انتخاب بلوک را حفظ کند');
   ctx.selectManualZone(null);
-  ctx.selectManualBlock(23);
-  assert(get('manualList').innerHTML.includes('z3b23'),
-    'انتخاب همه زون‌ها فایل‌های هم‌بلوک را از زون‌های مختلف نشان دهد');
+  assert(ctx.manualZone===1,'گزینه همه یا زون نامعتبر پذیرفته نشود');
+  ctx.selectManualZone(3);ctx.selectManualBlock(23);
+  assert(get('manualList').innerHTML.includes('z3b23')&&!get('manualList').innerHTML.includes('z1b23'),
+    'فقط فایل‌های زون انتخاب‌شده نمایش داده شوند');
   ctx.manualBack();
   ctx.selectManualZone(1);
   ctx.toggleManualAllBlocks();
@@ -479,7 +482,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'دکمه نمایش همه بلوک‌ها تا بلوک ۱۴۰ را باز کند');
   ctx.selectManualBlock(70);
   assert(ctx.manualResultsVisible && get('manualList').innerHTML.includes('z1b70') &&
-    get('manualSummaryBlock').textContent==='۷۰',
+    get('manualResultsTitle').textContent==='زون ۱ · بلوک ۷۰',
     'بلوک‌های بزرگ‌تر از ۴۰ نیز مستقیم باز شوند');
   ctx.manualBack();
   assert(ctx.manualShowAllBlocks && !ctx.manualResultsVisible,'بازگشت حالت گسترش شبکه را حفظ کند');
