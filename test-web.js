@@ -383,12 +383,12 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
 }
 // Approved reference hero is static, with one and only one action: day/night.
 {
-  const header = html.match(/<header class="u-top pardis-header"[\\s\\S]*?<\\/header>/)?.[0] || '';
+  const header = html.slice(html.indexOf('<header class="u-top pardis-header"'), html.indexOf('</header>') + 9);
   assert(header.includes('پردیس فایل') && header.includes('فاز ۱۱ پردیس'),
     'عنوان فارسی و موقعیت فاز ۱۱ در سربرگ بماند');
   assert(header.includes('assets/pardis-header-skyline.webp'),
     'تصویر سبکِ مرجع به جای آسمان‌خراش SVG قبلی استفاده شود');
-  assert((header.match(/<button\\b/g) || []).length === 1 && header.includes('id="themeToggle"'),
+  assert((header.split('<button').slice(1) || []).length === 1 && header.includes('id="themeToggle"'),
     'سربرگ دقیقاً یک دکمه، فقط برای تغییر تم، داشته باشد');
   assert(!header.includes('nav-burger') && !header.includes('navMenu') && !header.includes('bell'),
     'منو و اعلان از سربرگ حذف شوند');
@@ -421,7 +421,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   }
   assert(html.includes("button.dataset.tab===tab") && html.includes("button.setAttribute('aria-current'"),
     'وضعیت دکمه فعال همراه با تب عوض شود');
-  assert(html.includes('onclick="selectNavTab(\\'saved\\')"') && html.includes('onclick="selectNavTab(\\'map\\')"'),
+  assert(html.includes("onclick=\"selectNavTab('saved')\"") && html.includes("onclick=\"selectNavTab('map')\""),
     'ذخیره‌ها و نقشه همچنان از میانبرهای خانه در دسترس باشند');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
