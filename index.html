@@ -648,6 +648,23 @@
   .manual-selection-legend span:first-child{color:#64e3a1}
   #manualPanel .mini-back{margin-bottom:10px;border-radius:12px;border:1px solid #8e45ba;color:#ead2ff}
   @media(max-width:350px){#manualPanel{padding-inline:7px}#manualPanel .manual-grid.small{gap:4px}}
+  /* Buyers share the same neon card and detail language as listings. */
+  #buyersPanel{padding:10px 12px 24px}
+  .buyers-intro{display:flex;align-items:center;gap:11px;padding:14px 12px;margin-bottom:12px;
+    background:linear-gradient(125deg,#391451,#160b27);border:1px solid #9141be;border-radius:18px;color:#f5e6ff}
+  .buyers-intro-icon{font-size:1.9rem;color:#d994ff}
+  .buyers-intro>div{flex:1;min-width:0}
+  .buyers-intro strong,.buyers-intro small{display:block}
+  .buyers-intro small{font-size:.69rem;color:#cbb3db;margin-top:3px}
+  .buyers-intro>b{padding:7px 10px;border-radius:12px;border:1px solid #ad5ee4;background:#301743}
+  #buyersPanel .u-card{border:1px solid #8546ae;border-radius:18px;
+    background:linear-gradient(130deg,#281637,#140c23);box-shadow:0 0 11px #9f37ce1c}
+  #buyersPanel .u-card h3{color:#f3e7ff;padding-left:28px}
+  #buyersPanel .u-card .meta{color:#d1badd;line-height:1.8}
+  #buyersPanel .u-card .time{color:#b69ac8}
+  .buyer-detail-title{display:flex;gap:9px;align-items:center;color:#e8bcff;font-size:1.05rem}
+  .buyer-detail-title span{font-size:1.5rem}
+  .buyer-detail-head{border-color:#9549c4!important}
 </style>
 </head>
 <body class="show-user">
@@ -830,6 +847,7 @@
   </div>
 
   <div id="buyersPanel" class="hidden">
+    <div class="buyers-intro"><span class="buyers-intro-icon" aria-hidden="true">♧</span><div><strong>خواهان‌های ملک</strong><small>درخواست‌های ثبت‌شده، تازه‌ترین‌ها در ابتدا</small></div><b id="buyersCount">۰</b></div>
     <div class="u-list" id="buyersList"><div class="empty">در حال بارگذاری…</div></div>
   </div>
 
@@ -3137,7 +3155,7 @@ function buyerCriteriaLine(b){
 function buyerCardHtml(b){
   const saved = savedBuyerIds.has(b.id);
   return `<div class="u-card" onclick="showBuyerDetail('${esc(b.id)}')">
-      <button class="save-btn${saved?' saved':''}" onclick="event.stopPropagation(); toggleSaveBuyer('${esc(b.id)}')">🔖</button>
+      <button type="button" class="save-btn${saved?' saved':''}" aria-label="${saved ? 'حذف خواهان از ذخیره‌ها' : 'ذخیره خواهان'}" aria-pressed="${saved}" onclick="event.stopPropagation(); toggleSaveBuyer('${esc(b.id)}')">${saved ? '♥' : '♡'}</button>
       <div class="u-card-body">
       <h3>${b.phone ? esc(b.phone) : 'بدون شماره تماس'}</h3>
       <div class="meta">${esc(buyerSnippet(b.text))}</div>
@@ -3155,6 +3173,7 @@ function renderBuyers(){
   const list = document.getElementById('buyersList');
   if (!list) return;
   const sorted = [...allBuyers].sort((a,b) => (b.createdAt||'').localeCompare(a.createdAt||''));
+  document.getElementById('buyersCount').textContent=sorted.length.toLocaleString('fa-IR');
   list.innerHTML = sorted.length ? sorted.slice(0, buyersVisibleCount).map(buyerCardHtml).join('')
     + (sorted.length > buyersVisibleCount
       ? `<div class="pager-btns" style="justify-content:center;margin:16px 0"><button type="button" onclick="showMoreBuyers()">نمایش بیشتر (${Math.min(BUYERS_PAGE_SIZE, sorted.length - buyersVisibleCount)} خواهان دیگر)</button></div>`
@@ -3166,9 +3185,10 @@ function showBuyerDetail(id){
   const b = allBuyers.find(item => String(item.id) === String(id));
   if (!b) return;
   document.getElementById('detailBody').innerHTML = `
-    <div class="detail-info">
-      <div><b>خواهان</b></div>
-      ${b.phone ? `<div class="phone"><a href="tel:${esc(b.phone)}">📞 ${esc(b.phone)}</a></div>` : ''}
+    <div class="detail-info buyer-detail-head">
+      <div class="buyer-detail-title"><span aria-hidden="true">♧</span><b>جزئیات خواهان</b></div>
+      ${b.phone ? `<div class="phone"><a href="tel:${esc(String(b.phone).replace(/[^0-9+]/g,''))}">☎ ${esc(b.phone)}</a></div>` : ''}
+      ${buyerCriteriaLine(b)}
     </div>
     <div class="detail-label">متن اصلی پیام (عین آنچه پیست شده)</div>
     <pre class="raw-text" id="detailRaw"></pre>`;
