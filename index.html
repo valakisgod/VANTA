@@ -2681,7 +2681,10 @@ function buildGroup(docs){
 function groupListings(list){
   const map = new Map();
   for (const l of list){
-    const k = dedupKey(l);
+    // A semantic match is not enough to merge independent source records.
+    // Keep source-separated cards until a trusted shared property ID exists.
+    const source = l.source === 'operator' || l.source === 'whatsapp' ? 'whatsapp' : (l.source || 'manual');
+    const k = source + ':' + dedupKey(l);
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(l);
   }
