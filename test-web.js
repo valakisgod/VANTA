@@ -510,7 +510,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
   for(const tab of ['explore','manual','ghadir','buyers','today']){
     assert(html.includes('data-tab="'+tab+'"'), 'دکمه منو: '+tab);
   }
-  assert(html.includes("button.dataset.tab===tab") && html.includes("button.setAttribute('aria-current'"),
+  assert(html.includes("button.dataset.tab === tab") && html.includes("button.setAttribute('aria-current'"),
     'وضعیت دکمه فعال همراه با تب عوض شود');
   assert(html.includes("onclick=\"selectNavTab('saved')\"") && html.includes("onclick=\"selectNavTab('map')\""),
     'ذخیره‌ها و نقشه همچنان از میانبرهای خانه در دسترس باشند');
@@ -552,6 +552,85 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'ورودی خالی بازه را اعمال نکند و صفر درست تشخیص داده شود');
   assert(controls.includes('data-zone="5"') && controls.includes('data-sort="time"'),
     'تمام پنج زون و سه نوع مرتب‌سازی حفظ شده باشند');
+}
+
+// Mobile nav must mark selected tabs immediately and only render the last
+// destination if several buttons were tapped while the phone was busy.
+{
+  const frames=[],timers=[],renders=[];
+  const panes={};
+  const get=id=>{
+    if (!panes[id]){
+      const chosen=new Set(['hidden']);
+      panes[id]={classList:{
+        toggle(k,on){if(on)chosen.add(k);else chosen.delete(k);},
+        contains(k){return chosen.has(k)}
+      }};
+    }
+    return panes[id];
+  };
+  const navButtons=['explore','manual','ghadir','buyers','today'].map(tab=>{
+    const chosen=new Set();
+    return {dataset:{tab},attributes:{},classList:{
+      toggle(k,on){if(on)chosen.add(k);else chosen.delete(k);},
+      contains:k=>chosen.has(k)
+    },setAttribute(k,v){this.attributes[k]=v}};
+  });
+  const navCtx={
+    document:{getElementById:get,querySelectorAll:()=>navButtons},
+    requestAnimationFrame:cb=>frames.push(cb),
+    setTimeout:cb=>timers.push(cb),
+    render:()=>renders.push('explore'),
+    renderManual:()=>renders.push('manual'),
+    renderGhadir:()=>renders.push('ghadir'),
+    renderBuyers:()=>renders.push('buyers'),
+    renderToday:()=>renders.push('today'),
+    renderSaved:()=>renders.push('saved'),
+    renderMapPanel:()=>renders.push('map'),
+  };
+  vm.createContext(navCtx);
+  vm.runInContext("let userTab='explore';let navRenderGeneration=0;let navRenderPending=false;\n"+
+    ['selectNavTab','renderActiveTab','setUserTab'].map(grab).join('\n'),navCtx);
+  navCtx.selectNavTab('manual');
+  assert(get('manualPanel').classList.contains('hidden')===false &&
+    navButtons[1].attributes['aria-current']==='page' && renders.length===0,
+    'انتخاب دستی و دکمه منو فوراً فعال شوند، بدون مسدودکردن لمس برای رندر');
+  navCtx.selectNavTab('today');
+  assert(get('manualPanel').classList.contains('hidden') &&
+    !get('todayPanel').classList.contains('hidden') && renders.length===0,
+    'جابجایی سریع به خانه منتظر ساخت بلوک‌ها نماند');
+  frames.splice(0).forEach(cb=>cb());
+  timers.splice(0).forEach(cb=>cb());
+  assert(renders.join(',')==='today',
+    'رندر قدیمی انتخاب دستی لغو و فقط صفحه آخر ساخته شود');
+  navCtx.selectNavTab('explore');
+  assert(renders.join(',')==='today,explore' && !get('explorePanel').classList.contains('hidden'),
+    'اکسپلور مثل قبل به صورت فوری رندر شود');
+}
+
+// History lookup must remain source-safe and indexed even for larger input.
+{
+  const m=load(['groupListings','createPublicationLookup','buildGroup',
+    'archivedPublicationsFor','withPublicationHistory','dedupKey'],{allListings:[]});
+  const docs=Array.from({length:500},(_,i)=>({
+    id:'live-'+i,zone:1,block:i+1,floor:1,price:6000+i,
+    phone:'09'+i,createdAt:'2026-10-01',source:'manual'
+  }));
+  const history=docs.map((d,i)=>({
+    originalId:'old-'+i,identityKey:m.dedupKey(d),uploadCount:2,
+    createdAt:'2026-09-01',zone:1,block:d.block,source:'manual'
+  }));
+  m.allListings=docs;
+  m.fixtureHistory=history;
+  vm.runInContext('publicationHistory = this.fixtureHistory',m);
+  const groups=m.groupListings(docs);
+  assert(groups.length===500 && groups.every(g=>g.uploadCount===3),
+    'صدها فایل با تاریخچه بدون اسکن تکراری و با تعداد آپلود صحیح گروه‌بندی شوند');
+  const unrelated={...history[0],originalId:'other',source:'bale',propertyId:'different'};
+  m.fixtureHistory=[unrelated];
+  vm.runInContext('publicationHistory = this.fixtureHistory',m);
+  assert(m.groupListings([docs[0]])[0].uploadCount===1,
+    'تاریخچه منبع بی‌ارتباط بدون شناسه مشترک به فایل نچسبد');
 }
 console.log(failures ? `\n${failures} خطا از ${n}` : `همه‌ی ${n} بررسیِ منطقِ وب درسته ✅`);
 process.exit(failures ? 1 : 0);
