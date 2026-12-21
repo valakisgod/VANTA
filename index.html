@@ -4193,7 +4193,7 @@ function todaySectionHtml(title, items, renderItem, total){
 
 function goExploreNewest(){
   sortMode = 'time';
-  document.querySelectorAll('#sortFilters .chip').forEach(c => c.classList.toggle('on', c.dataset.sort === 'time'));
+  document.querySelectorAll('#sortFilters .chip').forEach(c => { const on = c.dataset.sort === 'time'; c.classList.toggle('on', on); c.setAttribute('aria-pressed',String(on)); });
   setUserTab('explore'); render();
 }
 
