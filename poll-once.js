@@ -172,6 +172,16 @@ async function processMessage(msg, newAds) {
       sourceIndex: i,
       createdAt: Number.isFinite(msg.date) ? new Date(msg.date * 1000).toISOString() : null,
       uploadCount: 1,
+      // Preserve parsed evidence for future verified identity resolution.
+      // Do not infer a propertyId from these potentially shared attributes.
+      zone: ad.zone ?? null,
+      block: ad.block ?? null,
+      floor: ad.floor ?? null,
+      area: ad.area ?? null,
+      rooms: ad.rooms ?? null,
+      direction: ad.direction ?? null,
+      price: ad.price ?? null,
+      phone: ad.phone ?? null,
     }, { merge: true });
     batch.set(listingsCol.doc(docId), {
       zone: ad.zone, block: ad.block, floor: ad.floor, price: ad.price, priceText: ad.priceText,
