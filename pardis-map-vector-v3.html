@@ -190,8 +190,8 @@ function fit(list=candidates()){
 }
 function updateZoneButtons(){document.querySelectorAll('[data-zone]').forEach(x=>x.classList.toggle('active',Number(x.dataset.zone)===zone));}
 function updateVisible(){for(const b of blocks){elById.get(b.id).style.display=(!zone||zone===b.zone)?'':'none'}document.getElementById('stat').textContent=candidates().length+' بلوک';apply();}
-function clearSelect(){atlasCardsOpen=false;document.getElementById('liveCount').hidden=true;document.querySelector('.footer').classList.remove('has-selection');document.getElementById('orbitOpen').hidden=true;if(selected)elById.get(selected)?.classList.remove('selected');selected=null;refreshLiveCards();updateLiveCount();document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';apply();}
-function choose(b,focus=false){if(!b)return; if(zone!==b.zone){zone=b.zone;updateZoneButtons();updateVisible();}if(selected)elById.get(selected)?.classList.remove('selected');selected=b.id;atlasCardsOpen=true;updateLiveCount();refreshLiveCards();document.querySelector('.footer').classList.add('has-selection');document.getElementById('orbitOpen').hidden=false;elById.get(b.id)?.classList.add('selected');document.getElementById('label').textContent='زون '+b.zone+' · بلوک '+b.block;document.getElementById('desc').textContent='موقعیت روی نقشه اصلی؛ تطبیق نهایی هنوز تأیید نشده است.';apply();if(focus){const r=map.getBoundingClientRect();scale=Math.max(3,scale);tx=r.width/2-b.x*scale;ty=r.height/2-b.y*scale;apply();}}
+function clearSelect(){listingFocusRow=null;atlasCardsOpen=false;document.getElementById('liveCount').hidden=true;document.querySelector('.footer').classList.remove('has-selection');document.getElementById('orbitOpen').hidden=true;if(selected)elById.get(selected)?.classList.remove('selected');selected=null;refreshLiveCards();updateLiveCount();document.getElementById('label').textContent='۵۶۶ بلوک برداری واقعی';document.getElementById('desc').textContent='یک بلوک را انتخاب کنید؛ جزئیات با بزرگ‌نمایی ظاهر می‌شوند.';apply();}
+function choose(b,focus=false){if(!b)return;listingFocusRow=null; if(zone!==b.zone){zone=b.zone;updateZoneButtons();updateVisible();}if(selected)elById.get(selected)?.classList.remove('selected');selected=b.id;atlasCardsOpen=true;updateLiveCount();refreshLiveCards();document.querySelector('.footer').classList.add('has-selection');document.getElementById('orbitOpen').hidden=false;elById.get(b.id)?.classList.add('selected');document.getElementById('label').textContent='زون '+b.zone+' · بلوک '+b.block;document.getElementById('desc').textContent='موقعیت روی نقشه اصلی؛ تطبیق نهایی هنوز تأیید نشده است.';apply();if(focus){const r=map.getBoundingClientRect();scale=Math.max(3,scale);tx=r.width/2-b.x*scale;ty=r.height/2-b.y*scale;apply();}}
 function zoomAt(f,cx,cy){let s=Math.max(.16,Math.min(scale*f,15));let ratio=s/scale;tx=cx-(cx-tx)*ratio;ty=cy-(cy-ty)*ratio;scale=s;apply();}
 for(const btn of document.querySelectorAll('[data-zone]'))btn.addEventListener('click',()=>{zone=Number(btn.dataset.zone);clearSelect();updateZoneButtons();updateVisible();fit();setTimeout(warmBitmap,150);});
 document.getElementById('find').onclick=()=>{const id=document.getElementById('query').value.toUpperCase().trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).replace(/\s+/g,'');const b=byId.get(id);if(b)choose(b,true);else document.getElementById('desc').textContent='شناسه در داده استخراج‌شده یافت نشد.'};
@@ -203,7 +203,7 @@ document.getElementById('plus').onclick=()=>zoomAt(1.4,map.clientWidth/2,map.cli
 document.getElementById('minus').onclick=()=>zoomAt(1/1.4,map.clientWidth/2,map.clientHeight/2);
 document.getElementById('theme').onclick=()=>{stopFast();document.body.classList.toggle('light');apply();document.getElementById('theme').textContent=document.body.classList.contains('light')?'☾ شب':'☼ روشن';};
 // Pointer delegation avoids 566 individual listeners; taps won't trigger after a drag.
-map.addEventListener('click',e=>{if(wasDragging||pinchUsed||e.target.closest('button'))return;const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left-tx)/scale,y=(e.clientY-rect.top-ty)/scale;let best=null,dist=Infinity;for(const {b,path} of paths){if(zone&&zone!==b.zone)continue;const lift=depthMode?depthOffset():0;const d=Math.min(Math.hypot(x-b.x,y-b.y),Math.hypot(x-b.x-lift*.28,y-b.y+lift));if(d<=7&&d<dist){best=b;dist=d;}}if(best)choose(best);else{atlasCardsOpen=false;refreshLiveCards();}});
+map.addEventListener('click',e=>{if(wasDragging||pinchUsed||e.target.closest('button'))return;const rect=map.getBoundingClientRect(),x=(e.clientX-rect.left-tx)/scale,y=(e.clientY-rect.top-ty)/scale;let best=null,dist=Infinity;for(const {b,path} of paths){if(zone&&zone!==b.zone)continue;const lift=depthMode?depthOffset():0;const d=Math.min(Math.hypot(x-b.x,y-b.y),Math.hypot(x-b.x-lift*.28,y-b.y+lift));if(d<=7&&d<dist){best=b;dist=d;}}if(best)choose(best);else{listingFocusRow=null;atlasCardsOpen=false;refreshLiveCards();}});
 buildingGroup.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const id=e.target.closest('.building')?.getAttribute('data-id');if(id){e.preventDefault();choose(byId.get(id),true);}}});
 map.addEventListener('wheel',e=>{e.preventDefault();const r=map.getBoundingClientRect();zoomAt(e.deltaY<0?1.18:1/1.18,e.clientX-r.left,e.clientY-r.top)},{passive:false});
 map.addEventListener('pointerdown',e=>{if(flightBusy||e.target.closest('button'))return;if(e.target.setPointerCapture)e.target.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY});if(pointers.size===1){wasDragging=false;pinchUsed=false;}else{gesture=null;pinchUsed=true;}map.classList.add('dragging')});
@@ -223,7 +223,7 @@ const orbit=document.getElementById('orbit'),oc=document.getElementById('orbitCa
 let ob=null,outline=[],angle=.65,tilt=.42,oz=1,of=0,ou=-1,oframe=0,faces=[],op=new Map(),moved=false,origin=null;
 const floorBox=document.getElementById('orbitFloors'),unitBox=document.getElementById('orbitUnits');
 let orbitFloorCounts=new Map();
-function orbitSelectLiveFloor(f){orbitSelect(f);orbitLiveFloor=liveEnabled&&(orbitFloorCounts.get(f)||0)>0?f:null;refreshLiveCards();}
+function orbitSelectLiveFloor(f){orbitSelect(f);orbitLiveFloor=(listingFocusRow?.block===selected&&listingFocusRow.floor===f)||(liveEnabled&&(orbitFloorCounts.get(f)||0)>0)?f:null;refreshLiveCards();}
 function dismissOrbitLiveCards(){if(document.getElementById('orbitCards').hidden)return false;orbitLiveFloor=null;refreshLiveCards();return true;}
 function orbitSelect(f,u=-1){of=f;ou=u;document.getElementById('orbitFloorLabel').textContent=f===0?'همکف':'طبقه '+f;for(const b of floorBox.children)b.classList.toggle('active',Number(b.dataset.floor)===f);for(const b of unitBox.children)b.classList.toggle('active',Number(b.dataset.unit)===u);orbitDraw();}
 for(let i=0;i<15;i++){const b=document.createElement('button');b.textContent=i===0?'G':i;b.dataset.floor=i;b.onclick=()=>orbitSelectLiveFloor(i);floorBox.append(b);}
@@ -336,15 +336,15 @@ function openOrbit(){
  if(pairs.length<3){document.getElementById('desc').textContent='هندسه این برج برای مدل اولیه آماده نیست.';return;}
  const extent=Math.max(...pairs.map(p=>Math.hypot(...p)),1);outline=pairs.map(p=>p.map(v=>v*7/extent));
  const signed=outline.reduce((sum,p,i)=>{const q=outline[(i+1)%outline.length];return sum+p[0]*q[1]-q[0]*p[1]},0);if(signed<0)outline.reverse();
- angle=.65;tilt=.42;oz=1;op.clear();moved=false;orbit.hidden=false;pauseAtlasForOrbit();orbit.classList.remove('clean','units-open');parent.postMessage({type:'pff-orbit',active:true},'*');document.getElementById('orbitId').textContent=ob.id+' · ارتفاع و نما تقریبی';orbitSelect(0);orbitLiveFloor=null;refreshLiveCards();updateLiveCount();
+ angle=.65;tilt=.42;oz=1;op.clear();moved=false;orbit.hidden=false;pauseAtlasForOrbit();orbit.classList.remove('clean','units-open');parent.postMessage({type:'pff-orbit',active:true},'*');document.getElementById('orbitId').textContent=ob.id+' · ارتفاع و نما تقریبی';orbitSelect(listingFocusRow?.floor??0);orbitLiveFloor=listingFocusRow?(listingFocusRow.floor??'unknown'):null;refreshLiveCards();updateLiveCount();
 }
-let flightBusy=false,returnCamera=null;
+let flightBusy=false,returnCamera=null,flightGeneration=0;
 const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function flyCamera(target,done){
  const from={scale,tx,ty},duration=reducedMotion()?0:360;
  flightBusy=true;document.getElementById('orbitOpen').disabled=true;
- const started=performance.now();
- function step(now){const t=duration?Math.min(1,(now-started)/duration):1,e=t*t*(3-2*t);
+ const started=performance.now(),generation=++flightGeneration;
+ function step(now){if(generation!==flightGeneration)return;const t=duration?Math.min(1,(now-started)/duration):1,e=t*t*(3-2*t);
  scale=from.scale+(target.scale-from.scale)*e;tx=from.tx+(target.tx-from.tx)*e;ty=from.ty+(target.ty-from.ty)*e;apply();
  if(t<1)requestAnimationFrame(step);else{flightBusy=false;document.getElementById('orbitOpen').disabled=false;done();}}
  requestAnimationFrame(step);
@@ -373,8 +373,8 @@ document.getElementById('orbitFloorLabel').parentElement.tabIndex=0;
 document.getElementById('orbitFloorLabel').parentElement.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();orbit.classList.toggle('units-open');}});
 window.addEventListener('resize',orbitDraw);
 document.getElementById('atlasInfo').onclick=()=>{const el=document.getElementById('atlasInfoPanel');el.hidden=!el.hidden;};
-document.getElementById('atlasBack').onclick=()=>parent.postMessage({type:'pff-atlas-close'},'*');
-let liveRows=[],atlasCardsOpen=false,orbitLiveFloor=null;
+document.getElementById('atlasBack').onclick=()=>{listingFocusRow=null;atlasCardsOpen=false;refreshLiveCards();parent.postMessage({type:'pff-atlas-close'},'*');};
+let liveRows=[],atlasCardsOpen=false,orbitLiveFloor=null,listingFocusRow=null,lastListingFocusRequest=null;
 function sameLiveCounts(a,b){
  if(a.size!==b.size)return false;
  for(const [key,value] of a)if(b.get(key)!==value)return false;
@@ -412,8 +412,11 @@ function refreshLiveCards(){
  const changed=!sameLiveCounts(orbitFloorCounts,counts);orbitFloorCounts=counts;
  for(const b of floorBox.children){const f=Number(b.dataset.floor),n=counts.get(f)||0,label=(f===0?'G':f)+(n?' · '+n:'');if(b.textContent!==label)b.textContent=label;b.classList.toggle('has-live',!!n);}
  unknown.hidden=orbit.hidden||!counts.get(null);const unknownLabel='بدون طبقه · '+(counts.get(null)||0);if(unknown.textContent!==unknownLabel)unknown.textContent=unknownLabel;
- syncLiveCardList(atlas,orbit.hidden&&atlasCardsOpen?rows:[],true,selected);
- syncLiveCardList(panel,!orbit.hidden&&orbitLiveFloor!==null?rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)):[],false,selected+':'+orbitLiveFloor);
+ const focused=listingFocusRow?.block===selected?listingFocusRow:null;
+ const atlasRows=focused?[focused]:rows;
+ const floorRows=focused&&focused.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor)?[focused]:rows.filter(r=>r.floor===(orbitLiveFloor==='unknown'?null:orbitLiveFloor));
+ syncLiveCardList(atlas,orbit.hidden&&atlasCardsOpen?atlasRows:[],true,selected+(focused?':focus:'+focused.id:''));
+ syncLiveCardList(panel,!orbit.hidden&&orbitLiveFloor!==null?floorRows:[],false,selected+':'+orbitLiveFloor+(focused?':focus:'+focused.id:''));
  if(changed)orbitDraw();
 }
 document.getElementById('orbitUnknown').onclick=()=>{orbitLiveFloor='unknown';refreshLiveCards();};
@@ -447,6 +450,29 @@ function receiveLiveSnapshot(e){
  liveStatus=normalizeLiveStatus(e.data.status);updateLiveCount();refreshLiveCards();if(changed)apply();
 }
 window.addEventListener('message',receiveLiveSnapshot);
+// Dedicated listing focus never adds to LIVE counts, even when LIVE is off.
+function receiveListingFocus(e){
+ if(e.source!==parent||e.data?.type!=='pff-listing-focus'||!Number.isSafeInteger(e.data.request))return;
+ const request=e.data.request;
+ const row=validateLiveRows([e.data.row]).rows[0];
+ const b=row&&byId.get(row.block);
+ const reply=ok=>parent.postMessage({type:'pff-listing-focus-result',request,ok},'*');
+ if(!b){reply(false);return;}
+ if(lastListingFocusRequest===request){reply(true);return;}
+ lastListingFocusRequest=request;
+ flightGeneration++;flightBusy=false;returnCamera=null;
+ document.getElementById('orbitOpen').disabled=false;
+ if(!orbit.hidden){
+   orbit.hidden=true;orbitLiveFloor=null;
+   orbit.classList.remove('flight-enter','clean','units-open');
+   releaseOrbitRender();ob=null;resumeAtlasAfterOrbit();
+ }
+ choose(b,true);
+ listingFocusRow=row;atlasCardsOpen=true;
+ refreshLiveCards();
+ reply(true);
+}
+window.addEventListener('message',receiveListingFocus);
 parent.postMessage({type:'pff-atlas-ready'},'*');
 window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='pff-atlas-open'){requestAnimationFrame(()=>{if(liveEnabled){liveStatus='checking';updateLiveCount();parent.postMessage({type:'pff-live-request'},'*');}if(!selected)fit();else apply();});}});
 
