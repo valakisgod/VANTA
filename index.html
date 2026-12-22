@@ -5147,7 +5147,21 @@ function downloadAlarmIcs(id){
   showToast('فایلِ تقویم دانلود شد؛ بازش کن تا به تقویمِ گوشی اضافه شه.');
 }
 
+async function registerVantaShell(){
+  if(!('serviceWorker' in navigator))return;
+  try{
+    const scope=new URL('./',location.href).href;
+    const script=new URL('vanta-shell-sw.js',scope).href;
+    const registrations=await navigator.serviceWorker.getRegistrations();
+    const existing=registrations.find(r=>r.scope===scope);
+    // Never replace an existing notification worker at the same scope.
+    if(existing&&[existing.active,existing.waiting,existing.installing].some(w=>w&&w.scriptURL!==script))return;
+    await navigator.serviceWorker.register(script,{scope});
+  }catch(e){console.warn('VANTA shell cache unavailable',e);}
+}
 init();
+if(document.readyState==='complete')registerVantaShell();
+else window.addEventListener('load',registerVantaShell,{once:true});
 </script>
 </body>
 </html>
