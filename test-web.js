@@ -27,6 +27,20 @@ function load(names, ctx) {
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
+// Startup shell must not wait for Firebase imports or authentication.
+{
+  const calls=[];
+  const c={document:{getElementById:()=>({classList:{remove:x=>calls.push(x)}})},navigator:{onLine:true},finishStartupSplash:x=>calls.push(x),setHeaderConnection:x=>calls.push(x)};
+  vm.createContext(c);vm.runInContext(grab('openStartupShell'),c);
+  c.openStartupShell();
+  assert(calls[0]==='hidden'&&calls[1]===true&&calls[2]===null,'Shell opens while backend is pending');
+  c.navigator.onLine=false;c.openStartupShell();
+  assert(calls.at(-1)===false,'Offline startup status is explicit');
+  const initSource=grab('init');
+  assert(initSource.indexOf('openStartupShell();')<initSource.indexOf('await window.__backendReady'),'UI opens before backend resolves');
+  assert(initSource.includes('clearTimeout(slowStartup)')&&initSource.includes('12000'),'Slow connection has a bounded status timer');
+  assert(html.includes('media="print" onload="this.media=\'all\'"'),'Remote font does not block initial rendering');
+}
 // VANTA startup branding: the existing local icon replaces the text-only screen.
 {
   const manifest=JSON.parse(fs.readFileSync(__dirname+'/manifest.json','utf8'));
