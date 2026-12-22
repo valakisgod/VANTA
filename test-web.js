@@ -52,6 +52,17 @@ const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m);
  c.navigator.onLine=true;c.db={};online();assert(reloads===0,'Connected session is never reloaded');
  c.db=null;online();online();assert(reloads===1,'Failed startup retries once when connectivity returns');
 }
+// Cached listing warning is independent of the selected tab.
+{
+ let hidden=true,status='offline';
+ const notice={textContent:'',classList:{toggle:(k,v)=>hidden=v}};
+ const c={document:{getElementById:()=>notice},allListings:[{}],getAtlasLiveStatus:()=>status};
+ vm.createContext(c);vm.runInContext(grab('updateOfflineListingNotice'),c);
+ c.updateOfflineListingNotice();assert(!hidden&&notice.textContent.includes('آفلاین'),'Offline records are labeled');
+ status='checking';c.updateOfflineListingNotice();assert(!hidden,'Partial data remains labeled');
+ status='received';c.updateOfflineListingNotice();assert(hidden,'Confirmed data removes warning');
+ c.allListings=[];status='offline';c.updateOfflineListingNotice();assert(hidden,'No stale data warning for empty list');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];

@@ -1267,6 +1267,7 @@ body.show-user .listing-map-pin:focus-visible{outline:2px solid currentColor;out
     </button>
   </header>
 
+  <div id="offlineListingNotice" role="status" class="hidden" style="font-size:.78rem;padding:8px 12px;text-align:center;color:inherit">اطلاعات قبلی؛ به‌روزرسانی هنوز تأیید نشده است.</div>
   <nav class="neon-dock" id="neonDock" aria-label="منوی اصلی برنامه">
     <button type="button" class="dock-item on" data-tab="explore" aria-label="اکسپلور" aria-current="page" onclick="selectNavTab('explore')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m8 14 2-5 5-2-2 5-5 2Z"/></svg><span>اکسپلور</span></button>
     <button type="button" class="dock-item" data-tab="manual" aria-label="انتخاب دستی" aria-current="false" onclick="selectNavTab('manual')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>انتخاب دستی</span></button>
@@ -4889,6 +4890,17 @@ function finishStartupSplash(connected){
   const hide=()=>splash.classList.add('hidden');
   if(remaining>0)setTimeout(hide,remaining);else hide();
 }
+function updateOfflineListingNotice(){
+  const notice=document.getElementById('offlineListingNotice');
+  if(!notice)return;
+  const status=getAtlasLiveStatus();
+  const visible=allListings.length>0&&status!=='received';
+  notice.classList.toggle('hidden',!visible);
+  if(visible){
+    const message=status==='offline'?'آفلاین — اطلاعات قبلی؛ قیمت و موجودی را بررسی کنید.':'اطلاعات قبلی یا ناقص؛ به‌روزرسانی هنوز تأیید نشده است.';
+    if(notice.textContent!==message)notice.textContent=message;
+  }
+}
 function openStartupShell(){
   document.getElementById('userView').classList.remove('hidden');
   finishStartupSplash(true);
@@ -4933,15 +4945,17 @@ async function init(){
   // آگهی‌هایی که سرویسِ خودکارِ بله توی Firestoreِ جدا ذخیره می‌کنه، جدا از دیتابیسِ خودِ این
   // صفحه خونده می‌شن (چون «db» اینجا شیمِ Firestoreِ پروژه‌ی خودِ برنامه است و این کالکشن باید بدونِ ورود هم خونده بشه) و بعد کنارِ
   // فایل‌های خودِ ادمین قاطی می‌شن تا توی اکسپلور/کوهسار/غدیر عادی دیده بشن.
-  loadBaleCache();
+  if(userId)loadBaleCache();
   if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
   fetchBaleListings();
   fetchOperatorListings();
   function refreshExistingSources(){if(!document.hidden){if(atlasLiveRequested)sendAtlasLiveCounts();if(atlasOnline){fetchOwnListings();fetchBaleListings();fetchOperatorListings();ensureSavedListener();flushSaved();}}}
+  updateOfflineListingNotice();
+  setInterval(updateOfflineListingNotice,5000);
   setInterval(refreshExistingSources,60000);
   document.addEventListener('visibilitychange',refreshExistingSources);
-  window.addEventListener('offline',()=>setAtlasOnline(false));
-  window.addEventListener('online',()=>{setAtlasOnline(true);refreshExistingSources();});
+  window.addEventListener('offline',()=>{setAtlasOnline(false);setHeaderConnection(false);updateOfflineListingNotice();});
+  window.addEventListener('online',()=>{setAtlasOnline(true);setHeaderConnection(null);updateOfflineListingNotice();refreshExistingSources();});
 
   db.collection('buyers').orderBy('createdAt','desc').limit(300).onSnapshot(
     snap => {
