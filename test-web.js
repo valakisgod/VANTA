@@ -422,6 +422,11 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     'دکمه‌های اضافی حذف شوند و نمایش همه بلوک‌ها باقی بماند');
   assert(!area.includes('class="manual-summary"')&&!area.includes('manualSummary'),'پنل خلاصه پایین حذف شود');
   assert(area.includes('class="manual-legend-dot no-listings"')&&!area.includes('class="manual-legend-dot empty"')&&html.includes('flex:0 0 8px;padding:0;margin:0'),'نقطه بدون فایل مستقل از استایل empty و گرد بماند');
+  const occupiedStyle=html.match(/#manualPanel \.manual-grid\.small button\.manual-block-btn\.has-listings\{([^}]+)\}/)?.[1]||'';
+  assert(occupiedStyle.includes('background:#087344')&&occupiedStyle.includes('color:#fff'),'بلوک دارای فایل کاملاً سبز با شماره سفید باشد');
+  assert(html.includes('.manual-block-btn.has-listings::after{content:none;display:none}'),'نقطه سبز کوچک حذف شود');
+  assert(html.includes("font:800 1rem 'Vazirmatn',Tahoma,sans-serif"),'شماره بلوک بزرگ‌تر و خواناتر باشد');
+  assert(html.includes('.manual-block-btn.has-listings.selected{')&&html.includes('background:#087344;color:#fff;border:2px solid #e6b1ff'),'بلوک دارای فایل پس از انتخاب هم سبز بماند');
   assert(html.includes('MANUAL_PREVIEW_BLOCK_COUNT = 40') && html.includes('MANUAL_BLOCK_COUNT = 140'),
     'ابتدا ۴۰ بلوک نمایش داده شود و همه ۱۴۰ بلوک در دسترس باشند');
   assert(!html.includes('class="nav-burger"') && !html.includes('id="navMenu"'),
@@ -463,6 +468,7 @@ assert(ctx.fmtMillions(6250) === '6/250' && ctx.fmtMillions(8000) === '8/000' &&
     set(v){gridHTML=v;gridBuilds++;}
   });
   ctx.renderManual();
+  assert(/data-block="23" class="manual-block-btn has-listings"/.test(gridHTML)&&/data-block="24" class="manual-block-btn"/.test(gridHTML),'فقط بلوک دارای فایل کلاس سبز بگیرد');
   assert(!get('manualZoneGrid').innerHTML.includes('selectManualZone(null)') &&
     [1,2,3,4,5].every(z=>get('manualZoneGrid').innerHTML.includes('selectManualZone('+z+')')) &&
     (get('manualZoneGrid').innerHTML.match(/<button/g)||[]).length===5,
