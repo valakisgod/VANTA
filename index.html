@@ -1896,7 +1896,11 @@ async function refreshAuth(){
   if (changed && authInitDone){
     if(previousUid!==userId){
       try{if(previousUid)localStorage.removeItem(operatorPreviewKey(previousUid));}catch(_){}
-      operatorListings=[];mergeListingSources();
+      if(typeof operatorUnsubscribe==='function')operatorUnsubscribe();
+      operatorUnsubscribe=null;operatorRetryAt=0;operatorRetryDelay=60000;
+      markAtlasSource('operator','pending');
+      operatorListings=readOperatorPreview(userId);mergeListingSources();
+      if(userId)fetchOperatorListings();
     }
     attachSavedListener();
     syncPublicationListener();
@@ -4814,7 +4818,9 @@ function saveOperatorPreview(uid,rows,now=Date.now()){
 }
 function fetchOperatorListings(){
   if (!db || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
+  const listenerUid=userId;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    if(listenerUid!==userId)return;
     const sourceState=snapshotLiveState(snap);markAtlasSource('operator',sourceState);
     if(sourceState!=='server'&&!snap.docs?.length&&operatorListings.length)return;
     if(sourceState==='server'){operatorRetryDelay=60000;operatorRetryAt=0;}
@@ -4835,6 +4841,7 @@ function fetchOperatorListings(){
       mergeListingSources();
     }
   }, e => {
+    if(listenerUid!==userId)return;
     markAtlasSource('operator','error');
     operatorUnsubscribe = null;
     operatorRetryAt = Date.now() + listingRetryWait(e,operatorRetryDelay);
