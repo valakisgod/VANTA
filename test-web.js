@@ -63,6 +63,12 @@ const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m);
  status='received';c.updateOfflineListingNotice();assert(hidden,'Confirmed data removes warning');
  c.allListings=[];status='offline';c.updateOfflineListingNotice();assert(hidden,'No stale data warning for empty list');
 }
+// Auth must be restored before anonymous sign-in; a failed login is not readiness.
+{
+ assert(html.includes("finish(new Error('Auth restoration timed out'))"),'Auth restoration timeout rejects rather than replacing an unknown session');
+ assert(html.includes("clearTimeout(timer);")&&html.includes("if(settled&&unsubscribe)unsubscribe();"),'Temporary auth listener is released');
+ assert(html.includes("فعال باشه):', e); throw e;"),'Anonymous sign-in failure propagates to startup recovery');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];
