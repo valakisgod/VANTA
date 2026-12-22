@@ -1884,6 +1884,7 @@ async function deleteIfPastCutoffNow(id){
 // وضعیتِ ورود (canEdit/userId/assets) رو از backend می‌خونه و UIِ وابسته رو به‌روز می‌کنه.
 // هم در init صدا زده می‌شه هم هر بار که Auth تغییر کنه (ورود/خروجِ مدیر).
 async function refreshAuth(){
+  const previousUid=userId;
   const user = backend ? backend.user : null;
   canEdit = user ? !!(await user.canEdit()) : false;
   userId = user ? await user.id() : null;
@@ -1893,6 +1894,14 @@ async function refreshAuth(){
   const changed = key !== authKey;
   authKey = key;
   if (changed && authInitDone){
+    if(previousUid!==userId){
+      try{if(previousUid)localStorage.removeItem(operatorPreviewKey(previousUid));}catch(_){}
+      if(typeof operatorUnsubscribe==='function')operatorUnsubscribe();
+      operatorUnsubscribe=null;operatorRetryAt=0;operatorRetryDelay=60000;
+      markAtlasSource('operator','pending');
+      operatorListings=readOperatorPreview(userId);mergeListingSources();
+      if(userId)fetchOperatorListings();
+    }
     attachSavedListener();
     syncPublicationListener();
     render(); renderBuyers();
@@ -4787,9 +4796,31 @@ function operatorTimestamp(value, fallback = null){
   }
   return fallback;
 }
+// Small account-scoped preview; no contact numbers, raw messages or media URLs.
+function operatorPreviewKey(uid){return 'vanta-operator-preview-v1:'+encodeURIComponent(uid);}
+function readOperatorPreview(uid,now=Date.now()){
+  if(!uid)return [];
+  try{
+    const c=JSON.parse(localStorage.getItem(operatorPreviewKey(uid))||'null');
+    if(!c||!Array.isArray(c.items)||!Number.isFinite(c.at)||c.at>now||now-c.at>86400000)return [];
+    return c.items.filter(l=>l&&typeof l.id==='string'&&l.id.startsWith('operator_')&&Date.parse(l.createdAt)>=now-86400000).slice(0,300);
+  }catch(_){return [];}
+}
+function saveOperatorPreview(uid,rows,now=Date.now()){
+  if(!uid)return;
+  try{
+    const items=rows.filter(l=>!l.archived&&Date.parse(l.createdAt)>=now-86400000).slice(0,300).map(l=>{
+      const {id,zone,block,area,rooms,floor,price,priceText,direction,createdAt,source,sources,uploadCount,lastSeen,tags}=l;
+      return {id,zone,block,area,rooms,floor,price,priceText,direction,createdAt,source,sources,uploadCount,lastSeen,tags,archived:false};
+    });
+    localStorage.setItem(operatorPreviewKey(uid),JSON.stringify({at:now,items}));
+  }catch(_){}
+}
 function fetchOperatorListings(){
   if (!db || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
+  const listenerUid=userId;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
+    if(listenerUid!==userId)return;
     const sourceState=snapshotLiveState(snap);markAtlasSource('operator',sourceState);
     if(sourceState!=='server'&&!snap.docs?.length&&operatorListings.length)return;
     if(sourceState==='server'){operatorRetryDelay=60000;operatorRetryAt=0;}
@@ -4804,11 +4835,13 @@ function fetchOperatorListings(){
         source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: operatorTimestamp(f.lastSeen), tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
+    if(sourceState==='server'&&atlasOnline)saveOperatorPreview(userId,incomingOperatorListings);
     if (!sameOperatorListings(operatorListings, incomingOperatorListings)){
       operatorListings = incomingOperatorListings;
       mergeListingSources();
     }
   }, e => {
+    if(listenerUid!==userId)return;
     markAtlasSource('operator','error');
     operatorUnsubscribe = null;
     operatorRetryAt = Date.now() + listingRetryWait(e,operatorRetryDelay);
@@ -4957,6 +4990,8 @@ async function init(){
   // صفحه خونده می‌شن (چون «db» اینجا شیمِ Firestoreِ پروژه‌ی خودِ برنامه است و این کالکشن باید بدونِ ورود هم خونده بشه) و بعد کنارِ
   // فایل‌های خودِ ادمین قاطی می‌شن تا توی اکسپلور/کوهسار/غدیر عادی دیده بشن.
   if(userId)loadBaleCache();
+  operatorListings=readOperatorPreview(userId);
+  if(operatorListings.length){mergeListingSources();updateOfflineListingNotice();}
   if (baleDocs.size){ baleListings = [...baleDocs.values()]; mergeListingSources(); }   // نمایشِ فوریِ کش، بعد فقط تازه‌ها
   fetchBaleListings();
   fetchOperatorListings();

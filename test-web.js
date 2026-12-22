@@ -69,6 +69,18 @@ const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m);
  assert(html.includes("clearTimeout(timer);")&&html.includes("if(settled&&unsubscribe)unsubscribe();"),'Temporary auth listener is released');
  assert(html.includes("فعال باشه):', e); throw e;"),'Anonymous sign-in failure propagates to startup recovery');
 }
+// Account-scoped operator preview is bounded and excludes contact data.
+{
+ const store=new Map(),now=Date.now();
+ const c={localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}};
+ vm.createContext(c);for(const n of ['operatorPreviewKey','readOperatorPreview','saveOperatorPreview'])vm.runInContext(grab(n),c);
+ c.saveOperatorPreview('a',[{id:'operator_1',createdAt:new Date(now).toISOString(),phone:'123456789',raw:'private',price:9},{id:'operator_2',createdAt:new Date(now-90000000).toISOString()}],now);
+ const rows=c.readOperatorPreview('a',now);
+ assert(rows.length===1&&rows[0].price===9&&!('phone' in rows[0])&&!('raw' in rows[0]),'Preview excludes contact and expired records');
+ assert(c.readOperatorPreview('b',now).length===0,'Preview is scoped to authenticated UID');
+ assert(c.readOperatorPreview('a',now+86400001).length===0,'Preview expires');
+ c.saveOperatorPreview('a',[],now);assert(c.readOperatorPreview('a',now).length===0,'Confirmed empty result replaces preview');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];
