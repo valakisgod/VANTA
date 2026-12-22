@@ -1897,7 +1897,7 @@ async function refreshAuth(){
     if(previousUid!==userId){
       try{if(previousUid)localStorage.removeItem(operatorPreviewKey(previousUid));}catch(_){}
       if(typeof operatorUnsubscribe==='function')operatorUnsubscribe();
-      operatorUnsubscribe=null;operatorRetryAt=0;operatorRetryDelay=60000;
+      operatorUnsubscribe=null;operatorRetryAt=0;operatorRetryDelay=60000;operatorPreviewConfirmed=false;
       markAtlasSource('operator','pending');
       operatorListings=readOperatorPreview(userId);mergeListingSources();
       if(userId)fetchOperatorListings();
@@ -4816,8 +4816,9 @@ function saveOperatorPreview(uid,rows,now=Date.now()){
     localStorage.setItem(operatorPreviewKey(uid),JSON.stringify({at:now,items}));
   }catch(_){}
 }
+let operatorPreviewConfirmed=false;
 function fetchOperatorListings(){
-  if (!db || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
+  if (!db || !userId || !atlasOnline || operatorUnsubscribe || Date.now() < operatorRetryAt) return;
   const listenerUid=userId;
   operatorUnsubscribe = db.collection('operator_listings').limit(300).onSnapshot(snap => {
     if(listenerUid!==userId)return;
@@ -4835,7 +4836,10 @@ function fetchOperatorListings(){
         source: 'operator', sources: Array.isArray(f.sources) ? f.sources : ['whatsapp'], fingerprint: f.fingerprint || null, uploadCount: Number(f.uploadCount || 1), lastSeen: operatorTimestamp(f.lastSeen), tags: Array.isArray(f.tags) ? f.tags : null,
       };
     });
-    if(sourceState==='server'&&atlasOnline)saveOperatorPreview(userId,incomingOperatorListings);
+    if(sourceState==='server'&&atlasOnline&&(!sameOperatorListings(operatorListings,incomingOperatorListings)||!operatorPreviewConfirmed)){
+      saveOperatorPreview(listenerUid,incomingOperatorListings);
+      operatorPreviewConfirmed=true;
+    }
     if (!sameOperatorListings(operatorListings, incomingOperatorListings)){
       operatorListings = incomingOperatorListings;
       mergeListingSources();
