@@ -43,6 +43,15 @@ const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m);
  assert(source.includes('cache.match(key))||update'),'Cached shell is preferred to network');
  assert(grab('registerVantaShell').includes('w.scriptURL!==script'),'Existing notification registration is preserved');
 }
+// Only failed startup may reload on network restoration.
+{
+ let online,reloads=0;
+ const c={db:null,navigator:{onLine:false},window:{addEventListener:(name,fn)=>{if(name==='online')online=fn;}},location:{reload:()=>reloads++}};
+ vm.createContext(c);vm.runInContext(grab('armStartupRecovery'),c);c.armStartupRecovery();
+ online();assert(reloads===0,'Offline events cannot trigger recovery');
+ c.navigator.onLine=true;c.db={};online();assert(reloads===0,'Connected session is never reloaded');
+ c.db=null;online();online();assert(reloads===1,'Failed startup retries once when connectivity returns');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];
