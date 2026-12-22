@@ -23,7 +23,7 @@ try {
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   /* برنامه تمِ تاریک/روشنِ خودش رو داره؛ این‌ها به مرورگر می‌گن «دست نزن»، تا حالتِ تاریکِ اجباریِ
      بعضی گوشی‌ها (Chrome/Samsung/Xiaomi) رنگ‌ها رو دوباره وارونه نکنه (مثلاً جغد رنگ‌پریده نشه). */
@@ -4889,18 +4889,22 @@ function finishStartupSplash(connected){
   const hide=()=>splash.classList.add('hidden');
   if(remaining>0)setTimeout(hide,remaining);else hide();
 }
+function openStartupShell(){
+  document.getElementById('userView').classList.remove('hidden');
+  finishStartupSplash(true);
+  setHeaderConnection(navigator.onLine===false?false:null);
+}
 async function init(){
+  openStartupShell();
   // منتظرِ backend (Firebase: شاملِ ورودِ ناشناسِ خودکار) می‌مونیم؛ null یعنی اتصال برقرار نشد.
-  backend = await window.__backendReady;
+  const slowStartup=setTimeout(()=>{if(!db){setHeaderConnection(false);const list=document.getElementById('uList');if(list&&!allListings.length)list.innerHTML='<div class="empty">اتصال کند است؛ تلاش برای اتصال ادامه دارد. <button type="button" onclick="location.reload()">تلاش مجدد</button></div>';}},12000);
+  try{backend = await window.__backendReady;}catch(e){backend=null;console.warn('Backend startup failed',e);}finally{clearTimeout(slowStartup);}
   db = backend ? (backend.db || null) : null;
   if (!db) setHeaderConnection(false);
   await refreshAuth();
 
-  document.getElementById('userView').classList.remove('hidden');
-  finishStartupSplash(!!db);
-
   if (!db){
-    document.getElementById('uList').innerHTML = '<div class="empty">اتصال به دیتابیس برقرار نشد.</div>';
+    document.getElementById('uList').innerHTML = '<div class="empty">اتصال به دیتابیس برقرار نشد. <button type="button" onclick="location.reload()">تلاش مجدد</button></div>';
     return;
   }
 
