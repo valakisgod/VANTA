@@ -4894,6 +4894,15 @@ function openStartupShell(){
   finishStartupSplash(true);
   setHeaderConnection(navigator.onLine===false?false:null);
 }
+// Failed SDK imports can remain rejected for the lifetime of a document.
+function armStartupRecovery(){
+  let recovering=false;
+  window.addEventListener('online',()=>{
+    if(recovering||db||navigator.onLine===false)return;
+    recovering=true;
+    location.reload();
+  });
+}
 async function init(){
   openStartupShell();
   // منتظرِ backend (Firebase: شاملِ ورودِ ناشناسِ خودکار) می‌مونیم؛ null یعنی اتصال برقرار نشد.
@@ -4904,6 +4913,7 @@ async function init(){
   await refreshAuth();
 
   if (!db){
+    armStartupRecovery();
     document.getElementById('uList').innerHTML = '<div class="empty">اتصال به دیتابیس برقرار نشد. <button type="button" onclick="location.reload()">تلاش مجدد</button></div>';
     return;
   }
