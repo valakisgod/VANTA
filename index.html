@@ -1654,10 +1654,21 @@ window.__createFirebaseBackend = async function(sdk){
   // ---------------- ورودِ ناشناسِ خودکار ----------------
   // اول باید منتظرِ بازیابیِ نشستِ قبلی (مثلاً ادمینِ لاگین‌شده) بمونیم؛ وگرنه signInAnonymously
   // نشستِ ادمین رو با یک کاربرِ ناشناس عوض می‌کنه.
-  await new Promise(resolve => { sdk.onAuthStateChanged(auth, () => resolve()); setTimeout(resolve, 10000); });
+  await new Promise((resolve,reject) => {
+    let unsubscribe,settled=false;
+    const finish=(error)=>{
+      if(settled)return;
+      settled=true;clearTimeout(timer);
+      if(unsubscribe)unsubscribe();
+      if(error)reject(error);else resolve();
+    };
+    const timer=setTimeout(()=>finish(new Error('Auth restoration timed out')),10000);
+    unsubscribe=sdk.onAuthStateChanged(auth,()=>finish(),error=>finish(error));
+    if(settled&&unsubscribe)unsubscribe();
+  });
   if (!auth.currentUser){
     try { await sdk.signInAnonymously(auth); }
-    catch (e) { console.error('ورودِ ناشناس ناموفق بود (Anonymous باید در Firebase Auth فعال باشه):', e); }
+    catch (e) { console.error('ورودِ ناشناس ناموفق بود (Anonymous باید در Firebase Auth فعال باشه):', e); throw e; }
   }
 
   return { db, user, assets, auth: authApi };
