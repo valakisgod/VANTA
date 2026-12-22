@@ -27,6 +27,22 @@ function load(names, ctx) {
 let failures = 0, n = 0;
 const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m); } };
 
+// Public shell worker: no account data, no replacement of push worker.
+{
+ const source=fs.readFileSync(__dirname+'/vanta-shell-sw.js','utf8');
+ const handlers={};
+ const c={URL,Set,Request:class{},self:{registration:{scope:'https://example.test/vanta/'},addEventListener:(k,fn)=>handlers[k]=fn}};
+ vm.createContext(c);vm.runInContext(source,c);
+ let intercepted=0;
+ const probe=(url,method='GET',mode='cors')=>handlers.fetch({request:{url,method,mode},respondWith:()=>intercepted++,waitUntil:()=>{}});
+ probe('https://firestore.googleapis.com/v1/documents');
+ probe('https://example.test/vanta/private.json');
+ probe('https://example.test/vanta/index.html','POST');
+ assert(intercepted===0,'Private/API/non-GET requests bypass shell cache');
+ assert(source.includes("k.startsWith('vanta-shell-')"),'Only own cache versions are removed');
+ assert(source.includes('cache.match(key))||update'),'Cached shell is preferred to network');
+ assert(grab('registerVantaShell').includes('w.scriptURL!==script'),'Existing notification registration is preserved');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];
