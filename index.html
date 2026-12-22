@@ -5160,8 +5160,7 @@ async function registerVantaShell(){
   }catch(e){console.warn('VANTA shell cache unavailable',e);}
 }
 init();
-if(document.readyState==='complete')registerVantaShell();
-else window.addEventListener('load',registerVantaShell,{once:true});
+registerVantaShell();
 </script>
 </body>
 </html>
