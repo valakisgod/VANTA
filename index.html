@@ -1573,7 +1573,15 @@ window.__createFirebaseBackend = async function(sdk){
   const firestore = sdk.initializeFirestore
     ? sdk.initializeFirestore(app, { ignoreUndefinedProperties: true, experimentalAutoDetectLongPolling: true })
     : sdk.getFirestore(app);
-  const storage = sdk.getStorage(app);
+  // Media is optional for listing startup. Load Storage only on demand.
+  let storageReady=null;
+  function getMediaStorage(){
+    if(!storageReady)storageReady=Promise.resolve().then(async()=>{
+      const media=sdk.loadStorage?await sdk.loadStorage():sdk;
+      return {media,storage:media.getStorage(app)};
+    }).catch(error=>{storageReady=null;throw error;});
+    return storageReady;
+  }
 
   // ---------------- Firestore: همون شکلِ db.doc(path) / db.collection(path) ----------------
   // snapshotِ سند: exists یک property (نه تابع) است، مثلِ دیتابیسِ قبلی.
@@ -1637,16 +1645,18 @@ window.__createFirebaseBackend = async function(sdk){
       const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
       const safeName = String((file && file.name) || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(-80);
       const id = UPLOAD_PREFIX + rand + '-' + safeName;
-      const sref = sdk.storageRef(storage, id);
+      const {media,storage}=await getMediaStorage();
+      const sref = media.storageRef(storage, id);
       const meta = file && file.type ? { contentType: file.type } : undefined;
-      await sdk.uploadBytes(sref, file, meta);
-      const url = await sdk.getDownloadURL(sref);
+      await media.uploadBytes(sref, file, meta);
+      const url = await media.getDownloadURL(sref);
       return { id, url, sizeBytes: (file && file.size) || 0, contentType: (file && file.type) || '' };
     },
-    delete: async (id) => { await sdk.deleteObject(sdk.storageRef(storage, id)); },
+    delete: async (id) => { const {media,storage}=await getMediaStorage(); await media.deleteObject(media.storageRef(storage, id)); },
     list: async () => {
-      const res = await sdk.listAll(sdk.storageRef(storage, UPLOAD_PREFIX));
-      const items = await Promise.all(res.items.map(async it => ({ id: it.fullPath, url: await sdk.getDownloadURL(it) })));
+      const {media,storage}=await getMediaStorage();
+      const res = await media.listAll(media.storageRef(storage, UPLOAD_PREFIX));
+      const items = await Promise.all(res.items.map(async it => ({ id: it.fullPath, url: await media.getDownloadURL(it) })));
       return { assets: items, usage: { used: items.length, limit: Infinity } };
     },
   };
@@ -1680,8 +1690,8 @@ window.__createFirebaseBackend = async function(sdk){
 if (!window.__backend && window.__resolveBackend){
   try {
     const V = '10.13.0', B = 'https://cdn.jsdelivr.net/npm/firebase@' + V + '/';
-    const [appM, authM, fsM, stM] = await Promise.all([
-      import(B + 'app/+esm'), import(B + 'auth/+esm'), import(B + 'firestore/+esm'), import(B + 'storage/+esm'),
+    const [appM, authM, fsM] = await Promise.all([
+      import(B + 'app/+esm'), import(B + 'auth/+esm'), import(B + 'firestore/+esm'),
     ]);
     const sdk = {
       initializeApp: appM.initializeApp,
@@ -1693,8 +1703,10 @@ if (!window.__backend && window.__resolveBackend){
       arrayUnion:fsM.arrayUnion,arrayRemove:fsM.arrayRemove,
       onSnapshot: fsM.onSnapshot, collection: fsM.collection, addDoc: fsM.addDoc, getDocs: fsM.getDocs,
       query: fsM.query, where: fsM.where, orderBy: fsM.orderBy, limit: fsM.limit,
-      getStorage: stM.getStorage, storageRef: stM.ref, uploadBytes: stM.uploadBytes,
-      getDownloadURL: stM.getDownloadURL, deleteObject: stM.deleteObject, listAll: stM.listAll,
+      loadStorage: async()=>{const stM=await import(B+'storage/+esm');return {
+        getStorage:stM.getStorage,storageRef:stM.ref,uploadBytes:stM.uploadBytes,
+        getDownloadURL:stM.getDownloadURL,deleteObject:stM.deleteObject,listAll:stM.listAll
+      };},
     };
     window.__backend = await window.__createFirebaseBackend(sdk);
     window.__resolveBackend(window.__backend);
