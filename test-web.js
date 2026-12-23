@@ -81,6 +81,12 @@ const assert = (c, m) => { n++; if (!c) { failures++; console.error('FAIL:', m);
  assert(c.readOperatorPreview('a',now+86400001).length===0,'Preview expires');
  c.saveOperatorPreview('a',[],now);assert(c.readOperatorPreview('a',now).length===0,'Confirmed empty result replaces preview');
 }
+// Storage must not participate in the initial SDK import batch.
+{
+ const batch=html.match(/const \[appM, authM, fsM\] = await Promise\.all\(\[([\s\S]*?)\]\)/);
+ assert(batch&&!batch[1].includes('storage'),'Startup imports only essential SDK modules');
+ assert(html.includes('loadStorage: async()=>')&&html.includes('await getMediaStorage()'),'Media operations load Storage on demand');
+}
 // Startup shell must not wait for Firebase imports or authentication.
 {
   const calls=[];
